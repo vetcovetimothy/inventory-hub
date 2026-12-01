@@ -4269,9 +4269,12 @@ function POImportTool(props) {
         matched.forEach(function(r) {
           if (!r.inventoryId || !r.ndc) return;
           var hasAvg = r.avgCost != null && r.avgCost > 0;
-          var avgPerPkg = hasAvg ? (r.uomConvFactor && r.uomConvFactor > 0 ? r.avgCost * r.uomConvFactor : r.avgCost) : null;
+          // Require a real UOM conversion factor — no guessing. Items missing it in
+          // Acumatica are skipped here (they're flagged in the table instead).
+          if (!hasAvg || !(r.uomConvFactor && r.uomConvFactor > 0)) return;
+          var avgPerPkg = r.avgCost * r.uomConvFactor;
           var price = r.unitPrice;
-          var pct = (avgPerPkg != null && avgPerPkg > 0 && price) ? ((price - avgPerPkg) / avgPerPkg) * 100 : null;
+          var pct = (avgPerPkg > 0 && price) ? ((price - avgPerPkg) / avgPerPkg) * 100 : null;
           if (pct == null || pct < flagThreshold) return;   // only over-threshold items
           var key = (r.poNumber||"") + "|" + r.inventoryId + "|" + r.ndc;
           if (seen[key]) return;
@@ -4744,7 +4747,12 @@ function POImportTool(props) {
   var _deltaSort = useState(null), deltaSort = _deltaSort[0], setDeltaSort = _deltaSort[1];
   function computeDeltaPct(r) {
     if (r.avgCost == null || r.avgCost <= 0) return null;
-    var avgPerPkg = r.uomConvFactor && r.uomConvFactor > 0 ? r.avgCost * r.uomConvFactor : r.avgCost;
+    // If Acumatica has no UOM conversion factor for this item, we CANNOT compute a
+    // valid per-unit comparison (comparing a bottle price to a per-tablet cost gives
+    // a garbage %). Rather than guess, flag it so the missing conversion gets fixed
+    // in Acumatica. The sentinel "NO_CONV" is rendered as a clear warning.
+    if (!(r.uomConvFactor && r.uomConvFactor > 0)) return "NO_CONV";
+    var avgPerPkg = r.avgCost * r.uomConvFactor;
     if (avgPerPkg <= 0) return null;
     var unitCost = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice;
     if (!unitCost) return null;
@@ -4753,11 +4761,12 @@ function POImportTool(props) {
   var sortedActiveResults = useMemo(function() {
     if (!deltaSort) return activeResults;
     var withPct = activeResults.map(function(r, i) { return { r: r, i: i, pct: computeDeltaPct(r) }; });
+    var isNum = function(p) { return typeof p === "number"; };
     withPct.sort(function(a, b) {
-      // Rows without Δ% go to bottom regardless of sort direction
-      if (a.pct == null && b.pct == null) return a.i - b.i;
-      if (a.pct == null) return 1;
-      if (b.pct == null) return -1;
+      // Rows without a numeric Δ% (null or NO_CONV) go to bottom regardless of direction
+      if (!isNum(a.pct) && !isNum(b.pct)) return a.i - b.i;
+      if (!isNum(a.pct)) return 1;
+      if (!isNum(b.pct)) return -1;
       return deltaSort === "desc" ? b.pct - a.pct : a.pct - b.pct;
     });
     return withPct.map(function(x) { return x.r; });
@@ -5145,8 +5154,10 @@ function POImportTool(props) {
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap" })}>{extCost ? "$" + extCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
                 {(function() {
                   var hasAvg = r.avgCost != null && r.avgCost > 0;
-                  // Scale avg cost (per base unit, e.g. per tablet) up to PO UOM (e.g. per BT100)
-                  var avgPerPkg = hasAvg ? (r.uomConvFactor && r.uomConvFactor > 0 ? r.avgCost * r.uomConvFactor : r.avgCost) : null;
+                  // Need a real UOM conversion factor from Acumatica to compare per-unit.
+                  // If it's missing, DON'T guess — flag it so it gets fixed in Acumatica.
+                  var noConv = hasAvg && !(r.uomConvFactor && r.uomConvFactor > 0);
+                  var avgPerPkg = (hasAvg && r.uomConvFactor && r.uomConvFactor > 0) ? r.avgCost * r.uomConvFactor : null;
                   var pct = (avgPerPkg != null && avgPerPkg > 0 && editedPrice) ? ((editedPrice - avgPerPkg) / avgPerPkg) * 100 : null;
                   var isFlag = pct != null && pct >= flagThreshold;
                   var pctColor = pct == null ? "#9CA3AF" : isFlag ? "#FFFFFF" : pct >= 20 ? "#DC2626" : pct >= 10 ? "#D97706" : pct <= -10 ? "#059669" : "#6B7280";
@@ -5154,9 +5165,10 @@ function POImportTool(props) {
                     ? Object.assign({}, S.td, { textAlign: "center", padding: "8px 10px" })
                     : Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", color: pctColor, fontWeight: pct != null && pct >= 20 ? 600 : 400 });
                   return <>
-                    <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap", color: hasAvg ? "#374151" : "#9CA3AF" })}>{avgPerPkg != null ? "$" + avgPerPkg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : "—"}</td>
+                    <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap", color: hasAvg ? "#374151" : "#9CA3AF" })}>{avgPerPkg != null ? "$" + avgPerPkg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : (noConv ? "—" : "—")}</td>
                     <td style={pctTdStyle}>
-                      {pct == null ? <span style={{ color: "#9CA3AF" }}>{"—"}</span>
+                      {noConv ? <span title="No UOM conversion in Acumatica for this item — add it so unit cost can be compared" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#FEF3C7", color: "#92400E", padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.2, border: "1px solid #FCD34D" }}>{"\u26A0 No UOM conv"}</span>
+                        : pct == null ? <span style={{ color: "#9CA3AF" }}>{"—"}</span>
                         : isFlag ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#DC2626", color: "#FFFFFF", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, letterSpacing: 0.3, boxShadow: "0 1px 2px rgba(220,38,38,0.3)" }}>{"\u26A0 +" + pct.toFixed(1) + "%"}</span>
                         : <span style={{ color: pctColor, fontWeight: pct >= 20 ? 600 : 400 }}>{(pct > 0 ? "+" : "") + pct.toFixed(1) + "%"}</span>}
                     </td>
