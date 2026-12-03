@@ -24,7 +24,11 @@ const ENDPOINTS = {
   "replenishment-needs": "PURCH%20-%20Replenishment%20Needs%20-%20Hills",
   "whse-replenish": "Stock%20Item%20Whse%20Replenish",
   "gen-pricing":   "PRICING%20-%20Generics%20-%20Avg%20Cost",
-  "gen-pricing-3prx": "PRICING%20-%20Generics%20Avg%20Cost%20Per%203PRx",
+  // Per-company avg cost GIs. Routed by Vendor Type in the PO Translator and
+  // selectable in Price Check. Each exposes one "AVG Cost" column (base unit).
+  "gen-pricing-tp":  "PRICING%20-%20Generics%20Avg%20Cost%20for%20TP",
+  "gen-pricing-ggm": "PRICING%20-%20Generics%20Avg%20Cost%20for%20GGM",
+  "gen-pricing-ct":  "PRICING%20-%20Generics%20Avg%20Cost%20for%20CareTria",
   "uom-conversions": "Stock%20Item%20UOM%20Conversions",
   "stock-cross-ref": "FORMULARY%20-%20Stock%20Item%20Cross%20Ref",
   "open-po-lines": "Open%20PO%20Lines",
@@ -241,16 +245,29 @@ const COLUMN_MAP = {
     { label: "MultiplyDivide",   keys: ["MultiplyDivide", "Multiply/Divide", "MultiplyDivideOp", "ConvOp"] },
     { label: "ConversionFactor", keys: ["ConversionFactor", "Conversion Factor", "Conv Factor", "ConvFactor"] },
   ],
-  "gen-pricing-3prx": [
+  // Per-company avg cost GIs. Each has one "AVG Cost" column (base unit). The TP
+  // and CareTria GIs also carry Markup %, TP Drug Price, Stock Multiplier — we
+  // read only InventoryID + AVG Cost here. All three share the same shape.
+  "gen-pricing-tp": [
     { label: "InventoryID",   keys: ["InventoryID", "InventoryId", "InventoryCd", "InventoryCD", "Inventory ID", "Inventory_ID"] },
-    { label: "TPNYAvgCost",   keys: ["TPNYAvgCost", "TP-NY Avg Cost", "TP-NYAvgCost", "TP_NY_Avg_Cost", "TPNY_AvgCost"] },
-    { label: "TPOHAvgCost",   keys: ["TPOHAvgCost", "TP-OH Avg Cost", "TP-OHAvgCost", "TP_OH_Avg_Cost", "TPOH_AvgCost"] },
-    { label: "TPCAAvgCost",   keys: ["TPCAAvgCost", "TP-CA Avg Cost", "TP-CAAvgCost", "TP_CA_Avg_Cost", "TPCA_AvgCost"] },
-    { label: "TPMIAvgCost",   keys: ["TPMIAvgCost", "TP-MI Avg Cost", "TP-MIAvgCost", "TP_MI_Avg_Cost", "TPMI_AvgCost"] },
-    { label: "TPFLAvgCost",   keys: ["TPFLAvgCost", "TP-FL Avg Cost", "TP-FLAvgCost", "TP_FL_Avg_Cost", "TPFL_AvgCost"] },
-    { label: "GGMAvgCost",    keys: ["GGMAvgCost", "GGM Avg Cost", "GGM_AvgCost", "GGMAVGCost"] },
-    { label: "GGMKYAvgCost",  keys: ["GGMKYAvgCost", "GGM-KY Avg Cost", "GGM-KYAvgCost", "GGM_KY_Avg_Cost"] },
-    { label: "GGMAZAvgCost",  keys: ["GGMAZAvgCost", "GGM-AZ Avg Cost", "GGM-AZAvgCost", "GGM_AZ_Avg_Cost"] },
+    { label: "Description",   keys: ["Description", "Descr", "ItemDescription"] },
+    { label: "AvgCost",       keys: ["AvgCost", "AVGCost", "AVG Cost", "Avg Cost", "AverageCost", "Average Cost", "AVG_Cost", "Avg_Cost"] },
+    { label: "BaseUOM",       keys: ["BaseUOM", "Base UOM", "BaseUnit", "Base Unit"] },
+    { label: "StockMultiplier", keys: ["StockMultiplier", "Stock Multiplier", "Stock_Multiplier", "Multiplier"] },
+  ],
+  "gen-pricing-ggm": [
+    { label: "InventoryID",   keys: ["InventoryID", "InventoryId", "InventoryCd", "InventoryCD", "Inventory ID", "Inventory_ID"] },
+    { label: "Description",   keys: ["Description", "Descr", "ItemDescription"] },
+    { label: "AvgCost",       keys: ["AvgCost", "AVGCost", "AVG Cost", "Avg Cost", "AverageCost", "Average Cost", "AVG_Cost", "Avg_Cost"] },
+    { label: "BaseUOM",       keys: ["BaseUOM", "Base UOM", "BaseUnit", "Base Unit"] },
+    { label: "StockMultiplier", keys: ["StockMultiplier", "Stock Multiplier", "Stock_Multiplier", "Multiplier"] },
+  ],
+  "gen-pricing-ct": [
+    { label: "InventoryID",   keys: ["InventoryID", "InventoryId", "InventoryCd", "InventoryCD", "Inventory ID", "Inventory_ID"] },
+    { label: "Description",   keys: ["Description", "Descr", "ItemDescription"] },
+    { label: "AvgCost",       keys: ["AvgCost", "AVGCost", "AVG Cost", "Avg Cost", "AverageCost", "Average Cost", "AVG_Cost", "Avg_Cost"] },
+    { label: "BaseUOM",       keys: ["BaseUOM", "Base UOM", "BaseUnit", "Base Unit"] },
+    { label: "StockMultiplier", keys: ["StockMultiplier", "Stock Multiplier", "Stock_Multiplier", "Multiplier"] },
   ],
   "stock-cross-ref": [
     { label: "InventoryID",   keys: ["InventoryID", "InventoryId", "InventoryCd", "InventoryCD", "Inventory ID", "Inventory_ID"] },
@@ -320,8 +337,10 @@ const CACHE_TTL = {
   "stock-cross-ref":  6 * 60 * 60 * 1000,  // 6h — formulary cross-ref changes slowly
   "item-xref":        6 * 60 * 60 * 1000,  // 6h — item cross-ref changes slowly
   "uom-conversions": 24 * 60 * 60 * 1000,  // 24h — UOM conversions basically never change
-  "gen-pricing":      4 * 60 * 60 * 1000,  // 4h — generics avg cost
-  "gen-pricing-3prx": 4 * 60 * 60 * 1000,  // 4h — per-3PRx avg cost
+  "gen-pricing":      4 * 60 * 60 * 1000,  // 4h — generics avg cost (company-wide)
+  "gen-pricing-tp":   4 * 60 * 60 * 1000,  // 4h — TP per-company avg cost
+  "gen-pricing-ggm":  4 * 60 * 60 * 1000,  // 4h — GGM per-company avg cost
+  "gen-pricing-ct":   4 * 60 * 60 * 1000,  // 4h — CareTria per-company avg cost
   "open-po-lines":    5 * 60 * 1000,       // 5min — used by OOS+Backorder, changes often but tolerates short staleness
   "backorder":        5 * 60 * 1000,       // 5min — same
 };
