@@ -177,9 +177,12 @@ const DEFAULT_SHIP_RULES = {
 //                                     entry for that item/UOM. This is accurate
 //                                     even when the pack size isn't in the code
 //                                     (e.g. "BAG", "BOTTLE").
+// Trailing-number heuristic. Returns null (NOT 1) when the UOM carries no number
+// (e.g. "BOTTLE", "BAG", "CASE") so callers can tell "unknown pack size" apart
+// from a real pack size of 1 and flag it, instead of silently writing 1.
 function packSizeFromString(uom) {
   var m = String(uom == null ? "" : uom).match(/(\d+)\s*$/);
-  return m ? Number(m[1]) : 1;
+  return m ? Number(m[1]) : null;
 }
 function packSizeFromMap(convMap, invId, uom) {
   var u = String(uom == null ? "" : uom).trim().toUpperCase();
@@ -1036,14 +1039,23 @@ function WHT(props) {
       var map = {};
       rows.forEach(function(row) {
         var ndc = (row.NDC || "").trim();
+        var invId = (row.InventoryID || "").trim();
         var ps  = row.PackSize;
-        if (!ndc || ps == null || ps === "") return;
+        if (ps == null || ps === "") return;
+        // Include rows that have an InventoryID even if they have no NDC — those
+        // are exactly the vendor-coded items (e.g. CA0813..HAM) that NDC-only
+        // keying missed. Only skip a row with neither key.
+        if (!ndc && !invId) return;
         var packNum = parseFloat(String(ps).replace(/[^0-9.]/g, ""));
         if (isNaN(packNum) || packNum <= 0) return;
-        var entry = { packSize: packNum, inventoryId: (row.InventoryID || "").trim(), description: row.Description || "" };
-        var variants = ndcVariants(ndc);
-        variants.forEach(function(v) { map[v] = entry; });
-        map[normalizeNdc(ndc)] = entry;
+        var entry = { packSize: packNum, inventoryId: invId, description: row.Description || "" };
+        // Key by InventoryID (uppercased) — unique per item, so two items that
+        // share one NDC (same drug, different pack size) stay distinct.
+        if (invId) map["ID::" + invId.toUpperCase()] = entry;
+        if (ndc) {
+          ndcVariants(ndc).forEach(function(v) { map[v] = entry; });
+          map[normalizeNdc(ndc)] = entry;
+        }
       });
       setPkgSizeRefMap(map);
       return map;
@@ -1471,37 +1483,51 @@ function WHT(props) {
       //     new lines for a PO still get added.
       var dest = TRACKER_MAP[whKey];
 
-      // (1) Fresh pack-size map, inline.
-      var freshPkgMap = {}, freshPkgDigits = {};
+      // (1) Fresh pack-size map, inline. Keyed by NDC (all variants + digits) AND
+      // by InventoryID ("ID::<UPPER>"). InventoryID is the reliable key for
+      // vendor-coded items (e.g. CA0813..HAM) that carry no usable NDC and for
+      // two items that share one NDC but have different pack sizes.
+      var freshPkgMap = {}, freshPkgDigits = {}, freshPkgById = {};
       try {
         var pkgRows = await fetchAcumatica("pack-size-ref", null, cred.username, cred.password);
         (pkgRows || []).forEach(function(row) {
           var ndc = (row.NDC || "").trim();
+          var invId = (row.InventoryID || "").trim();
           var psv = row.PackSize;
-          if (!ndc || psv == null || psv === "") return;
+          if (psv == null || psv === "") return;
+          if (!ndc && !invId) return;          // need at least one key
           var packNum = parseFloat(String(psv).replace(/[^0-9.]/g, ""));
           if (isNaN(packNum) || packNum <= 0) return;
           var entry = { packSize: packNum };
-          ndcVariants(ndc).forEach(function(v) { freshPkgMap[v] = entry; });
-          freshPkgMap[normalizeNdc(ndc)] = entry;
-          var dg = ndc.replace(/\D/g, ""); if (dg) freshPkgDigits[dg] = entry;
+          if (invId) freshPkgById["ID::" + invId.toUpperCase()] = entry;
+          if (ndc) {
+            ndcVariants(ndc).forEach(function(v) { freshPkgMap[v] = entry; });
+            freshPkgMap[normalizeNdc(ndc)] = entry;
+            var dg = ndc.replace(/\D/g, ""); if (dg) freshPkgDigits[dg] = entry;
+          }
         });
         setPkgSizeRefMap(freshPkgMap); // keep state in sync for other readers
-      } catch (e) { freshPkgMap = pkgSizeRefMap || {}; freshPkgDigits = {}; }
+      } catch (e) { freshPkgMap = pkgSizeRefMap || {}; freshPkgDigits = {}; freshPkgById = {}; }
+      // Resolve a pack size for one PO line. Returns a positive number, or null
+      // when no source has it (so the caller can flag it instead of writing a
+      // misleading 1). Order:
+      //   GEN-    : UOM trailing number (per-line, disambiguates shared IDs)
+      //   non-GEN : Pack Size Ref by InventoryID -> by NDC -> UOM conversion/trailing
       function resolvePkgFresh(ndc, invId, uom) {
-        // GEN- items can share one InventoryID across multiple NDCs with different
-        // real pack sizes (e.g. BT120 vs BT500). The item-level BOHPKSIZE attribute
-        // can only hold one value, so the reference GI can't tell them apart. For
-        // GEN- only, the per-line UOM trailing number is the reliable pack size, so
-        // trust it first. Non-GEN items keep the normal GI-first chain.
         var id = String(invId || "").trim().toUpperCase();
         if (id.indexOf("GEN-") === 0) {
           var m = String(uom == null ? "" : uom).match(/(\d+)\s*$/);
-          if (m) return Number(m[1]);
+          return m ? Number(m[1]) : null;
         }
+        // Non-GEN: InventoryID first — exact, and distinguishes same-NDC items.
+        if (id && freshPkgById["ID::" + id] && freshPkgById["ID::" + id].packSize) return freshPkgById["ID::" + id].packSize;
+        // Then NDC (all variants, then digits-only).
         var hit = lookupPackSizeInRef(ndc, freshPkgMap);
         if (!hit) { var dg = String(ndc || "").replace(/\D/g, ""); if (dg && freshPkgDigits[dg]) hit = freshPkgDigits[dg]; }
         if (hit && hit.packSize) return hit.packSize;
+        // Then the state map by InventoryID (in case the fresh pull failed).
+        if (id && pkgSizeRefMap && pkgSizeRefMap["ID::" + id] && pkgSizeRefMap["ID::" + id].packSize) return pkgSizeRefMap["ID::" + id].packSize;
+        // Finally the UOM conversion factor / trailing number — may be null now.
         return resolvePackSize(ndc, invId, uom, pkgSizeRefMap, uomConvMap);
       }
 
@@ -1534,6 +1560,7 @@ function WHT(props) {
 
       var trackerRows = [], trackerArrival = [], trackerNdcUnf = [], trackerInvId = [], addedKeys = [], skippedLines = 0;
       var trackerStatus = {}; // orderNbr -> { added, skipped }
+      var pkgWarnings = []; // lines where pack size couldn't be resolved (wrote 1)
       resp.results.forEach(function(r, i) {
         if (!r.ok) return;
         var p = processable[i];
@@ -1549,11 +1576,26 @@ function WHT(props) {
           // tabs without an NDC column).
           if (poForRow && ndcDigits && existingPairs[poForRow + "||" + ndcDigits]) { skippedLines++; if (onbr) trackerStatus[onbr].skipped++; return; }
           if (poForRow && existingPairs["POONLY||" + poForRow]) { skippedLines++; if (onbr) trackerStatus[onbr].skipped++; return; }
+          // Resolve pack size. null = no source had it: write 1 so the sheet's
+          // D*E math stays valid, but record a warning so it surfaces IN THE HUB.
+          var pkg = resolvePkgFresh(ln.SKUNDC, ln.InventoryID, ln.UOM);
+          var pkgUnknown = (pkg == null || !(pkg > 0));
+          if (pkgUnknown) {
+            pkg = 1;
+            pkgWarnings.push({
+              orderNbr: onbr,
+              po: poForRow,
+              inventoryId: String(ln.InventoryID || "").trim(),
+              ndc: String(ln.SKUNDC || "").trim(),
+              description: String(ln.Description || "").trim(),
+              uom: String(ln.UOM || "").trim(),
+            });
+          }
           trackerRows.push([
             ln.VendorName || "",
             ln.SKUNDC || "",
             ln.Description || "",
-            resolvePkgFresh(ln.SKUNDC, ln.InventoryID, ln.UOM),
+            pkg,
             ln.OrderQty != null ? ln.OrderQty : "",
             "=INDEX(D:D,ROW())*INDEX(E:E,ROW())",
             poForRow,
@@ -1562,6 +1604,7 @@ function WHT(props) {
           trackerArrival.push(fmtTrackerDate(ln.PromisedDate));
           trackerNdcUnf.push(ndcDigits);                              // Column P: NDC unformatted
           trackerInvId.push(String(ln.InventoryID || "").trim());     // Column Q: Inventory ID
+          if (onbr && pkgUnknown) { trackerStatus[onbr].pkgUnknown = (trackerStatus[onbr].pkgUnknown || 0) + 1; }
           if (onbr) trackerStatus[onbr].added++;
         });
         addedKeys.push(p.key);
@@ -1600,7 +1643,7 @@ function WHT(props) {
       // PO, whether its lines were added, already present, or not written.
       setAcuProcResult(function(prev) {
         if (!prev) return prev;
-        return Object.assign({}, prev, { trackerStatus: trackerStatus, trackerOutcome: trackerOutcome, trackerTab: dest ? dest.tab : null });
+        return Object.assign({}, prev, { trackerStatus: trackerStatus, trackerOutcome: trackerOutcome, trackerTab: dest ? dest.tab : null, pkgWarnings: pkgWarnings });
       });
 
       if (changed) {
@@ -1922,7 +1965,30 @@ function WHT(props) {
               {s.vendorRefOnlyCount > 0 && <div style={{ padding: "8px 14px", background: "#FFF7ED", color: "#C2410C", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.vendorRefOnlyCount} vendor-ref only</div>}
               {s.ediFailedCount > 0 && <div style={{ padding: "8px 14px", background: "#FEF2F2", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.ediFailedCount} EDI failed</div>}
               {s.failedCount > 0 && <div style={{ padding: "8px 14px", background: "#FEF2F2", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.failedCount} failed</div>}
+              {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ padding: "8px 14px", background: "#FFFBEB", color: "#B45309", border: "1px solid #FCD34D", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>{"⚠ " + r.pkgWarnings.length + " pack size unknown"}</div>}
             </div>
+            {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ background: "#FFFBEB", border: "1px solid #FCD34D", borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#92400E", marginBottom: 6 }}>{"⚠ Pack size couldn't be determined — wrote 1 as a placeholder"}</div>
+              <div style={{ fontSize: 12, color: "#92400E", marginBottom: 8 }}>These lines went to the tracker with a pack size of <strong>1</strong> because no pack size was found in <em>PURCH - Pack Size Reference</em> by Inventory ID or NDC, and the UOM has no number. Set BOHPKSIZE on these items in Acumatica, then fix the tracker row(s).</div>
+              <div style={{ overflow: "auto", maxHeight: "22vh", border: "1px solid #FDE68A", borderRadius: 6 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5 }}>
+                  <thead><tr style={{ background: "#FEF3C7", position: "sticky", top: 0 }}>
+                    <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>PO #</th>
+                    <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>Inventory ID</th>
+                    <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>Description</th>
+                    <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>UOM</th>
+                  </tr></thead>
+                  <tbody>{r.pkgWarnings.map(function(w, wi) {
+                    return <tr key={wi} style={{ borderTop: "1px solid #FDE68A" }}>
+                      <td style={{ padding: "5px 10px", color: "#78350F", fontFamily: "monospace" }}>{w.po || w.orderNbr || "—"}</td>
+                      <td style={{ padding: "5px 10px", color: "#78350F", fontFamily: "monospace" }}>{w.inventoryId || "—"}</td>
+                      <td style={{ padding: "5px 10px", color: "#78350F" }}>{w.description || "—"}</td>
+                      <td style={{ padding: "5px 10px", color: "#78350F" }}>{w.uom || "—"}</td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            </div>}
             <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, overflow: "auto", maxHeight: "55vh" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                 <thead><tr style={{ background: "#F9FAFB", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Result</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Tracker</th></tr></thead>
@@ -1947,7 +2013,8 @@ function WHT(props) {
                   else if (ts.added > 0) { trackerText = "\u2713 " + ts.added + " added"; trackerColor = "#059669"; }
                   else if (ts.skipped > 0) { trackerText = "\u2713 already on tracker"; trackerColor = "#059669"; }
                   else { trackerText = "—"; }
-                  return <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}><td style={{ padding: "6px 12px", color: "#1F2937", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "#374151", fontFamily: "monospace" }}>{row.requestedVendorRef || ""}</td><td style={{ padding: "6px 12px", color: "#6B7280", fontSize: 11 }}>{row.channel || ""}</td><td style={{ padding: "6px 12px", color: resultColor, fontWeight: 600 }}>{resultText}{row.emailError && row.emailError.errorDetails ? <div style={{ fontSize: 10, color: "#9CA3AF", fontWeight: 400, marginTop: 2 }}>{row.emailError.errorDetails.map(function(e) { return e.message; }).join("; ")}</div> : null}</td><td style={{ padding: "6px 12px", color: trackerColor, fontWeight: 600, fontSize: 11 }}>{trackerLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#6B7280", fontWeight: 400 }}><span style={{ width: 12, height: 12, border: "2px solid #0891B2", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} /> adding…</span> : trackerText}</td></tr>;
+                  var pkgUnknownN = ts && ts.pkgUnknown ? ts.pkgUnknown : 0;
+                  return <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}><td style={{ padding: "6px 12px", color: "#1F2937", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "#374151", fontFamily: "monospace" }}>{row.requestedVendorRef || ""}</td><td style={{ padding: "6px 12px", color: "#6B7280", fontSize: 11 }}>{row.channel || ""}</td><td style={{ padding: "6px 12px", color: resultColor, fontWeight: 600 }}>{resultText}{row.emailError && row.emailError.errorDetails ? <div style={{ fontSize: 10, color: "#9CA3AF", fontWeight: 400, marginTop: 2 }}>{row.emailError.errorDetails.map(function(e) { return e.message; }).join("; ")}</div> : null}</td><td style={{ padding: "6px 12px", color: trackerColor, fontWeight: 600, fontSize: 11 }}>{trackerLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#6B7280", fontWeight: 400 }}><span style={{ width: 12, height: 12, border: "2px solid #0891B2", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} /> adding…</span> : trackerText}{pkgUnknownN > 0 ? <div style={{ fontSize: 10, color: "#B45309", fontWeight: 700, marginTop: 2 }}>{"⚠ " + pkgUnknownN + " pack size unknown (wrote 1)"}</div> : null}</td></tr>;
                 })}</tbody>
               </table>
             </div>
@@ -3546,7 +3613,10 @@ function POImportTool(props) {
       // sizes; for GEN- the per-line UOM trailing number is the reliable pack size.
       var genId = String(r.inventoryId || "").trim().toUpperCase().indexOf("GEN-") === 0;
       var genUomM = genId ? String(r.uom == null ? "" : r.uom).match(/(\d+)\s*$/) : null;
-      var pkgSizeVal = genUomM ? Number(genUomM[1]) : ((r.uomConvFactor && r.uomConvFactor > 0) ? r.uomConvFactor : packSizeFromString(r.uom));
+      // packSizeFromString can now return null (unknown); keep the sheet math safe
+      // by defaulting to 1 here. (PO Tools surfaces unknowns in the hub; this
+      // Translator path keeps prior behavior.)
+      var pkgSizeVal = genUomM ? Number(genUomM[1]) : ((r.uomConvFactor && r.uomConvFactor > 0) ? r.uomConvFactor : (packSizeFromString(r.uom) || 1));
       var row = [
         supplier,
         r.ndc || "",
@@ -4106,14 +4176,20 @@ function POImportTool(props) {
       var map = {};
       data.forEach(function(row) {
         var ndc = (row.NDC || "").trim();
+        var invId = (row.InventoryID || "").trim();
         var ps  = row.PackSize;
-        if (!ndc || ps == null || ps === "") return;
+        if (ps == null || ps === "") return;
+        if (!ndc && !invId) return;          // need at least one key
         var packNum = parseFloat(String(ps).replace(/[^0-9.]/g, ""));
         if (isNaN(packNum) || packNum <= 0) return;
-        var entry = { packSize: packNum, inventoryId: (row.InventoryID || "").trim(), description: row.Description || "" };
-        var variants = ndcVariants(ndc);
-        variants.forEach(function(v) { map[v] = entry; });
-        map[normalizeNdc(ndc)] = entry;
+        var entry = { packSize: packNum, inventoryId: invId, description: row.Description || "" };
+        // Key by InventoryID (uppercased) so vendor-coded items with no NDC, and
+        // two items sharing one NDC with different pack sizes, resolve correctly.
+        if (invId) map["ID::" + invId.toUpperCase()] = entry;
+        if (ndc) {
+          ndcVariants(ndc).forEach(function(v) { map[v] = entry; });
+          map[normalizeNdc(ndc)] = entry;
+        }
       });
       setPkgSizeRefMap(map);
       return map;
@@ -10882,21 +10958,27 @@ function PoReconPage(props) {
       // if it fails, resolvePackSize falls back exactly to the old behavior.
       var pkgRefMap = {};
       var pkgRefDigits = {};   // digits-only NDC -> entry (format-proof fallback)
+      var pkgRefById = {};     // ID::<UPPER> -> entry (reliable for vendor-coded items)
       try {
         var pkgRows = await fetchAcumatica("pack-size-ref", null, cred.username, cred.password);
         (pkgRows || []).forEach(function (row) {
           var ndc = (row.NDC || "").trim();
+          var invId = (row.InventoryID || "").trim();
           var psv = row.PackSize;
-          if (!ndc || psv == null || psv === "") return;
+          if (psv == null || psv === "") return;
+          if (!ndc && !invId) return;
           var packNum = parseFloat(String(psv).replace(/[^0-9.]/g, ""));
           if (isNaN(packNum) || packNum <= 0) return;
           var entry = { packSize: packNum };
-          ndcVariants(ndc).forEach(function (v) { pkgRefMap[v] = entry; });
-          pkgRefMap[normalizeNdc(ndc)] = entry;
-          var digits = ndc.replace(/\D/g, "");
-          if (digits) pkgRefDigits[digits] = entry;
+          if (invId) pkgRefById["ID::" + invId.toUpperCase()] = entry;
+          if (ndc) {
+            ndcVariants(ndc).forEach(function (v) { pkgRefMap[v] = entry; });
+            pkgRefMap[normalizeNdc(ndc)] = entry;
+            var digits = ndc.replace(/\D/g, "");
+            if (digits) pkgRefDigits[digits] = entry;
+          }
         });
-        addLog("Loaded pack sizes for " + Object.keys(pkgRefDigits).length + " NDC key(s) from PURCH - Pack Size Reference.");
+        addLog("Loaded pack sizes from PURCH - Pack Size Reference (" + Object.keys(pkgRefById).length + " by ID, " + Object.keys(pkgRefDigits).length + " by NDC).");
       } catch (e) { addLog("Pack Size Reference fetch failed — falling back to BOHPackSize/UOM.", "warn"); }
       var rows = (tp || []).concat(ggm || []);
       addLog("Pulled " + rows.length + " PO lines (TP " + (tp || []).length + ", GGM " + (ggm || []).length + ").");
@@ -10943,10 +11025,16 @@ function PoReconPage(props) {
           if (genUomMatch) {
             ps = Number(genUomMatch[1]);
           } else {
-            var refHit = lookupPackSizeInRef(ndc, pkgRefMap);
-            if (!refHit) { var dig = String(ndc).replace(/\D/g, ""); if (dig && pkgRefDigits[dig]) refHit = pkgRefDigits[dig]; }
-            if (refHit && refHit.packSize) { ps = refHit.packSize; }
-            else { ps = Number(r.BOHPackSize); if (!ps || isNaN(ps)) ps = uomToPkgSize(r.UOM); }
+            // InventoryID first (exact; distinguishes same-NDC items and vendor-coded
+            // items with no NDC), then NDC, then the recon GI's own attr, then UOM.
+            var byId = invIdU && pkgRefById["ID::" + invIdU];
+            if (byId && byId.packSize) { ps = byId.packSize; }
+            else {
+              var refHit = lookupPackSizeInRef(ndc, pkgRefMap);
+              if (!refHit) { var dig = String(ndc).replace(/\D/g, ""); if (dig && pkgRefDigits[dig]) refHit = pkgRefDigits[dig]; }
+              if (refHit && refHit.packSize) { ps = refHit.packSize; }
+              else { ps = Number(r.BOHPackSize); if (!ps || isNaN(ps)) ps = uomToPkgSize(r.UOM); }
+            }
           }
           var sup = String(r.VendorName || "").toLowerCase();
           var skipArrival = sup.indexOf("vetcove generics") >= 0 || sup.indexOf("bloodworth") >= 0;
