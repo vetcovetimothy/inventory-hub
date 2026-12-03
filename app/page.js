@@ -3465,7 +3465,7 @@ function POImportTool(props) {
     try {
       // Always fetch the company-wide avg (fallback + the "default" source). When
       // a per-company source (TP/GGM) is selected, fetch that GI too.
-      var needCompany = pcSource === "tp" || pcSource === "ggm";
+      var needCompany = pcSource === "tp" || pcSource === "ggm" || pcSource === "ct";
       var maps = await Promise.all([
         fetchNdcMap(),
         fetchAvgCostMap(),
@@ -4884,7 +4884,7 @@ function POImportTool(props) {
         <div style={S.card}>
           <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 6 }}>Compare against</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-            {[["default", "Company-wide (default)"], ["tp", "TP"], ["ggm", "GGM"]].map(function(s) {
+            {[["default", "Company-wide (default)"], ["tp", "TP"], ["ggm", "GGM"], ["ct", "CareTria"]].map(function(s) {
               var on = pcSource === s[0];
               return <button key={s[0]} onClick={function() { setPcSource(s[0]); if (pcResult && pcQuery.trim()) pcLookup(); }} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "#E5E7EB"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{s[1]}</button>;
             })}
@@ -4903,7 +4903,7 @@ function POImportTool(props) {
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 2 }}>
               <div style={{ fontSize: 18, fontWeight: 700, color: TOOL_COLOR }}>{pcResult.inventoryId}</div>
               {(function() {
-                var lbl = { "default": "Company-wide", "tp": "TP pricing", "ggm": "GGM pricing", "default-fallback": "Company-wide (fallback)" }[pcResult.avgSource] || "Company-wide";
+                var lbl = { "default": "Company-wide", "tp": "TP pricing", "ggm": "GGM pricing", "ct": "CareTria pricing", "default-fallback": "Company-wide (fallback)" }[pcResult.avgSource] || "Company-wide";
                 var fb = pcResult.avgSource === "default-fallback";
                 return <span style={{ fontSize: 10.5, padding: "2px 8px", borderRadius: 10, background: fb ? "#FFFBEB" : "#EFF6FF", color: fb ? "#B45309" : "#2563EB", border: "1px solid " + (fb ? "#FCD34D" : "#DBEAFE"), fontWeight: 700 }}>{lbl}</span>;
               })()}
