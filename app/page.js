@@ -3453,6 +3453,9 @@ function POImportTool(props) {
   var _pcErr = useState(""), pcErr = _pcErr[0], setPcErr = _pcErr[1];
   var _pcResult = useState(null), pcResult = _pcResult[0], setPcResult = _pcResult[1];
   var _pcPrice = useState(""), pcPrice = _pcPrice[0], setPcPrice = _pcPrice[1];   // your quoted price per unit
+  // Which pricing the Price Check compares against: "default" = company-wide
+  // PRICING - Generics - Avg Cost; "tp" / "ggm" = the per-company GIs.
+  var _pcSrc = useState("default"), pcSource = _pcSrc[0], setPcSource = _pcSrc[1];
 
   async function pcLookup() {
     var q = (pcQuery || "").trim();
@@ -3460,8 +3463,16 @@ function POImportTool(props) {
     if (!ok) { lp(); return; }
     setPcBusy(true); setPcErr(""); setPcResult(null);
     try {
-      var maps = await Promise.all([fetchNdcMap(), fetchAvgCostMap(), fetchUomConversionMap(), fetchPerWarehouseCostMap()]);
-      var map = maps[0], avgMap = maps[1] || {}, uomMap = maps[2] || {}, perWh = maps[3] || {};
+      // Always fetch the company-wide avg (fallback + the "default" source). When
+      // a per-company source (TP/GGM) is selected, fetch that GI too.
+      var needCompany = pcSource === "tp" || pcSource === "ggm";
+      var maps = await Promise.all([
+        fetchNdcMap(),
+        fetchAvgCostMap(),
+        fetchUomConversionMap(),
+        needCompany ? fetchCompanyCostMap(pcSource) : Promise.resolve(null),
+      ]);
+      var map = maps[0], avgMap = maps[1] || {}, uomMap = maps[2] || {}, companyMap = maps[3] || {};
       if (!map) throw new Error("Could not fetch NDC data from Acumatica. Check your login.");
       var entry = null, invId = null, shownNdc = "";
       // One search bar: auto-detect. A query containing letters (e.g. GEN-10192)
@@ -3482,9 +3493,17 @@ function POImportTool(props) {
       var uom = (entry.uom || "").toUpperCase();
       var conv = (invId && uom && uomMap[invId] && uomMap[invId][uom]) ? uomMap[invId][uom] : null;
       var convFactor = conv ? (conv.op === "Divide" ? (1 / conv.factor) : conv.factor) : null;
+      // Resolve avg cost from the chosen source. For TP/GGM use the per-company
+      // GI, falling back to company-wide when that GI has no value for the item.
       var pricing = avgMap[invId] || null;
-      var avgCost = pricing && pricing.avgCost != null ? pricing.avgCost : null;
-      setPcResult({ inventoryId: invId, ndc: shownNdc, description: entry.description || "", uom: entry.uom || "", avgCost: avgCost, convFactor: convFactor, whCosts: perWh[invId] || {} });
+      var companyAvg = (pricing && pricing.avgCost != null) ? pricing.avgCost : null;
+      var avgCost = companyAvg, avgSource = "default";
+      if (needCompany) {
+        var ck = invId ? invId.toUpperCase() : null;
+        if (ck && companyMap[ck] != null) { avgCost = companyMap[ck]; avgSource = pcSource; }
+        else { avgCost = companyAvg; avgSource = companyAvg != null ? "default-fallback" : pcSource; }
+      }
+      setPcResult({ inventoryId: invId, ndc: shownNdc, description: entry.description || "", uom: entry.uom || "", avgCost: avgCost, convFactor: convFactor, avgSource: avgSource });
     } catch (e) { setPcErr(e && e.message ? e.message : String(e)); }
     finally { setPcBusy(false); }
   }
@@ -4011,42 +4030,41 @@ function POImportTool(props) {
 
 
   // Fetch NDC → GEN- map from Acumatica
-  var fetchPerWarehouseCostMap = useCallback(async function() {
+  // Per-company avg cost. source: "tp" | "ggm" | "ct" -> the matching GI.
+  // Returns a flat { InventoryID(UPPER): avgCost } map (base unit).
+  var PRICING_SOURCE_TYPE = { tp: "gen-pricing-tp", ggm: "gen-pricing-ggm", ct: "gen-pricing-ct" };
+  var fetchCompanyCostMap = useCallback(async function(source) {
     if (!cred || !cred.username || !cred.password) return null;
+    var type = PRICING_SOURCE_TYPE[source];
+    if (!type) return null;
     try {
       var resp = await fetch("/api/acumatica", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "gen-pricing-3prx", username: cred.username, password: cred.password }),
+        body: JSON.stringify({ type: type, username: cred.username, password: cred.password }),
       });
       var json = await resp.json();
       if (!resp.ok) return null;
       var data = json.data || [];
-      // Map from labeled column name to warehouse code we'll match against r.warehouse
-      var WH_COL = {
-        "TP-NY":  "TPNYAvgCost",
-        "TP-OH":  "TPOHAvgCost",
-        "TP-CA":  "TPCAAvgCost",
-        "TP-TX":  "TPTXAvgCost",
-        "GGM":    "GGMAvgCost",
-        "GGM-KY": "GGMKYAvgCost",
-        "GGM-AZ": "GGMAZAvgCost",
-      };
       var map = {};
       data.forEach(function(row) {
         var invId = (row.InventoryID || "").trim();
         if (!invId) return;
-        var perWh = {};
-        Object.keys(WH_COL).forEach(function(wh) {
-          var col = WH_COL[wh];
-          var val = parseFloat(row[col]);
-          if (!isNaN(val) && val > 0) perWh[wh] = val;
-        });
-        map[invId] = perWh;
+        var val = parseFloat(row.AvgCost);
+        if (!isNaN(val) && val > 0) map[invId.toUpperCase()] = val;
       });
       return map;
     } catch (err) { return null; }
   }, [cred]);
+
+  // Which per-company pricing GI a Vendor Type compares against.
+  //   other (Keysource/Anda/Bloodworth/TopRX) + mckesson -> TP
+  //   ggm-crossovers                                       -> GGM
+  // (CareTria isn't wired into the site yet.)
+  function pricingSourceForVendor(v) {
+    if (v === "ggm-crossovers") return "ggm";
+    return "tp"; // "other" and "mckesson"
+  }
 
   var fetchUomConversionMap = useCallback(async function(force) {
     if (!cred || !cred.username || !cred.password) return null;
@@ -4220,12 +4238,15 @@ function POImportTool(props) {
       }
       if (pdfItems.length === 0) throw new Error("No items found. The PDF parser returned 0 NDCs. Check that your PDFs have the standard PO format.");
 
-      // Step 2: Fetch fresh NDC map, avg cost map (general + per-warehouse), and UOM conversions in parallel
-      var mapResults = await Promise.all([fetchNdcMap(), fetchAvgCostMap(), fetchUomConversionMap(), fetchPerWarehouseCostMap()]);
+      // Step 2: Fetch fresh NDC map, company-wide avg cost (fallback), UOM
+      // conversions, and the per-company avg cost GI chosen by Vendor Type.
+      //   other / mckesson -> TP GI ; ggm-crossovers -> GGM GI
+      var pricingSource = pricingSourceForVendor(vendor);
+      var mapResults = await Promise.all([fetchNdcMap(), fetchAvgCostMap(), fetchUomConversionMap(), fetchCompanyCostMap(pricingSource)]);
       var map = mapResults[0];
       var avgCostMap = mapResults[1] || {};
       var uomMap = mapResults[2] || {};
-      var perWhCostMap = mapResults[3] || {};
+      var companyCostMap = mapResults[3] || {};
       if (!map) throw new Error("Could not fetch NDC data from Acumatica. Check your login.");
 
       // Step 3: Match each item's NDC against OData
@@ -4240,13 +4261,14 @@ function POImportTool(props) {
         if (conv) {
           convFactor = conv.op === "Divide" ? (1 / conv.factor) : conv.factor;
         }
-        // Resolve avg cost: prefer per-warehouse from 3PRx GI, else fall back to general avg cost
+        // Resolve avg cost: prefer the per-company GI (TP or GGM, chosen by Vendor
+        // Type), else fall back to the company-wide PRICING - Generics - Avg Cost.
         var resolvedAvgCost = null;
         var avgCostSource = null;
-        var wh = item.warehouse;
-        if (invId && wh && perWhCostMap[invId] && perWhCostMap[invId][wh] != null) {
-          resolvedAvgCost = perWhCostMap[invId][wh];
-          avgCostSource = "3prx:" + wh;
+        var invKey = invId ? invId.toUpperCase() : null;
+        if (invKey && companyCostMap[invKey] != null) {
+          resolvedAvgCost = companyCostMap[invKey];
+          avgCostSource = pricingSource; // "tp" | "ggm"
         } else if (pricing && pricing.avgCost != null) {
           resolvedAvgCost = pricing.avgCost;
           avgCostSource = "general";
@@ -4860,6 +4882,13 @@ function POImportTool(props) {
       {subTab === "check" && <div>
         <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 20 }}>Look up a single generic by NDC or Mfr No (GEN- Inventory ID), see our average cost, and compare a quoted price per unit.</p>
         <div style={S.card}>
+          <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 6 }}>Compare against</div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+            {[["default", "Company-wide (default)"], ["tp", "TP"], ["ggm", "GGM"]].map(function(s) {
+              var on = pcSource === s[0];
+              return <button key={s[0]} onClick={function() { setPcSource(s[0]); if (pcResult && pcQuery.trim()) pcLookup(); }} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "#E5E7EB"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{s[1]}</button>;
+            })}
+          </div>
           <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 8 }}>Search by NDC or Mfr No (GEN- Inventory ID)</div>
           <div style={{ display: "flex", gap: 10 }}>
             <input value={pcQuery} onChange={function(e) { setPcQuery(e.target.value); }} onKeyDown={function(e) { if (e.key === "Enter") pcLookup(); }} placeholder="e.g. 27808-0266-01 or GEN-10192" style={Object.assign({}, S.inp, { flex: "1 1 320px", maxWidth: 420, padding: "10px 12px" })} />
@@ -4871,7 +4900,14 @@ function POImportTool(props) {
 
         {pcResult && <div style={S.card}>
           <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: TOOL_COLOR }}>{pcResult.inventoryId}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 2 }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: TOOL_COLOR }}>{pcResult.inventoryId}</div>
+              {(function() {
+                var lbl = { "default": "Company-wide", "tp": "TP pricing", "ggm": "GGM pricing", "default-fallback": "Company-wide (fallback)" }[pcResult.avgSource] || "Company-wide";
+                var fb = pcResult.avgSource === "default-fallback";
+                return <span style={{ fontSize: 10.5, padding: "2px 8px", borderRadius: 10, background: fb ? "#FFFBEB" : "#EFF6FF", color: fb ? "#B45309" : "#2563EB", border: "1px solid " + (fb ? "#FCD34D" : "#DBEAFE"), fontWeight: 700 }}>{lbl}</span>;
+              })()}
+            </div>
             <div style={{ fontSize: 14, color: "#1F2937", marginTop: 2 }}>{pcResult.description || "—"}</div>
             <div style={{ fontSize: 12, color: "#9CA3AF", marginTop: 2 }}>{"NDC " + pcResult.ndc + "  \u00B7  UOM " + (pcResult.uom || "—") + (pcResult.convFactor ? "  \u00B7  " + pcResult.convFactor + " per pkg" : "")}</div>
           </div>
