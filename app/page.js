@@ -5780,69 +5780,60 @@ function HillsTracker(props) {
   }, [data, meta]);
 
   // Overdue-ETA POs = rows whose ETA cell is red (ETA set AND in the past),
-  // grouped by vendor (Phillips / Central Pet) via warehouse. Pawtree and any
-  // non-Hills warehouse are skipped (no vendor mapping to email).
-  var overdueByVendor = useMemo(function() {
-    var groups = {}; // vendor -> { to, cc, pos:[{po, wh, whLabel, eta, ordered}] }
+  // grouped BY WAREHOUSE (CA, PA, CO, NJ, ...). One draft per warehouse, each to
+  // that warehouse's own contacts. Pawtree and any non-Hills warehouse are
+  // skipped (no contact mapping to email).
+  var overdueByWh = useMemo(function() {
+    var groups = {}; // rawWh -> { wh, label, vendor, to, cc, pos:[{po, eta, ordered}] }
     data.forEach(function(r) {
       var po = r.PONumber || "";
       var pm = meta[po] || {};
       if (!pm.eta || !isDatePast(pm.eta)) return;        // only red ETAs
-      var info = hpVendorInfo(r.Warehouse);
+      var wh = (r.Warehouse || "").trim();
+      var info = hpVendorInfo(wh);
       if (!info) return;                                  // not an emailable Hills wh
-      if (!groups[info.vendor]) groups[info.vendor] = { to: info.to, cc: info.cc, pos: [] };
-      groups[info.vendor].pos.push({
-        po: po,
-        wh: (r.Warehouse || "").trim(),
-        whLabel: info.label,
-        eta: pm.eta,
-        ordered: formatDate(r.DateOrdered),
-      });
+      if (!groups[wh]) groups[wh] = { wh: wh, label: info.label, vendor: info.vendor, to: info.to, cc: info.cc, pos: [] };
+      groups[wh].pos.push({ po: po, eta: pm.eta, ordered: formatDate(r.DateOrdered) });
     });
     return groups;
   }, [data, meta, emailOverrides]);
 
-  async function createOverdueDraft(vendor) {
-    if (!gmail || !gmail.token) { toast("Connect Gmail first (bottom-left)", "error"); return; }
-    var g = overdueByVendor[vendor];
-    if (!g || !g.pos.length) { toast("No overdue-ETA POs for " + vendor, "error"); return; }
-
-    // Sort POs by warehouse then ETA for a clean list.
-    var pos = g.pos.slice().sort(function(a, b) {
-      if (a.whLabel !== b.whLabel) return a.whLabel.localeCompare(b.whLabel);
-      return (a.eta || "").localeCompare(b.eta || "");
-    });
-
+  function buildOverdueDraft(g) {
+    var pos = g.pos.slice().sort(function(a, b) { return (a.eta || "").localeCompare(b.eta || ""); });
     var rowsHtml = pos.map(function(p) {
       return "<tr>" +
         "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.po + "</td>" +
-        "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.whLabel + "</td>" +
         "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.ordered + "</td>" +
         "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.eta + "</td>" +
         "</tr>";
     }).join("");
-
-    var intro = "Hi " + vendor + " team,<br><br>" +
-      "The POs below are past their expected delivery date (ETA). Could you confirm whether they've been received on your end, and share an updated ETA for any that are still outstanding?<br><br>";
+    var intro = "Hi " + g.vendor + " team,<br><br>" +
+      "The " + g.label + " POs below are past their expected delivery date (ETA). Could you confirm whether they've been received on your end, and share an updated ETA for any that are still outstanding?<br><br>";
     var table = "<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;\">" +
       "<thead><tr>" +
       "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">PO #</th>" +
-      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">Warehouse</th>" +
       "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">PO Order Date</th>" +
       "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">ETA (past)</th>" +
       "</tr></thead><tbody>" + rowsHtml + "</tbody></table>";
-    var outro = "<br>Thanks,";
-    var htmlBody = intro + table + outro;
-
+    var htmlBody = intro + table + "<br>Thanks,";
     var today = new Date();
-    var subject = vendor + " — Overdue ETA POs (" + pos.length + ") — " +
+    var subject = g.vendor + " — " + g.label + " Overdue ETA POs (" + pos.length + ") — " +
       (today.getMonth() + 1) + "/" + today.getDate() + "/" + today.getFullYear();
+    return { to: g.to, cc: g.cc || "", subject: subject, htmlBody: htmlBody, attachments: [] };
+  }
 
+  // One button: build one draft per warehouse that has overdue-ETA POs.
+  async function createAllOverdueDrafts() {
+    if (!gmail || !gmail.token) { toast("Connect Gmail first (bottom-left)", "error"); return; }
+    var whs = Object.keys(overdueByWh);
+    if (!whs.length) { toast("No overdue-ETA POs to email", "error"); return; }
+    var drafts = whs.map(function(wh) { return buildOverdueDraft(overdueByWh[wh]); });
     try {
-      var result = await postGmailDrafts([{ to: g.to, cc: g.cc || "", subject: subject, htmlBody: htmlBody, attachments: [] }], gmail.token);
-      if (result.failed > 0) throw new Error("Draft creation failed");
-      setHpDraftMsg({ vendor: vendor, count: pos.length });
-      toast(vendor + " overdue-ETA draft created (" + pos.length + " POs)", "success");
+      var result = await postGmailDrafts(drafts, gmail.token);
+      var made = result.created != null ? result.created : (drafts.length - (result.failed || 0));
+      setHpDraftMsg({ count: made, total: drafts.length, whs: whs.map(function(wh) { return overdueByWh[wh].label; }) });
+      if (result.failed > 0) toast(made + " of " + drafts.length + " drafts created — " + result.failed + " failed", "error");
+      else toast(made + " overdue-ETA draft" + (made === 1 ? "" : "s") + " created (one per warehouse)", "success");
     } catch (err) { toast("Gmail error: " + err.message, "error"); }
   }
 
@@ -5861,22 +5852,20 @@ function HillsTracker(props) {
     </div>}
 
     {data.length > 0 && (function() {
-      var phil = overdueByVendor["Phillips"];
-      var cp = overdueByVendor["Central Pet"];
-      var philN = phil ? phil.pos.length : 0;
-      var cpN = cp ? cp.pos.length : 0;
+      var whs = Object.keys(overdueByWh).sort(function(a, b) { return overdueByWh[a].label.localeCompare(overdueByWh[b].label); });
+      var totalDrafts = whs.length;
       return <div style={Object.assign({}, S.card, { marginBottom: 20 })}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <div>
+          <div style={{ flex: "1 1 320px" }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: "#1F2937" }}>Overdue ETA Email</div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>Drafts a Gmail asking the vendor whether past-ETA POs (red ETA cells) were received. Recipients come from the Truckloader Email tab.</div>
+            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>Creates one Gmail draft per warehouse with past-ETA POs (red ETA cells), each addressed to that warehouse's contacts from the Truckloader Email tab.</div>
+            {totalDrafts > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+              {whs.map(function(wh) { var g = overdueByWh[wh]; return <span key={wh} style={{ fontSize: 11, padding: "3px 10px", borderRadius: 12, background: "#F3F4F6", color: "#374151", fontWeight: 600 }}>{g.label + " (" + g.pos.length + ")"}</span>; })}
+            </div>}
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button onClick={function() { createOverdueDraft("Phillips"); }} disabled={philN === 0} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: philN > 0 ? TOOL_COLOR : "#E5E7EB", color: philN > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 600, cursor: philN > 0 ? "pointer" : "default" }}>{"✉ Phillips (" + philN + ")"}</button>
-            <button onClick={function() { createOverdueDraft("Central Pet"); }} disabled={cpN === 0} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: cpN > 0 ? TOOL_COLOR : "#E5E7EB", color: cpN > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 600, cursor: cpN > 0 ? "pointer" : "default" }}>{"✉ Central Pet (" + cpN + ")"}</button>
-          </div>
+          <button onClick={createAllOverdueDrafts} disabled={totalDrafts === 0} style={{ padding: "11px 18px", borderRadius: 8, border: "none", background: totalDrafts > 0 ? TOOL_COLOR : "#E5E7EB", color: totalDrafts > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 700, cursor: totalDrafts > 0 ? "pointer" : "default", whiteSpace: "nowrap" }}>{totalDrafts > 0 ? "✉ Create " + totalDrafts + " draft" + (totalDrafts === 1 ? "" : "s") : "No overdue ETAs"}</button>
         </div>
-        {hpDraftMsg && <div style={{ marginTop: 12, padding: "8px 14px", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, fontSize: 12, color: "#059669", fontWeight: 600 }}>{"✓ " + hpDraftMsg.vendor + " draft created (" + hpDraftMsg.count + " POs) — check your Gmail drafts."}</div>}
+        {hpDraftMsg && <div style={{ marginTop: 12, padding: "8px 14px", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, fontSize: 12, color: "#059669", fontWeight: 600 }}>{"✓ " + hpDraftMsg.count + " draft" + (hpDraftMsg.count === 1 ? "" : "s") + " created (" + (hpDraftMsg.whs || []).join(", ") + ") — check your Gmail drafts."}</div>}
       </div>;
     })()}
 
