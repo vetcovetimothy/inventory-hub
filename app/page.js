@@ -5808,16 +5808,16 @@ function HillsTracker(props) {
         "</tr>";
     }).join("");
     var intro = "Hi " + g.vendor + " team,<br><br>" +
-      "The " + g.label + " POs below are past their expected delivery date (ETA). Could you confirm whether they've been received on your end, and share an updated ETA for any that are still outstanding?<br><br>";
+      "The following POs below are past their eta. Could you confirm whether they've been received on your end?<br><br>";
     var table = "<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;\">" +
       "<thead><tr>" +
       "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">PO #</th>" +
       "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">PO Order Date</th>" +
-      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">ETA (past)</th>" +
+      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">ETA</th>" +
       "</tr></thead><tbody>" + rowsHtml + "</tbody></table>";
-    var htmlBody = intro + table + "<br>Thanks,";
+    var htmlBody = intro + table + "<br>Thank you!";
     var today = new Date();
-    var subject = g.vendor + " — " + g.label + " Overdue ETA POs (" + pos.length + ") — " +
+    var subject = g.vendor + " Overdue ETA PO Confirmation - " +
       (today.getMonth() + 1) + "/" + today.getDate() + "/" + today.getFullYear();
     return { to: g.to, cc: g.cc || "", subject: subject, htmlBody: htmlBody, attachments: [] };
   }
