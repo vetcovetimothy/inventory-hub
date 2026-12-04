@@ -5547,13 +5547,13 @@ function HillsTracker(props) {
   // live recipients come from the shared "truckloader-email-overrides" KV
   // (edited in the Truckloader Email tab); these are the fallback defaults.
   var HP_WH_META = {
-    "HILL-CP-CA": { vendor: "Central Pet", label: "California", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "HILL-CP-NJ": { vendor: "Central Pet", label: "New Jersey", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com, gcustode@central.com" },
-    "HILL-CP-FL": { vendor: "Central Pet", label: "Tampa", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "HILL-CP-TX": { vendor: "Central Pet", label: "Dallas", cpTo: "mcabrera@centralpet.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-CO":    { vendor: "Phillips", label: "Colorado", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", cpTo: "hd-purchaseorders@vetcove.com" },
+    "HILL-CP-CA": { vendor: "Central Pet", label: "California", short: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "HILL-CP-NJ": { vendor: "Central Pet", label: "New Jersey", short: "NJ", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com, gcustode@central.com" },
+    "HILL-CP-FL": { vendor: "Central Pet", label: "Tampa", short: "FL", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "HILL-CP-TX": { vendor: "Central Pet", label: "Dallas", short: "TX", cpTo: "mcabrera@centralpet.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", short: "PA", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-CO":    { vendor: "Phillips", label: "Colorado", short: "CO", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", short: "SC", cpTo: "hd-purchaseorders@vetcove.com" },
   };
   // Shared email overrides from the Truckloader Email tab (keyed by warehouse).
   var _emailOv = useState({}), emailOverrides = _emailOv[0], setEmailOverrides = _emailOv[1];
@@ -5572,7 +5572,7 @@ function HillsTracker(props) {
     var ov = emailOverrides[wh] || {};
     var to = ov.cpTo != null && ov.cpTo !== "" ? ov.cpTo : metaDef.cpTo;
     var cc = ov.cpCc != null ? ov.cpCc : "";
-    return { vendor: metaDef.vendor, label: metaDef.label, to: to, cc: cc };
+    return { vendor: metaDef.vendor, label: metaDef.label, short: metaDef.short, to: to, cc: cc };
   }
   var _hpDraft = useState(null), hpDraftMsg = _hpDraft[0], setHpDraftMsg = _hpDraft[1];
   var _d = useState([]), data = _d[0], setData = _d[1];
@@ -5792,7 +5792,7 @@ function HillsTracker(props) {
       var wh = (r.Warehouse || "").trim();
       var info = hpVendorInfo(wh);
       if (!info) return;                                  // not an emailable Hills wh
-      if (!groups[wh]) groups[wh] = { wh: wh, label: info.label, vendor: info.vendor, to: info.to, cc: info.cc, pos: [] };
+      if (!groups[wh]) groups[wh] = { wh: wh, label: info.label, short: info.short, vendor: info.vendor, to: info.to, cc: info.cc, pos: [] };
       groups[wh].pos.push({ po: po, eta: pm.eta, ordered: formatDate(r.DateOrdered) });
     });
     return groups;
@@ -5807,7 +5807,7 @@ function HillsTracker(props) {
         "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.eta + "</td>" +
         "</tr>";
     }).join("");
-    var intro = "Hi " + g.vendor + " team,<br><br>" +
+    var intro = "Hi " + (g.short ? g.short + " " : "") + g.vendor + " team,<br><br>" +
       "The following POs below are past their eta. Could you confirm whether they've been received on your end?<br><br>";
     var table = "<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;\">" +
       "<thead><tr>" +
