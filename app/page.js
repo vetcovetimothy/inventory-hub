@@ -3872,31 +3872,39 @@ function POImportTool(props) {
     kvPost("po-translator-flag-threshold", n).catch(function() {});
   }
   // Persist results separately per vendor type so switching doesn't lose data
-  var otherCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null });
-  var mckCache = useRef({ pdfs: [], results: [], mckPaste: "", mckParsed: null, mckFile: null, mckPortalPrices: {}, editedPrices: {}, screenshotQtys: {}, mckWarnings: [], error: null });
-  var ggmCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null });
+  var otherCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null, trackerAdded: null, poStatus: null });
+  var mckCache = useRef({ pdfs: [], results: [], mckPaste: "", mckParsed: null, mckFile: null, mckPortalPrices: {}, editedPrices: {}, screenshotQtys: {}, mckWarnings: [], error: null, trackerAdded: null, poStatus: null });
+  var ggmCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null, trackerAdded: null, poStatus: null });
 
   function switchVendor(newVendor) {
     if (newVendor === vendor) return;
-    // Save current state to cache
+    // Save current state to cache — INCLUDING the per-vendor tracker status.
+    // trackerAdded (the "✓ Added N rows" banner) and poStatus (the per-PO
+    // created/on-tracker badges) are otherwise global, so without caching them
+    // they bleed across Vendor Types (a McKesson "added" would show on a
+    // non-McKesson PO after switching back).
     if (vendor === "other") {
-      otherCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error };
+      otherCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
     } else if (vendor === "mckesson") {
-      mckCache.current = { pdfs: pdfs, results: results, mckPaste: mckPaste, mckParsed: mckParsed, mckFile: mckFile, mckPortalPrices: mckPortalPrices, editedPrices: editedPrices, screenshotQtys: screenshotQtys, mckWarnings: mckWarnings, error: error };
+      mckCache.current = { pdfs: pdfs, results: results, mckPaste: mckPaste, mckParsed: mckParsed, mckFile: mckFile, mckPortalPrices: mckPortalPrices, editedPrices: editedPrices, screenshotQtys: screenshotQtys, mckWarnings: mckWarnings, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
     } else if (vendor === "ggm-crossovers") {
-      ggmCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error };
+      ggmCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
     }
-    // Restore from cache
+    // Restore from cache (default tracker status to null so a vendor with no
+    // cached status shows a clean slate, not the previous vendor's).
     if (newVendor === "other") {
       var c = otherCache.current;
       setPdfs(c.pdfs); setResults(c.results); setEditedPrices(c.editedPrices); setScreenshotQtys(c.screenshotQtys); setError(c.error);
+      setTrackerAdded(c.trackerAdded || null); setPoStatus(c.poStatus || null);
       setMckWarnings([]);
     } else if (newVendor === "mckesson") {
       var m = mckCache.current;
       setPdfs(m.pdfs); setResults(m.results); setMckPaste(m.mckPaste); setMckParsed(m.mckParsed); setMckFile(m.mckFile); setMckPortalPrices(m.mckPortalPrices); setEditedPrices(m.editedPrices); setScreenshotQtys(m.screenshotQtys); setMckWarnings(m.mckWarnings); setError(m.error);
+      setTrackerAdded(m.trackerAdded || null); setPoStatus(m.poStatus || null);
     } else if (newVendor === "ggm-crossovers") {
       var g = ggmCache.current;
       setPdfs(g.pdfs); setResults(g.results); setEditedPrices(g.editedPrices); setScreenshotQtys(g.screenshotQtys); setError(g.error);
+      setTrackerAdded(g.trackerAdded || null); setPoStatus(g.poStatus || null);
       setMckWarnings([]);
     }
     setVendor(newVendor);
