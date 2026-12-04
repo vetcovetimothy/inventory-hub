@@ -5541,8 +5541,40 @@ function POImportTool(props) {
 
 /* ═══════ HILLS & PAWTREE TRACKER ═══════ */
 function HillsTracker(props) {
-  var toast = props.toast, ok = props.ok, lp = props.lp, cred = props.cred;
+  var toast = props.toast, ok = props.ok, lp = props.lp, cred = props.cred, gmail = props.gmail;
   var TOOL_COLOR = "#10B981";
+  // Warehouse -> vendor + default recipients, mirrored from the Truckloader. The
+  // live recipients come from the shared "truckloader-email-overrides" KV
+  // (edited in the Truckloader Email tab); these are the fallback defaults.
+  var HP_WH_META = {
+    "HILL-CP-CA": { vendor: "Central Pet", label: "California", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "HILL-CP-NJ": { vendor: "Central Pet", label: "New Jersey", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com, gcustode@central.com" },
+    "HILL-CP-FL": { vendor: "Central Pet", label: "Tampa", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "HILL-CP-TX": { vendor: "Central Pet", label: "Dallas", cpTo: "mcabrera@centralpet.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-CO":    { vendor: "Phillips", label: "Colorado", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", cpTo: "hd-purchaseorders@vetcove.com" },
+  };
+  // Shared email overrides from the Truckloader Email tab (keyed by warehouse).
+  var _emailOv = useState({}), emailOverrides = _emailOv[0], setEmailOverrides = _emailOv[1];
+  useEffect(function() {
+    var m = true;
+    kvGet("truckloader-email-overrides").then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
+      if (m && d && d.data && typeof d.data === "object") setEmailOverrides(d.data);
+    }).catch(function() {});
+    return function() { m = false; };
+  }, []);
+  // Resolve a raw warehouse code to its vendor + live recipients.
+  function hpVendorInfo(rawWh) {
+    var wh = (rawWh || "").trim();
+    var metaDef = HP_WH_META[wh];
+    if (!metaDef) return null; // not a Hills warehouse we email (e.g. Pawtree)
+    var ov = emailOverrides[wh] || {};
+    var to = ov.cpTo != null && ov.cpTo !== "" ? ov.cpTo : metaDef.cpTo;
+    var cc = ov.cpCc != null ? ov.cpCc : "";
+    return { vendor: metaDef.vendor, label: metaDef.label, to: to, cc: cc };
+  }
+  var _hpDraft = useState(null), hpDraftMsg = _hpDraft[0], setHpDraftMsg = _hpDraft[1];
   var _d = useState([]), data = _d[0], setData = _d[1];
   var _ld = useState(false), loading = _ld[0], setLoading = _ld[1];
   var _meta = useState({}), meta = _meta[0], setMeta = _meta[1];
@@ -5747,6 +5779,73 @@ function HillsTracker(props) {
     return { total: total, overdue: overdue, withEta: withEta, pastEta: pastEta };
   }, [data, meta]);
 
+  // Overdue-ETA POs = rows whose ETA cell is red (ETA set AND in the past),
+  // grouped by vendor (Phillips / Central Pet) via warehouse. Pawtree and any
+  // non-Hills warehouse are skipped (no vendor mapping to email).
+  var overdueByVendor = useMemo(function() {
+    var groups = {}; // vendor -> { to, cc, pos:[{po, wh, whLabel, eta, ordered}] }
+    data.forEach(function(r) {
+      var po = r.PONumber || "";
+      var pm = meta[po] || {};
+      if (!pm.eta || !isDatePast(pm.eta)) return;        // only red ETAs
+      var info = hpVendorInfo(r.Warehouse);
+      if (!info) return;                                  // not an emailable Hills wh
+      if (!groups[info.vendor]) groups[info.vendor] = { to: info.to, cc: info.cc, pos: [] };
+      groups[info.vendor].pos.push({
+        po: po,
+        wh: (r.Warehouse || "").trim(),
+        whLabel: info.label,
+        eta: pm.eta,
+        ordered: formatDate(r.DateOrdered),
+      });
+    });
+    return groups;
+  }, [data, meta, emailOverrides]);
+
+  async function createOverdueDraft(vendor) {
+    if (!gmail || !gmail.token) { toast("Connect Gmail first (bottom-left)", "error"); return; }
+    var g = overdueByVendor[vendor];
+    if (!g || !g.pos.length) { toast("No overdue-ETA POs for " + vendor, "error"); return; }
+
+    // Sort POs by warehouse then ETA for a clean list.
+    var pos = g.pos.slice().sort(function(a, b) {
+      if (a.whLabel !== b.whLabel) return a.whLabel.localeCompare(b.whLabel);
+      return (a.eta || "").localeCompare(b.eta || "");
+    });
+
+    var rowsHtml = pos.map(function(p) {
+      return "<tr>" +
+        "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.po + "</td>" +
+        "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.whLabel + "</td>" +
+        "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.ordered + "</td>" +
+        "<td style=\"padding:4px 10px;border:1px solid #ddd;\">" + p.eta + "</td>" +
+        "</tr>";
+    }).join("");
+
+    var intro = "Hi " + vendor + " team,<br><br>" +
+      "The POs below are past their expected delivery date (ETA). Could you confirm whether they've been received on your end, and share an updated ETA for any that are still outstanding?<br><br>";
+    var table = "<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;\">" +
+      "<thead><tr>" +
+      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">PO #</th>" +
+      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">Warehouse</th>" +
+      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">PO Order Date</th>" +
+      "<th style=\"padding:4px 10px;border:1px solid #ddd;background:#f3f4f6;text-align:left;\">ETA (past)</th>" +
+      "</tr></thead><tbody>" + rowsHtml + "</tbody></table>";
+    var outro = "<br>Thanks,";
+    var htmlBody = intro + table + outro;
+
+    var today = new Date();
+    var subject = vendor + " — Overdue ETA POs (" + pos.length + ") — " +
+      (today.getMonth() + 1) + "/" + today.getDate() + "/" + today.getFullYear();
+
+    try {
+      var result = await postGmailDrafts([{ to: g.to, cc: g.cc || "", subject: subject, htmlBody: htmlBody, attachments: [] }], gmail.token);
+      if (result.failed > 0) throw new Error("Draft creation failed");
+      setHpDraftMsg({ vendor: vendor, count: pos.length });
+      toast(vendor + " overdue-ETA draft created (" + pos.length + " POs)", "success");
+    } catch (err) { toast("Gmail error: " + err.message, "error"); }
+  }
+
   return <div>
     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
       <Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "10px 20px" })} onClick={fetchData} disabled={loading}>{loading ? <><Spinner /> Fetching...</> : <><IconRefresh /> {data.length > 0 ? "Refresh" : "Load Data"}</>}</Gate>
@@ -5760,6 +5859,26 @@ function HillsTracker(props) {
       <div style={Object.assign({}, S.statCard, { background: "#FEF7EC" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>ETA Set</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.withEta}</div></div>
       <div style={Object.assign({}, S.statCard, { background: stats.pastEta > 0 ? "#FEF2F2" : "#ECFDF5" })}><div style={{ fontSize: 11, color: stats.pastEta > 0 ? "#C47070" : "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Past ETA</div><div style={{ fontSize: 28, fontWeight: 500, color: stats.pastEta > 0 ? "#DC2626" : "#059669", marginTop: 6 }}>{stats.pastEta}</div></div>
     </div>}
+
+    {data.length > 0 && (function() {
+      var phil = overdueByVendor["Phillips"];
+      var cp = overdueByVendor["Central Pet"];
+      var philN = phil ? phil.pos.length : 0;
+      var cpN = cp ? cp.pos.length : 0;
+      return <div style={Object.assign({}, S.card, { marginBottom: 20 })}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "#1F2937" }}>Overdue ETA Email</div>
+            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>Drafts a Gmail asking the vendor whether past-ETA POs (red ETA cells) were received. Recipients come from the Truckloader Email tab.</div>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button onClick={function() { createOverdueDraft("Phillips"); }} disabled={philN === 0} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: philN > 0 ? TOOL_COLOR : "#E5E7EB", color: philN > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 600, cursor: philN > 0 ? "pointer" : "default" }}>{"✉ Phillips (" + philN + ")"}</button>
+            <button onClick={function() { createOverdueDraft("Central Pet"); }} disabled={cpN === 0} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: cpN > 0 ? TOOL_COLOR : "#E5E7EB", color: cpN > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 600, cursor: cpN > 0 ? "pointer" : "default" }}>{"✉ Central Pet (" + cpN + ")"}</button>
+          </div>
+        </div>
+        {hpDraftMsg && <div style={{ marginTop: 12, padding: "8px 14px", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, fontSize: 12, color: "#059669", fontWeight: 600 }}>{"✓ " + hpDraftMsg.vendor + " draft created (" + hpDraftMsg.count + " POs) — check your Gmail drafts."}</div>}
+      </div>;
+    })()}
 
     {data.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
       <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 13 }}>
@@ -11411,7 +11530,7 @@ export default function Hub() {
           {!showLogin && page === "fuze-tracker" && <FuzeTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "ggm-tracker" && <GGMTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "caretria-tracker" && <GGMTracker toast={showToast} cred={cred} toolColor="#0D9488" kvPrefix="caretria-tracker-" whTabs={[{ id: "CT-FL", label: "Lakeland" }]} />}
-          {!showLogin && page === "hills-pawtree" && <HillsTracker toast={showToast} ok={ok} lp={promptLogin} cred={cred} />}
+          {!showLogin && page === "hills-pawtree" && <HillsTracker toast={showToast} ok={ok} lp={promptLogin} cred={cred} gmail={gmail} />}
           {!showLogin && page === "truckloader" && <TruckloaderTool toast={showToast} ok={ok} lp={promptLogin} cred={cred} gmail={gmail} />}
           {!showLogin && page === "oos-tracker" && <OOSTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "backorder-resolver" && <BackorderResolver toast={showToast} cred={cred} />}
