@@ -2592,9 +2592,11 @@ function CycleCountTool(props) {
   // Cycle Counting tool expects (Warehouse, SKU, Manufacturer Number, Reported Qty,
   // Stock Qty, Package Size). Returns the remapped rows (or null on failure), and
   // sets up the warehouse picker exactly like the manual CSV upload does.
-  async function fetchVendorInventory() {
+  async function fetchVendorInventory(live) {
     try {
-      var resp = await fetch("/api/vendor-inventory?cached=1");
+      // live=true pulls straight from Snowflake (fresh, slower); otherwise read
+      // the fast KV cache. The Refresh button passes live=true.
+      var resp = await fetch("/api/vendor-inventory" + (live ? "" : "?cached=1"));
       var json = await resp.json();
       if (!resp.ok || !json.ok || !json.rows) return null;
       var rows = json.rows.map(function(r) {
@@ -3182,7 +3184,7 @@ function CycleCountTool(props) {
 
           <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10 }}>
             3. Vendor Inventory
-            <button onClick={function() { fetchVendorInventory(); }} style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"\u21BB"} Refresh</button>
+            <button onClick={function() { fetchVendorInventory(true); }} style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"\u21BB"} Refresh (live)</button>
           </div>
           {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
             <span>{"\u2713"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded</span>
