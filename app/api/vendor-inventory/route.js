@@ -18,7 +18,9 @@ import crypto from "crypto";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-var VI_TABLE = process.env.SNOWFLAKE_VENDOR_INVENTORY_TABLE || "PERSONAL.TIMOTHY.VENDOR_INVENTORY";
+// Reads the live vendor-inventory source dim table directly. All 13 columns below
+// exist in it with matching names. Overridable via env to repoint without a deploy.
+var VI_TABLE = process.env.SNOWFLAKE_VENDOR_INVENTORY_TABLE || "PHARMACY.MAIN.VENDORS_VENDOR_INVENTORY_DETAILS_DIM";
 var COLUMNS = [
   "VENDOR_NAME", "VENDOR_INVENTORY_SKU", "MANUFACTURER_NAME", "MANUFACTURER_NO",
   "PRODUCT_LINE_NAME", "STOCK_QUANTITY", "ALLOCATED_QUANTITY", "REPORTED_QUANTITY",
