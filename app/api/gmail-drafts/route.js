@@ -69,9 +69,14 @@ function encodeHeaderValue(value) {
 
 function buildMimeMessage({ to, cc, subject, htmlBody, attachments }) {
   const boundary = "boundary_" + Date.now();
+  const toClean = (to == null ? "" : String(to)).trim();
+  const ccClean = (cc == null ? "" : String(cc)).trim();
+  // Never emit an empty "To:" header — that silently produces a recipient-less
+  // draft. A caller that passes no To is a bug; surface it loudly instead.
+  if (!toClean) throw new Error("Refusing to build a draft with no To recipients (subject: " + (subject || "") + ")");
   const lines = [
-    `To: ${to}`,
-    cc ? `Cc: ${cc}` : null,
+    `To: ${toClean}`,
+    ccClean ? `Cc: ${ccClean}` : null,
     `Subject: ${encodeHeaderValue(subject)}`,
     "MIME-Version: 1.0",
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
