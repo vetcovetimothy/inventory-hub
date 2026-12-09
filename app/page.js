@@ -410,7 +410,7 @@ function CacheStatus(props) {
   var label = refreshing ? "Refreshing\u2026" : (cacheHit === true ? "Cached " : "Updated ") + (formatRelativeTime(lastFetchedAt) || "");
   return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "#9CA3AF" }} title={lastFetchedAt ? new Date(lastFetchedAt).toLocaleString() : ""}>
     <span>{label}</span>
-    {onRefresh && <button onClick={onRefresh} disabled={refreshing} title="Force fresh data" style={{ background: "transparent", border: "0.5px solid #E5E7EB", borderRadius: 6, padding: "2px 8px", cursor: refreshing ? "not-allowed" : "pointer", fontSize: 11, color: color, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 4 }}>{refreshing ? "\u21BB" : "\u21BB Refresh"}</button>}
+    {onRefresh && <button onClick={onRefresh} disabled={refreshing} title="Force fresh data" style={{ background: "transparent", border: "0.5px solid #E5E7EB", borderRadius: 6, padding: "2px 8px", cursor: refreshing ? "not-allowed" : "pointer", fontSize: 11, color: color, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 4 }}>{refreshing ? "\u21BB" : "\u21BB Refresh (live)"}</button>}
   </span>;
 }
 
@@ -8007,21 +8007,26 @@ function VendorInventoryTool(props) {
   function whName(slug) { return WH_NAMES[slug] || slug; }
   var _sort = useState({ col: "VENDOR_INVENTORY_SKU", dir: "asc" }), sortState = _sort[0], setSortState = _sort[1];
   var _pulled = useState(null), pulledAt = _pulled[0], setPulledAt = _pulled[1];
+  var _isLive = useState(false), isLive = _isLive[0], setIsLive = _isLive[1];
   function toggleSort(col) { setSortState(function(prev) { if (prev.col === col) return { col: col, dir: prev.dir === "asc" ? "desc" : "asc" }; return { col: col, dir: "asc" }; }); }
 
-  async function load() {
+  // load(true) pulls straight from Snowflake (fresh); load() reads the fast KV
+  // cache. The on-mount load uses cache for speed; the Refresh button uses live.
+  async function load(live) {
     setLoading(true); setErr("");
     try {
-      var resp = await fetch("/api/vendor-inventory?cached=1");
+      var resp = await fetch("/api/vendor-inventory" + (live ? "" : "?cached=1"), { cache: "no-store" });
       var json = await resp.json();
       if (!resp.ok || !json.ok) { setErr((json && (json.message || json.hint || json.error)) || "Fetch failed"); setLoading(false); return; }
-      // Exclude EXP_ warehouses entirely (no rows, no counts, not in the dropdown).
+      // Exclude EXP_ warehouses (Express Scripts) entirely — no rows, no counts,
+      // not in the dropdown. This is why the hub shows fewer rows than the raw table.
       setRows((json.rows || []).filter(function(r) { return String(r.WAREHOUSE_SLUG || "").toUpperCase().indexOf("EXP_") !== 0; }));
       setPulledAt(json.cachedAt ? new Date(json.cachedAt).getTime() : Date.now());
+      setIsLive(!json.cached);
     } catch (e) { setErr(String(e && e.message || e)); }
     finally { setLoading(false); }
   }
-  useEffect(function() { load(); }, []);
+  useEffect(function() { load(false); }, []);
 
   // Facets built from the data. Warehouses are grouped under the vendor their rows
   // belong to (so the filter can show 'FuzeRx > Brooklyn', etc.).
@@ -8178,10 +8183,10 @@ function VendorInventoryTool(props) {
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
           <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search name / SKU / mfr # (contains)…" style={{ flex: 1, minWidth: 220, padding: "9px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, fontFamily: "'Varela Round', sans-serif" }} />
           <button onClick={function() { downloadCSV(); }} disabled={!filtered.length} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid " + TOOL, background: TOOL, color: "#fff", fontSize: 13, fontWeight: 600, cursor: filtered.length ? "pointer" : "not-allowed", fontFamily: "'Varela Round', sans-serif" }}>{"\u2193"} Download CSV ({filtered.length.toLocaleString()})</button>
-          <button onClick={function() { load(); }} disabled={loading} style={{ padding: "9px 14px", borderRadius: 8, border: "1px solid " + TOOL, background: "#fff", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Loading…" : "\u21BB Refresh"}</button>
+          <button onClick={function() { load(true); }} disabled={loading} style={{ padding: "9px 14px", borderRadius: 8, border: "1px solid " + TOOL, background: "#fff", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Loading…" : "\u21BB Refresh (live)"}</button>
         </div>
 
-        <div style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 8 }}>{filtered.length.toLocaleString()} of {(rows || []).length.toLocaleString()} rows{pulledAt ? " \u00B7 data from " + new Date(pulledAt).toLocaleString() : ""}</div>
+        <div style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 8 }}>{filtered.length.toLocaleString()} of {(rows || []).length.toLocaleString()} rows{pulledAt ? " \u00B7 data from " + new Date(pulledAt).toLocaleString() : ""} \u00B7 <span style={{ color: isLive ? "#059669" : "#9CA3AF", fontWeight: 600 }}>{isLive ? "live from Snowflake" : "cached"}</span></div>
 
         {err && <div style={{ background: "rgba(220,38,38,0.05)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#DC2626", marginBottom: 12 }}>{err}</div>}
 
