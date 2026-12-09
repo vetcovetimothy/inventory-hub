@@ -5570,11 +5570,17 @@ function HillsTracker(props) {
     var metaDef = HP_WH_META[wh];
     if (!metaDef) return null; // not a Hills warehouse we email (e.g. Pawtree)
     var ov = emailOverrides[wh] || {};
-    var to = ov.cpTo != null && ov.cpTo !== "" ? ov.cpTo : metaDef.cpTo;
-    var cc = ov.cpCc != null ? ov.cpCc : "";
-    return { vendor: metaDef.vendor, label: metaDef.label, short: metaDef.short, to: to, cc: cc };
+    // Use the Truckloader Email tab's Central Pet / Phillips recipients (cpTo/cpCc)
+    // when set, else the built-in default. Trim first so a blank or whitespace-only
+    // override can never produce an empty To header. To is GUARANTEED non-empty.
+    var ovTo = (ov.cpTo == null ? "" : String(ov.cpTo)).trim();
+    var to = ovTo !== "" ? ovTo : metaDef.cpTo;
+    if (!to || !to.trim()) to = metaDef.cpTo; // final safety net
+    var cc = (ov.cpCc == null ? "" : String(ov.cpCc)).trim();
+    return { vendor: metaDef.vendor, label: metaDef.label, short: metaDef.short, to: to, cc: cc, usedOverride: ovTo !== "" };
   }
   var _hpDraft = useState(null), hpDraftMsg = _hpDraft[0], setHpDraftMsg = _hpDraft[1];
+  var _hpConfirm = useState(null), hpConfirm = _hpConfirm[0], setHpConfirm = _hpConfirm[1];
   var _d = useState([]), data = _d[0], setData = _d[1];
   var _ld = useState(false), loading = _ld[0], setLoading = _ld[1];
   var _meta = useState({}), meta = _meta[0], setMeta = _meta[1];
@@ -5822,22 +5828,75 @@ function HillsTracker(props) {
     return { to: g.to, cc: g.cc || "", subject: subject, htmlBody: htmlBody, attachments: [] };
   }
 
-  // One button: build one draft per warehouse that has overdue-ETA POs.
-  async function createAllOverdueDrafts() {
+  // Step 1: open a confirmation modal showing exactly who each draft goes to,
+  // so recipients can be verified BEFORE any draft is created.
+  function createAllOverdueDrafts() {
     if (!gmail || !gmail.token) { toast("Connect Gmail first (bottom-left)", "error"); return; }
     var whs = Object.keys(overdueByWh);
     if (!whs.length) { toast("No overdue-ETA POs to email", "error"); return; }
-    var drafts = whs.map(function(wh) { return buildOverdueDraft(overdueByWh[wh]); });
+    var preview = whs.sort(function(a, b) { return overdueByWh[a].label.localeCompare(overdueByWh[b].label); })
+      .map(function(wh) {
+        var g = overdueByWh[wh];
+        return {
+          wh: wh, label: g.label, short: g.short, vendor: g.vendor,
+          to: g.to, cc: g.cc || "",
+          toList: String(g.to || "").split(/[,;]+/).map(function(s) { return s.trim(); }).filter(Boolean),
+          ccList: String(g.cc || "").split(/[,;]+/).map(function(s) { return s.trim(); }).filter(Boolean),
+          usedOverride: g.usedOverride, poCount: g.pos.length,
+        };
+      });
+    setHpConfirm(preview);
+  }
+
+  // Step 2: actually create the drafts after the user confirms recipients.
+  async function confirmCreateDrafts() {
+    var preview = hpConfirm || [];
+    setHpConfirm(null);
+    if (!preview.length) return;
+    var drafts = preview.map(function(p) { return buildOverdueDraft(overdueByWh[p.wh]); });
     try {
       var result = await postGmailDrafts(drafts, gmail.token);
       var made = result.created != null ? result.created : (drafts.length - (result.failed || 0));
-      setHpDraftMsg({ count: made, total: drafts.length, whs: whs.map(function(wh) { return overdueByWh[wh].label; }) });
+      setHpDraftMsg({ count: made, total: drafts.length, whs: preview.map(function(p) { return p.label; }) });
       if (result.failed > 0) toast(made + " of " + drafts.length + " drafts created — " + result.failed + " failed", "error");
       else toast(made + " overdue-ETA draft" + (made === 1 ? "" : "s") + " created (one per warehouse)", "success");
     } catch (err) { toast("Gmail error: " + err.message, "error"); }
   }
 
   return <div>
+    {hpConfirm && <div onClick={function() { setHpConfirm(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 14, maxWidth: 680, width: "100%", maxHeight: "85vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        <div style={{ padding: "18px 22px", borderBottom: "1px solid #F3F4F6", position: "sticky", top: 0, background: "#fff" }}>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "#1F2937" }}>Confirm overdue-ETA emails</div>
+          <div style={{ fontSize: 12.5, color: "#6B7280", marginTop: 3 }}>{hpConfirm.length} draft{hpConfirm.length === 1 ? "" : "s"} will be created — one per warehouse. Check the recipients below before creating.</div>
+        </div>
+        <div style={{ padding: "8px 22px 18px" }}>
+          {hpConfirm.map(function(p) {
+            return <div key={p.wh} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: "12px 14px", marginTop: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#1F2937" }}>{p.short} {p.vendor}</span>
+                <span style={{ fontSize: 11, color: "#6B7280" }}>{p.label} · {p.poCount} PO{p.poCount === 1 ? "" : "s"}</span>
+                <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: p.usedOverride ? "#EFF6FF" : "#F3F4F6", color: p.usedOverride ? "#2563EB" : "#6B7280", fontWeight: 600 }}>{p.usedOverride ? "from Truckloader Email tab" : "default contacts"}</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "#6B7280", fontWeight: 600, marginBottom: 3 }}>To ({p.toList.length}):</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: p.ccList.length ? 8 : 0 }}>
+                {p.toList.length ? p.toList.map(function(e, i) { return <span key={i} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 6, background: "#F3F4F6", color: "#374151", fontFamily: "monospace" }}>{e}</span>; }) : <span style={{ fontSize: 11.5, color: "#DC2626", fontWeight: 600 }}>⚠ No recipients — will not send</span>}
+              </div>
+              {p.ccList.length > 0 && <>
+                <div style={{ fontSize: 11.5, color: "#6B7280", fontWeight: 600, marginBottom: 3 }}>Cc ({p.ccList.length}):</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {p.ccList.map(function(e, i) { return <span key={i} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 6, background: "#F9FAFB", color: "#6B7280", fontFamily: "monospace" }}>{e}</span>; })}
+                </div>
+              </>}
+            </div>;
+          })}
+        </div>
+        <div style={{ padding: "14px 22px", borderTop: "1px solid #F3F4F6", display: "flex", justifyContent: "flex-end", gap: 10, position: "sticky", bottom: 0, background: "#fff" }}>
+          <button onClick={function() { setHpConfirm(null); }} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid #E5E7EB", background: "#fff", color: "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
+          <button onClick={confirmCreateDrafts} disabled={hpConfirm.some(function(p) { return p.toList.length === 0; })} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "#E5E7EB" : TOOL_COLOR, color: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "#9CA3AF" : "#fff", fontSize: 13, fontWeight: 700, cursor: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "default" : "pointer" }}>{"✉ Create " + hpConfirm.length + " draft" + (hpConfirm.length === 1 ? "" : "s")}</button>
+        </div>
+      </div>
+    </div>}
     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
       <Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "10px 20px" })} onClick={fetchData} disabled={loading}>{loading ? <><Spinner /> Fetching...</> : <><IconRefresh /> {data.length > 0 ? "Refresh" : "Load Data"}</>}</Gate>
       {data.length > 0 && <span style={{ fontSize: 12, color: "#6B7280" }}>{data.length} open POs</span>}
