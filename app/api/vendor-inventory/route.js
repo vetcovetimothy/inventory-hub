@@ -18,9 +18,10 @@ import crypto from "crypto";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Reads the live vendor-inventory source dim table directly. All 13 columns below
-// exist in it with matching names. Overridable via env to repoint without a deploy.
-var VI_TABLE = process.env.SNOWFLAKE_VENDOR_INVENTORY_TABLE || "PHARMACY.MAIN.VENDORS_VENDOR_INVENTORY_DETAILS_DIM";
+// The hub reads this table (owned by the user's role). ?refresh=1 first CALLs the
+// stored procedure that rebuilds it from the live pharmacy sources, so the button
+// pulls current data on demand. Columns below match the table's columns exactly.
+var VI_TABLE = process.env.SNOWFLAKE_VENDOR_INVENTORY_TABLE || "PERSONAL.TIMOTHY.VENDORINVENTORY";
 var COLUMNS = [
   "VENDOR_NAME", "VENDOR_INVENTORY_SKU", "MANUFACTURER_NAME", "MANUFACTURER_NO",
   "PRODUCT_LINE_NAME", "STOCK_QUANTITY", "ALLOCATED_QUANTITY", "REPORTED_QUANTITY",
@@ -117,6 +118,47 @@ export async function GET(req) {
     "Accept": "application/json"
   };
 
+  // On-demand rebuild: when ?refresh=1, first CALL the stored procedure that
+  // rebuilds PERSONAL.TIMOTHY.VENDORINVENTORY from the live pharmacy sources, wait
+  // for it to finish, THEN read the fresh table below. This lets the button pull
+  // current data without relying on a scheduled task.
+  var didRefresh = false, refreshError = null;
+  if (url.searchParams.get("refresh") === "1") {
+    var procName = process.env.SNOWFLAKE_VI_REFRESH_PROC || "PERSONAL.TIMOTHY.REFRESH_VENDORINVENTORY";
+    var callBody = {
+      statement: "CALL " + procName + "()",
+      timeout: 120,
+      warehouse: warehouse || undefined,
+      database: database || undefined,
+      schema: schema || undefined,
+      role: role || undefined
+    };
+    try {
+      var cres = await fetch("https://" + host + "/api/v2/statements", { method: "POST", headers: headers, body: JSON.stringify(callBody) });
+      var ctext = await cres.text();
+      var cparsed = null; try { cparsed = JSON.parse(ctext); } catch (e) {}
+      if (cres.status === 202 && cparsed && cparsed.statementHandle) {
+        // Async: poll until the rebuild completes (procedure may take a bit).
+        var handle = cparsed.statementHandle, done = false;
+        for (var a = 0; a < 40 && !done; a++) {           // up to ~40s
+          await new Promise(function (r) { setTimeout(r, 1000); });
+          var gp = await fetch("https://" + host + "/api/v2/statements/" + encodeURIComponent(handle), { method: "GET", headers: headers });
+          if (gp.status === 200) { done = true; }
+          else if (gp.status !== 202) { refreshError = "Refresh poll HTTP " + gp.status; break; }
+        }
+        if (!done && !refreshError) refreshError = "Refresh timed out (procedure still running)";
+        else if (done) didRefresh = true;
+      } else if (cres.status === 200) {
+        didRefresh = true;                                 // completed synchronously
+      } else {
+        refreshError = (cparsed && (cparsed.message || cparsed.code)) || ("Refresh HTTP " + cres.status);
+      }
+    } catch (e) {
+      refreshError = String(e && e.message || e);
+    }
+    // If the rebuild failed, surface it but still return the (stale) table below.
+  }
+
   var statement = "SELECT " + COLUMNS.join(", ") + " FROM " + VI_TABLE;
   var body = {
     statement: statement,
@@ -169,5 +211,5 @@ export async function GET(req) {
     }
   } catch (e) { /* return what we have */ }
 
-  return json({ ok: true, count: rows.length, table: VI_TABLE, rows: rows });
+  return json({ ok: true, count: rows.length, table: VI_TABLE, rows: rows, refreshed: didRefresh, refreshError: refreshError });
 }
