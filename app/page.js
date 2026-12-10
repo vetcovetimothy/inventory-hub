@@ -3877,6 +3877,7 @@ function POImportTool(props) {
   var otherCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null, trackerAdded: null, poStatus: null });
   var mckCache = useRef({ pdfs: [], results: [], mckPaste: "", mckParsed: null, mckFile: null, mckPortalPrices: {}, editedPrices: {}, screenshotQtys: {}, mckWarnings: [], error: null, trackerAdded: null, poStatus: null });
   var ggmCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null, trackerAdded: null, poStatus: null });
+  var caretriaCache = useRef({ pdfs: [], results: [], editedPrices: {}, screenshotQtys: {}, error: null, trackerAdded: null, poStatus: null });
 
   function switchVendor(newVendor) {
     if (newVendor === vendor) return;
@@ -3891,6 +3892,8 @@ function POImportTool(props) {
       mckCache.current = { pdfs: pdfs, results: results, mckPaste: mckPaste, mckParsed: mckParsed, mckFile: mckFile, mckPortalPrices: mckPortalPrices, editedPrices: editedPrices, screenshotQtys: screenshotQtys, mckWarnings: mckWarnings, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
     } else if (vendor === "ggm-crossovers") {
       ggmCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
+    } else if (vendor === "caretria") {
+      caretriaCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
     }
     // Restore from cache (default tracker status to null so a vendor with no
     // cached status shows a clean slate, not the previous vendor's).
@@ -3907,6 +3910,11 @@ function POImportTool(props) {
       var g = ggmCache.current;
       setPdfs(g.pdfs); setResults(g.results); setEditedPrices(g.editedPrices); setScreenshotQtys(g.screenshotQtys); setError(g.error);
       setTrackerAdded(g.trackerAdded || null); setPoStatus(g.poStatus || null);
+      setMckWarnings([]);
+    } else if (newVendor === "caretria") {
+      var ct = caretriaCache.current;
+      setPdfs(ct.pdfs); setResults(ct.results); setEditedPrices(ct.editedPrices); setScreenshotQtys(ct.screenshotQtys); setError(ct.error);
+      setTrackerAdded(ct.trackerAdded || null); setPoStatus(ct.poStatus || null);
       setMckWarnings([]);
     }
     setVendor(newVendor);
@@ -4070,9 +4078,12 @@ function POImportTool(props) {
   // Which per-company pricing GI a Vendor Type compares against.
   //   other (Keysource/Anda/Bloodworth/TopRX) + mckesson -> TP
   //   ggm-crossovers                                       -> GGM
-  // (CareTria isn't wired into the site yet.)
+  //   caretria                                             -> CT (gen-pricing-ct)
+  // If the CT pricing GI is empty, fetchCompanyCostMap falls back to the
+  // company-wide avg cost, so Caretria still validates — just with fallback Δ%.
   function pricingSourceForVendor(v) {
     if (v === "ggm-crossovers") return "ggm";
+    if (v === "caretria") return "ct";
     return "tp"; // "other" and "mckesson"
   }
 
@@ -4424,8 +4435,8 @@ function POImportTool(props) {
         } catch (e) { /* non-blocking: net-new check failure never breaks parsing */ }
       })();
       setStatedAmounts(function(prev) { return Object.assign({}, prev, newStatedAmounts); });
-      // Auto-select first file tab for multi-PO vendors (other + GGM crossovers)
-      if ((vendor === "other" || vendor === "ggm-crossovers") && matched.length > 0) {
+      // Auto-select first file tab for multi-PO vendors (other + GGM crossovers + Caretria)
+      if ((vendor === "other" || vendor === "ggm-crossovers" || vendor === "caretria") && matched.length > 0) {
         var files = {}; matched.forEach(function(r) { if (r.sourceFile) files[r.sourceFile] = 1; });
         var fileList = Object.keys(files);
         if (fileList.length > 0) setActiveFileTab(fileList[0]);
@@ -4496,6 +4507,13 @@ function POImportTool(props) {
       sectionConfig = { vendorId: "VID0041", descriptionMode: "fixed", description: "McKesson" };
     } else if (vendor === "ggm-crossovers") {
       sectionConfig = { vendorId: "VID0016", descriptionMode: "blank" };
+    } else if (vendor === "caretria") {
+      // Caretria POs are sourced from Bloodworth Wholesale Drugs (Acumatica
+      // vendor VID0016, same vendor the GGM-crossovers flow uses). Description
+      // fixed to "Caretria" so these are distinguishable from the on-hold
+      // GGM-crossover Bloodworth POs. NOTE: no dummy-PO cleanup for Caretria
+      // (that only runs for ggm-crossovers / isGGMx), so these are plain POs.
+      sectionConfig = { vendorId: "VID0016", descriptionMode: "fixed", description: "Caretria" };
     } else {
       // "other" — Keysource/Anda/Bloodworth. Description comes from each item's vendorSource.
       sectionConfig = { vendorId: "VID0041", descriptionMode: "perFile" };
@@ -4849,7 +4867,7 @@ function POImportTool(props) {
   var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
   // "other" and GoGoMeds crossovers can carry multiple PDFs => one PO per file,
   // shown in separate tabs. (McKesson is always a single PO.)
-  var perFileTabs = vendor === "other" || vendor === "ggm-crossovers";
+  var perFileTabs = vendor === "other" || vendor === "ggm-crossovers" || vendor === "caretria";
   var fileList = useMemo(function() { if (!perFileTabs || results.length === 0) return []; var f = {}; results.forEach(function(r) { if (r.sourceFile) f[r.sourceFile] = (f[r.sourceFile] || 0) + 1; }); return Object.keys(f).map(function(name) { return { name: name, count: f[name] }; }); }, [results, perFileTabs]);
   var activeResults = useMemo(function() { if (!perFileTabs || !activeFileTab || fileList.length <= 1) return results; return results.filter(function(r) { return r.sourceFile === activeFileTab; }); }, [results, perFileTabs, activeFileTab, fileList]);
   var _deltaSort = useState(null), deltaSort = _deltaSort[0], setDeltaSort = _deltaSort[1];
@@ -5077,7 +5095,7 @@ function POImportTool(props) {
             </div>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            {[["other", "Keysource / Anda / Bloodworth / TopRX"], ["mckesson", "McKesson"], ["ggm-crossovers", "GoGoMeds Crossovers"]].map(function(v) {
+            {[["other", "Keysource / Anda / Bloodworth / TopRX"], ["mckesson", "McKesson"], ["ggm-crossovers", "GoGoMeds Crossovers"], ["caretria", "Caretria"]].map(function(v) {
               return <button key={v[0]} onClick={function() { switchVendor(v[0]); }}
                 style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (vendor === v[0] ? TOOL_COLOR : "#E5E7EB"), background: vendor === v[0] ? TOOL_COLOR + "20" : "transparent", color: vendor === v[0] ? TOOL_COLOR : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{v[1]}</button>;
             })}
@@ -5148,7 +5166,7 @@ function POImportTool(props) {
         </div>}
         <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
           {(function() { var pos = {}; var vendors = {}; var whs = {}; activeResults.forEach(function(r) { if (r.poNumber) pos[r.poNumber] = 1; if (r.vendorSource) vendors[r.vendorSource] = 1; if (r.warehouse) whs[r.warehouse] = 1; }); var poList = Object.keys(pos); var vendorList = Object.keys(vendors); var whList = Object.keys(whs); function copyVal(val) { navigator.clipboard.writeText(val).then(function() { toast("Copied: " + val); }).catch(function() {}); } return <>{poList.length > 0 && <div onClick={function() { copyVal(poList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>PO #</div><div style={{ fontSize: 20, fontWeight: 700, color: TOOL_COLOR, marginTop: 4 }}>{poList.join(", ")}</div></div>}{vendorList.length > 0 && <div onClick={function() { copyVal(vendorList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Vendor</div><div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{vendorList.join(", ")}</div></div>}{whList.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Warehouse</div><div style={{ fontSize: 20, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{whList.join(", ")}</div></div>}</>; })()}
-          {(function() { var totalExt = 0; activeResults.forEach(function(r) { var eq = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty; var ep = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice; if (eq && ep) totalExt += Math.round(eq * ep * 100) / 100; else if (r.totalPrice) totalExt += r.totalPrice; }); var activeStated = null; if (vendor === "other" && activeFileTab && statedAmounts[activeFileTab] != null) { var currentFiles = {}; results.forEach(function(r) { if (r.sourceFile) currentFiles[r.sourceFile] = 1; }); if (currentFiles[activeFileTab]) { activeStated = statedAmounts[activeFileTab]; } } var matches = activeStated != null ? Math.abs(totalExt - activeStated) < 0.02 : null; return <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Total Price</div><div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}><span style={{ fontSize: 20, fontWeight: 700, color: "#1F2937" }}>{"$" + totalExt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{matches === true && <span style={{ color: "#059669", fontSize: 16 }}>{"✓"}</span>}{matches === false && <span style={{ color: "#DC2626", fontSize: 11, fontWeight: 500 }}>{"✗ off $" + Math.abs(totalExt - activeStated).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}</div></div>; })()}
+          {(function() { var totalExt = 0; activeResults.forEach(function(r) { var eq = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty; var ep = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice; if (eq && ep) totalExt += Math.round(eq * ep * 100) / 100; else if (r.totalPrice) totalExt += r.totalPrice; }); var activeStated = null; if ((vendor === "other" || vendor === "caretria") && activeFileTab && statedAmounts[activeFileTab] != null) { var currentFiles = {}; results.forEach(function(r) { if (r.sourceFile) currentFiles[r.sourceFile] = 1; }); if (currentFiles[activeFileTab]) { activeStated = statedAmounts[activeFileTab]; } } var matches = activeStated != null ? Math.abs(totalExt - activeStated) < 0.02 : null; return <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Total Price</div><div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}><span style={{ fontSize: 20, fontWeight: 700, color: "#1F2937" }}>{"$" + totalExt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{matches === true && <span style={{ color: "#059669", fontSize: 16 }}>{"✓"}</span>}{matches === false && <span style={{ color: "#DC2626", fontSize: 11, fontWeight: 500 }}>{"✗ off $" + Math.abs(totalExt - activeStated).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}</div></div>; })()}
           <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Total Items</div><div style={{ fontSize: 24, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{activeResults.length}</div></div>
           <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>In OData</div><div style={{ fontSize: 24, fontWeight: 700, color: "#059669", marginTop: 4 }}>{foundCount}</div></div>
           <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Not in OData</div><div style={{ fontSize: 24, fontWeight: 700, color: notFoundCount > 0 ? "#DC2626" : "#059669", marginTop: 4 }}>{notFoundCount}</div></div>
