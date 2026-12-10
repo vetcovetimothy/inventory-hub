@@ -143,6 +143,89 @@ function parseGgmCrossoverText(text) {
   return { items: items, warehouse: warehouse, vendorSource: "GoGoMeds Crossover", poNumber: poNumber, storeName: "", statedAmount: statedAmount, createDate: createDate };
 }
 
+// Caretria / Eagle Pharmacy PO format. The unpdf text extraction wraps each
+// line item across several lines, e.g.:
+//   "1 Amantadine Tablet [100mg] (NDC"
+//   "72888003301; Item #36709)"
+//   "NetSuite Customer/Job: KHA-35619002-"
+//   "Vetcove Dispensing Fulfillment"
+//   "192 $4.91 $942.72"           <- Quantity  Rate  LineTotal (one line)
+// Longer drug names wrap the "(NDC" and "Item #" onto 2-3 lines, so the header
+// is matched against the whole joined text, not line-by-line. The NDC is 11
+// digits with no dashes; format it to 5-4-2. PO # is "EA-###".
+function parseCaretriaText(text) {
+  var lines = text.split("\n").map(function (l) { return l.trim(); });
+  var fullText = lines.join("\n");
+
+  var poNumber = "";
+  var poMatch = fullText.match(/PO\s*#\s*(EA-\d+)/i) || fullText.match(/\b(EA-\d+)\b/);
+  if (poMatch) poNumber = poMatch[1];
+
+  var createDate = "";
+  var dateMatch = fullText.match(/Date\s*Issued\s*\n?\s*([A-Za-z]+\s+\d{1,2},\s*\d{4}|\d{1,2}\/\d{1,2}\/\d{2,4})/i);
+  if (dateMatch) createDate = dateMatch[1].replace(/\s+/g, " ").trim();
+
+  var statedAmount = null;
+  var totalMatch = fullText.match(/Total:\s*\$?([\d,]+\.\d{2})/i);
+  if (totalMatch) { var amt = parseFloat(totalMatch[1].replace(/,/g, "")); if (!isNaN(amt)) statedAmount = amt; }
+
+  // Warehouse: Caretria is a single FL warehouse in the hub.
+  var warehouse = "CT-FL";
+
+  // Header regex over the WHOLE text (newlines allowed inside). Captures:
+  //   1 = drug name (may contain the leading line-number + wrapped newlines)
+  //   2 = 11-digit NDC
+  //   3 = vendor item id
+  // After the header, the qty/rate/total line is the next line shaped
+  // "<int> $<money> $<money>" (we search from the header's end offset).
+  var headerRe = /([A-Za-z][A-Za-z0-9 ().,%/\-\[\]\r\n]*?)\(NDC\s*\n?\s*(\d{11});\s*Item\s*\n?\s*#\s*([A-Za-z0-9]+)\)/gi;
+  var qtyLineRe = /(\d{1,6})\s+\$([\d,]+\.\d{2})\s+\$([\d,]+\.\d{2})/;
+
+  var items = [];
+  var m;
+  while ((m = headerRe.exec(fullText)) !== null) {
+    // Collapse the wrap newlines, then clean the captured name:
+    //  - a page break can pull the column-header row ("# Item Quantity Rate
+    //    Line Total") into the capture; cut everything up to & including it
+    //  - strip the leading line number ("1 Amantadine..." -> "Amantadine...")
+    var drugName = m[1].replace(/\s+/g, " ").trim();
+    drugName = drugName.replace(/.*Line Total\s*/i, "");      // drop page-header boilerplate
+    drugName = drugName.replace(/^#?\s*\d+\s+/, "").trim();   // drop the leading row number
+    var raw = m[2];
+    var vendorItemId = m[3];
+    var ndc = raw.slice(0, 5) + "-" + raw.slice(5, 9) + "-" + raw.slice(9, 11);
+
+    // Find the qty/rate/total triple in the text that follows this header,
+    // but before the next header starts.
+    var after = fullText.slice(headerRe.lastIndex);
+    var nextHeader = after.search(/[A-Za-z][A-Za-z0-9 ().,%/\-\[\]]*?\(NDC/i);
+    var window = nextHeader >= 0 ? after.slice(0, nextHeader) : after;
+    var qty = null, unitPrice = null, totalPrice = null;
+    var qm = window.match(qtyLineRe);
+    if (qm) {
+      qty = parseInt(qm[1], 10);
+      unitPrice = parseFloat(qm[2].replace(/,/g, ""));
+      totalPrice = parseFloat(qm[3].replace(/,/g, ""));
+    }
+
+    items.push({
+      ndc: ndc,
+      drugName: drugName,
+      qty: qty,
+      totalPrice: totalPrice != null ? Math.round(totalPrice * 100) / 100 : null,
+      unitPrice: unitPrice != null ? Math.round(unitPrice * 100) / 100 : null,
+      warehouse: warehouse,
+      vendorSource: "Caretria",
+      vendorItemId: vendorItemId,
+      poNumber: poNumber,
+      storeName: "",
+      createDate: createDate,
+    });
+  }
+
+  return { items: items, warehouse: warehouse, vendorSource: "Caretria", poNumber: poNumber, storeName: "", statedAmount: statedAmount, createDate: createDate };
+}
+
 function parsePdfText(text) {
   // Some Keysource exports (with an extra "Actual PO" column) wrap the NDC across
   // two lines, e.g. "50228-0113-" then "10". Stitch a dangling NDC back together
@@ -292,6 +375,8 @@ export async function POST(req) {
 
         var parsed = vendorHint === "ggm-crossovers"
           ? parseGgmCrossoverText(text)
+          : vendorHint === "caretria"
+          ? parseCaretriaText(text)
           : parsePdfText(text);
         if (parsed.warehouse && !warehouse) warehouse = parsed.warehouse;
         if (parsed.vendorSource && !vendorSource) vendorSource = parsed.vendorSource;
