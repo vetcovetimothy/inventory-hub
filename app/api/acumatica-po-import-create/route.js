@@ -159,12 +159,20 @@ export async function POST(req) {
 //   resolved from its NDC, fall back to creating that PO by InventoryID (the old
 //   behavior) so a usable PO is always produced. The response reports which
 //   method was used and the resulting NDC per line.
+// Strip ALL whitespace (incl. non-breaking space U+00A0 and other Unicode
+// spaces that String.prototype.trim may leave) from a code before sending it
+// to Acumatica. A stray trailing space made the exact-match Location lookup
+// fail ("Location 'CT-FL ' cannot be found") even though CT-FL is valid.
+function cleanCode(v) {
+  return String(v == null ? "" : v).replace(/[\s ​﻿]+/g, "");
+}
+
 async function createOnePO(cookies, p) {
   const url = `${BASE}/entity/Default/${API_VERSION}/PurchaseOrder?$expand=Details`;
 
   const header = {
-    VendorID:    { value: String(p.vendorId) },
-    Location:    { value: String(p.location).trim() },  // trim: Acumatica Location lookup is exact-match; a trailing space fails
+    VendorID:    { value: cleanCode(p.vendorId) },
+    Location:    { value: cleanCode(p.location) },  // cleanCode: Acumatica Location lookup is exact-match; any stray space fails
     Branch:      { value: BRANCH },
     Hold:        { value: false },                  // Open immediately
     VendorRef:   { value: String(p.vendorRef) },
@@ -176,7 +184,7 @@ async function createOnePO(cookies, p) {
     BranchID:    { value: BRANCH },
     InventoryID: { value: String(line.inventoryId) },
     AlternateID: { value: String(line.alternateId) },
-    WarehouseID: { value: String(line.warehouse).trim() },
+    WarehouseID: { value: cleanCode(line.warehouse) },
     OrderQty:    { value: Number(line.orderQty) },
     UOM:         { value: String(line.uom) },
     UnitCost:    { value: Number(line.unitCost) || 0 }
@@ -186,7 +194,7 @@ async function createOnePO(cookies, p) {
   const detailsByInventory = () => p.lines.map(line => ({
     BranchID:    { value: BRANCH },
     InventoryID: { value: String(line.inventoryId) },
-    WarehouseID: { value: String(line.warehouse).trim() },
+    WarehouseID: { value: cleanCode(line.warehouse) },
     OrderQty:    { value: Number(line.orderQty) },
     UOM:         { value: String(line.uom) },
     UnitCost:    { value: Number(line.unitCost) || 0 }
