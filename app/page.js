@@ -5495,6 +5495,7 @@ function POImportTool(props) {
               <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 8 }}>
                 <div>Vendor Ref: <span style={{ fontFamily: "monospace", color: "#374151" }}>{failure.vendorRef}</span>{failureRequested ? <> {"·"} File: <span style={{ fontFamily: "monospace", color: "#374151" }}>{(failureRequested.file || "").split("/").pop()}</span></> : null}</div>
                 <div>Stage: <span style={{ color: "#374151" }}>{failure.stage}</span>{failure.status ? <> {"·"} HTTP {failure.status}</> : null}</div>
+                {failure.diag ? <div style={{ fontFamily: "monospace", color: "#B45309", marginTop: 4, wordBreak: "break-word" }}>{failure.diag}</div> : null}
               </div>
               {failure.errorDetails && failure.errorDetails.length > 0 && <div style={{ background: "#FFFFFF", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 11, color: "#7F1D1D" }}>
                 {failure.errorDetails.map(function(e, i) {
