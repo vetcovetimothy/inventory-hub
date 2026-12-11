@@ -4584,7 +4584,11 @@ function POImportTool(props) {
         description = vendorSourceList[0];
       }
 
-      var warehouse = warehouseList[0];
+      // Trim the warehouse code: a stray trailing space (seen on CT-FL) makes
+      // Acumatica's exact-match Location/Warehouse lookup fail ("Location
+      // 'CT-FL ' cannot be found"). This feeds both the header Location (below)
+      // and every line's WarehouseID, so trimming here fixes both for all vendors.
+      var warehouse = String(warehouseList[0] || "").trim();
       // Build line items with edited prices / edited qtys taking precedence
       var lines = items.map(function(r) {
         var qty = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty;
