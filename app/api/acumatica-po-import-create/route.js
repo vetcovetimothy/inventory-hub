@@ -164,7 +164,7 @@ async function createOnePO(cookies, p) {
 
   const header = {
     VendorID:    { value: String(p.vendorId) },
-    Location:    { value: String(p.location) },
+    Location:    { value: String(p.location).trim() },  // trim: Acumatica Location lookup is exact-match; a trailing space fails
     Branch:      { value: BRANCH },
     Hold:        { value: false },                  // Open immediately
     VendorRef:   { value: String(p.vendorRef) },
@@ -176,7 +176,7 @@ async function createOnePO(cookies, p) {
     BranchID:    { value: BRANCH },
     InventoryID: { value: String(line.inventoryId) },
     AlternateID: { value: String(line.alternateId) },
-    WarehouseID: { value: String(line.warehouse) },
+    WarehouseID: { value: String(line.warehouse).trim() },
     OrderQty:    { value: Number(line.orderQty) },
     UOM:         { value: String(line.uom) },
     UnitCost:    { value: Number(line.unitCost) || 0 }
@@ -186,7 +186,7 @@ async function createOnePO(cookies, p) {
   const detailsByInventory = () => p.lines.map(line => ({
     BranchID:    { value: BRANCH },
     InventoryID: { value: String(line.inventoryId) },
-    WarehouseID: { value: String(line.warehouse) },
+    WarehouseID: { value: String(line.warehouse).trim() },
     OrderQty:    { value: Number(line.orderQty) },
     UOM:         { value: String(line.uom) },
     UnitCost:    { value: Number(line.unitCost) || 0 }
