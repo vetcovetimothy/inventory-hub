@@ -158,7 +158,10 @@ function parseCaretriaText(text) {
   var fullText = lines.join("\n");
 
   var poNumber = "";
-  var poMatch = fullText.match(/PO\s*#\s*(EA-\d+)/i) || fullText.match(/\b(EA-\d+)\b/);
+  // PO # is "EA-###", sometimes with a hyphenated suffix like "EA-322-1".
+  // Match the full token (digits and internal hyphens), not just the first
+  // number — "\b(EA-\d+)\b" would truncate "EA-322-1" to "EA-322".
+  var poMatch = fullText.match(/PO\s*#\s*(EA-\d+(?:-\d+)*)/i) || fullText.match(/\b(EA-\d+(?:-\d+)*)\b/);
   if (poMatch) poNumber = poMatch[1];
 
   var createDate = "";
