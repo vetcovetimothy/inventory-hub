@@ -4889,6 +4889,33 @@ function POImportTool(props) {
     if (!unitCost) return null;
     return ((unitCost - avgPerPkg) / avgPerPkg) * 100;
   }
+  // Does the PO's drug name disagree with the Acumatica description for a MATCHED
+  // row? The two are never character-identical (PO "Amantadine Tablet [100mg]" vs
+  // Acumatica "AMANTADINE TAB 100MG"), so a plain inequality would flag everything.
+  // Instead, check the two things that actually matter: (1) the PO's first drug
+  // word appears in the Acumatica description, and (2) the strength number (the
+  // mg/number in the PO name) appears too. If either is missing, it's a real
+  // mismatch worth highlighting — e.g. a wrong NDC-to-item match. Only applies to
+  // matched rows (unmatched rows are already shown as "Missing"). Returns true =
+  // mismatch. If the PO name has no usable drug word, don't flag (avoid noise).
+  function descMismatch(r) {
+    if (!r.ndcFound) return false;              // unmatched rows handled separately
+    var po = String(r.drugName || "");
+    var ac = String(r.acumaticaDesc || "");
+    if (!po || !ac) return false;              // nothing to compare → don't flag
+    var normPo = po.toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    var normAc = ac.toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!normPo) return false;
+    // (1) first alphabetic drug word (len >= 4 to skip "HCL", "ER", etc.)
+    var drugWord = (normPo.split(" ").filter(function(w) { return /^[A-Z]{4,}$/.test(w); })[0]) || "";
+    var drugOk = drugWord ? normAc.indexOf(drugWord) !== -1 : true;  // no usable word → treat as ok
+    // (2) strength number from the PO name (e.g. 100, 2.5) must appear in Acumatica
+    var poNums = normPo.match(/\d+(?:\.\d+)?/g) || [];
+    var strength = poNums.length ? poNums[poNums.length - 1] : "";   // strength is usually last number
+    var acNums = normAc.match(/\d+(?:\.\d+)?/g) || [];
+    var strengthOk = strength ? acNums.indexOf(strength) !== -1 : true;
+    return !(drugOk && strengthOk);
+  }
   var sortedActiveResults = useMemo(function() {
     if (!deltaSort) return activeResults;
     var withPct = activeResults.map(function(r, i) { return { r: r, i: i, pct: computeDeltaPct(r) }; });
@@ -5287,13 +5314,20 @@ function POImportTool(props) {
               var editedPrice = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice;
               var priceChanged = editedPrices[r.ndc] != null && parseFloat(editedPrices[r.ndc]) !== r.unitPrice;
               var extCost = (editedQty && editedPrice) ? Math.round(editedQty * editedPrice * 100) / 100 : r.totalPrice;
-              return <tr key={i} style={{ background: (qtyChanged || priceChanged) ? "rgba(245,158,11,0.06)" : (r.ndcFound ? "transparent" : "rgba(239,68,68,0.04)") }}>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px" })}><span style={S.badge(r.ndcFound ? "success" : "danger")}>{r.ndcFound ? <><IconCheck /> Match</> : <><IconAlert /> Missing</>}</span></td>
+              var descMM = descMismatch(r);
+              // Row background: edited (amber) wins, then a description mismatch
+              // (purple tint — distinct from the red "Missing" and amber "edited"),
+              // then missing (red), else clean.
+              var rowBg = (qtyChanged || priceChanged) ? "rgba(245,158,11,0.06)"
+                : descMM ? "rgba(147,51,234,0.08)"
+                : (r.ndcFound ? "transparent" : "rgba(239,68,68,0.04)");
+              return <tr key={i} style={{ background: rowBg }}>
+                <td style={Object.assign({}, S.td, { padding: "11px 10px" })}><span style={S.badge(r.ndcFound ? "success" : "danger")}>{r.ndcFound ? <><IconCheck /> Match</> : <><IconAlert /> Missing</>}</span>{descMM ? <span title="PO drug name doesn't match the Acumatica description — verify the NDC mapped to the right item" style={{ display: "inline-block", marginLeft: 6, fontSize: 10, fontWeight: 700, color: "#7E22CE", background: "rgba(147,51,234,0.12)", border: "1px solid rgba(147,51,234,0.3)", borderRadius: 4, padding: "1px 5px", whiteSpace: "nowrap" }}>⚠ Desc?</span> : null}</td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 12 })}>{r.ndc}</td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 12, color: r.inventoryId ? "#059669" : "#9CA3AF" })}>{r.inventoryId || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.acumaticaDesc || "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "11px 10px", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word", color: descMM ? "#7E22CE" : undefined, fontWeight: descMM ? 600 : undefined })}>{r.acumaticaDesc || "—"}</td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", color: r.uom ? "#06B6D4" : "#9CA3AF" })}>{r.uom || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", color: "#6B7280", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.drugName || "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "11px 10px", color: descMM ? "#7E22CE" : "#6B7280", fontWeight: descMM ? 600 : undefined, minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.drugName || "—"}</td>
                 <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "#374151", background: qtyChanged ? "rgba(245,158,11,0.1)" : "#F8F9FB" })} type="number" value={screenshotQtys[r.ndc] != null ? screenshotQtys[r.ndc] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[r.ndc] = e.target.value; setScreenshotQtys(updated); }} /></td>
                 <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "#F8F9FB" })} type="number" step="0.01" value={editedPrices[r.ndc] != null ? editedPrices[r.ndc] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[r.ndc] = e.target.value; setEditedPrices(updated); }} /></td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap" })}>{extCost ? "$" + extCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
