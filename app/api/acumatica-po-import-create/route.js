@@ -119,7 +119,6 @@ export async function POST(req) {
           stage: result.stage,
           status: result.status,
           errorDetails: result.errorDetails,
-          diag: result.diag,
           rawBody: result.rawBody,
           payloadSent: result.payloadSent
         };
@@ -217,12 +216,7 @@ async function createOnePO(cookies, p) {
     if (!res.ok) {
       let errorDetails = null;
       try { errorDetails = extractAllErrors(JSON.parse(text)); } catch {}
-      // DIAGNOSTIC: echo exactly what Location/Warehouse bytes we sent, so a
-      // "Location 'CT-FL ' cannot be found" error can be matched against the
-      // actual value in the payload (confirms whether a stray space is ours).
-      var _diag = "[build=cleanCode-v2] sent Location=" + JSON.stringify(payload.Location && payload.Location.value)
-        + " WH=" + JSON.stringify(payload.Details && payload.Details[0] && payload.Details[0].WarehouseID && payload.Details[0].WarehouseID.value);
-      return { ok: false, status: res.status, errorDetails, diag: _diag, rawBody: text.slice(0, 2500), payloadSent: payload };
+      return { ok: false, status: res.status, errorDetails, rawBody: text.slice(0, 2500), payloadSent: payload };
     }
     let parsed;
     try { parsed = JSON.parse(text); }
@@ -238,7 +232,7 @@ async function createOnePO(cookies, p) {
   if (allHaveAlt) {
     const a = await putCreate(detailsByBoth());
     if (a.ok) { attempt = a; method = "both"; }
-    else { createAltError = { status: a.status, errorDetails: a.errorDetails, rawBody: a.rawBody, networkError: a.networkError, diag: a.diag }; }
+    else { createAltError = { status: a.status, errorDetails: a.errorDetails, rawBody: a.rawBody, networkError: a.networkError }; }
   } else {
     createAltError = { reason: "not-all-lines-have-an-ndc" };
   }
@@ -250,7 +244,6 @@ async function createOnePO(cookies, p) {
       return {
         ok: false, stage: "create-po",
         status: b.status, errorDetails: b.errorDetails, rawBody: b.rawBody, error: b.networkError,
-        diag: b.diag || (createAltError && createAltError.diag),
         createAltError: createAltError || undefined,
         payloadSent: b.payloadSent
       };
