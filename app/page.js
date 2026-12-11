@@ -4508,12 +4508,13 @@ function POImportTool(props) {
     } else if (vendor === "ggm-crossovers") {
       sectionConfig = { vendorId: "VID0016", descriptionMode: "blank" };
     } else if (vendor === "caretria") {
-      // Caretria POs are sourced from Bloodworth Wholesale Drugs (Acumatica
-      // vendor VID0016, same vendor the GGM-crossovers flow uses). Description
-      // fixed to "Caretria" so these are distinguishable from the on-hold
-      // GGM-crossover Bloodworth POs. NOTE: no dummy-PO cleanup for Caretria
-      // (that only runs for ggm-crossovers / isGGMx), so these are plain POs.
-      sectionConfig = { vendorId: "VID0016", descriptionMode: "fixed", description: "Caretria" };
+      // Caretria POs post under VID0041 (Vetcove Generics) with Location CT-FL —
+      // confirmed working by a hand-made PO (PO012528: VID0041 + Location CT-FL +
+      // CT-FL warehouse lines). The PO header "Location" in Acumatica is a
+      // vendor-scoped location, so CT-FL only resolves under the vendor it's set
+      // up for; VID0016 (Bloodworth) has no CT-FL location and was rejected.
+      // Description fixed to "Caretria" to distinguish these POs.
+      sectionConfig = { vendorId: "VID0041", descriptionMode: "fixed", description: "Caretria" };
     } else {
       // "other" — Keysource/Anda/Bloodworth. Description comes from each item's vendorSource.
       sectionConfig = { vendorId: "VID0041", descriptionMode: "perFile" };
@@ -5495,7 +5496,6 @@ function POImportTool(props) {
               <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 8 }}>
                 <div>Vendor Ref: <span style={{ fontFamily: "monospace", color: "#374151" }}>{failure.vendorRef}</span>{failureRequested ? <> {"·"} File: <span style={{ fontFamily: "monospace", color: "#374151" }}>{(failureRequested.file || "").split("/").pop()}</span></> : null}</div>
                 <div>Stage: <span style={{ color: "#374151" }}>{failure.stage}</span>{failure.status ? <> {"·"} HTTP {failure.status}</> : null}</div>
-                {failure.diag ? <div style={{ fontFamily: "monospace", color: "#B45309", marginTop: 4, wordBreak: "break-word" }}>{failure.diag}</div> : null}
               </div>
               {failure.errorDetails && failure.errorDetails.length > 0 && <div style={{ background: "#FFFFFF", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 11, color: "#7F1D1D" }}>
                 {failure.errorDetails.map(function(e, i) {
