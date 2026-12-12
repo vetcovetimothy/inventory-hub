@@ -2498,6 +2498,10 @@ function CycleCountTool(props) {
   // Persisted so checked-off rows survive navigation; reset on regenerate / Clear.
   var _approvals = useState(function() { return sGet("cc-approvals") || {}; }), approvals = _approvals[0], setApprovals = _approvals[1];
   useEffect(function() { sSet("cc-approvals", approvals); }, [approvals]);
+  // Acumatica adjustment: confirm modal + in-flight + result (created-on-hold).
+  var _adjConfirm = useState(null), adjConfirm = _adjConfirm[0], setAdjConfirm = _adjConfirm[1];
+  var _adjSubmitting = useState(false), adjSubmitting = _adjSubmitting[0], setAdjSubmitting = _adjSubmitting[1];
+  var _adjResult = useState(null), adjResult = _adjResult[0], setAdjResult = _adjResult[1];
   // Key approvals by Inventory ID + NDC so generic items that share an Inventory ID
   // but differ by NDC are tracked as separate check rows (checking one won't check both).
   function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
@@ -3140,6 +3144,70 @@ function CycleCountTool(props) {
     URL.revokeObjectURL(url);
   }
 
+  // ── Create an Acumatica Inventory Adjustment (on hold) from the same rows
+  // the CC-upload CSV uses. Opens a confirmation modal first so the user sees
+  // exactly what will be written before it fires. Zero-qty rows are excluded
+  // (the server drops them too). The adjustment is left ON HOLD — created and
+  // saved, never released — matching the manual paste-then-release-later flow.
+  function openAdjustmentConfirm() {
+    if (!cred || !cred.username || !cred.password) { toast("Acumatica credentials required", "error"); return; }
+    var rows = getUploadRows().filter(function(r) { return Number(r.quantity) !== 0; });
+    if (rows.length === 0) { toast("No non-zero adjustment lines to send.", "error"); return; }
+    // A single CC run is one warehouse; surface any mix so the user notices.
+    var whs = {};
+    rows.forEach(function(r) { whs[String(r.warehouse || "").trim()] = 1; });
+    var whList = Object.keys(whs);
+    var wh = (warehouse && warehouse.trim()) || whList[0] || "";
+    var totalQty = rows.reduce(function(s, r) { return s + Number(r.quantity); }, 0);
+    var adds = rows.filter(function(r) { return Number(r.quantity) > 0; }).length;
+    var removes = rows.filter(function(r) { return Number(r.quantity) < 0; }).length;
+    setAdjResult(null);
+    setAdjConfirm({
+      rows: rows,
+      warehouse: wh,
+      warehouses: whList,
+      description: wh + " cc adjustment",
+      totalQty: Math.round(totalQty * 100) / 100,
+      adds: adds,
+      removes: removes,
+    });
+  }
+
+  async function submitAdjustment() {
+    if (!adjConfirm) return;
+    if (!cred || !cred.username || !cred.password) { toast("Acumatica credentials required", "error"); return; }
+    setAdjSubmitting(true);
+    try {
+      var payload = {
+        username: cred.username,
+        password: cred.password,
+        warehouse: adjConfirm.warehouse,
+        description: adjConfirm.description,
+        lines: adjConfirm.rows.map(function(r) {
+          return { inventoryId: r.inventoryId, warehouse: r.warehouse, location: r.location, uom: r.uom, quantity: Number(r.quantity) };
+        }),
+      };
+      var res = await fetch("/api/acumatica-inventory-adjustment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      var data = await res.json();
+      setAdjResult(data);
+      if (data && data.ok) {
+        toast("Adjustment " + (data.adjustment && data.adjustment.refNbr ? data.adjustment.refNbr + " " : "") + "created (on hold)", "success");
+        setAdjConfirm(null);
+      } else {
+        toast("Adjustment failed — see details", "error");
+      }
+    } catch (err) {
+      setAdjResult({ ok: false, stage: "network", error: String(err) });
+      toast("Adjustment failed: " + String(err), "error");
+    } finally {
+      setAdjSubmitting(false);
+    }
+  }
+
   function downloadDrrCSV() {
     var rows = getCheckRows();
     var header = "Inventory ID,NDC,Location Code,Description,Fuze's Counts,Our Counts,Adjustment,Daily Run Rate,Converted Daily Run Rate,Days of Supply\r\n";
@@ -3247,6 +3315,7 @@ function CycleCountTool(props) {
           {loading ? "Processing..." : "Generate Cycle Count"}
         </button>
         {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
+        {results.length > 0 && <button onClick={openAdjustmentConfirm} title="Create the adjustment directly in Acumatica, on hold (not released) for your review" style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "10px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>→ Create adjustment in Acumatica</button>}
         {results.length > 0 && dohRows && dohRows.length > 0 && getCheckRows().length > 0 && <button onClick={downloadDrrCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC check ({getCheckRows().length})</button>}
         {results.length > 0 && <span style={{ fontSize: 12, color: "#6B7280" }}>{results.length} items</span>}
         {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName(""); sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
@@ -3348,6 +3417,46 @@ function CycleCountTool(props) {
         </table>
       </div>;
     })()}
+
+    {adjConfirm && <div onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "#1F2937", marginBottom: 4 }}>Create inventory adjustment in Acumatica</div>
+        <div style={{ fontSize: 13, color: "#6B7280", marginBottom: 16 }}>This creates one adjustment <strong>on hold</strong> — saved in Acumatica but <strong>not released</strong>. Review and release it yourself.</div>
+        <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "12px 14px", fontSize: 13, color: "#374151", marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Warehouse</span><span style={{ fontWeight: 600 }}>{adjConfirm.warehouse || "—"}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Description</span><span style={{ fontWeight: 600 }}>{adjConfirm.description}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Lines</span><span style={{ fontWeight: 600 }}>{adjConfirm.rows.length} ({adjConfirm.adds} add, {adjConfirm.removes} remove)</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Net qty change</span><span style={{ fontWeight: 600, color: adjConfirm.totalQty < 0 ? "#DC2626" : "#059669" }}>{adjConfirm.totalQty > 0 ? "+" : ""}{adjConfirm.totalQty}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Status on create</span><span style={{ fontWeight: 600, color: "#D97706" }}>On Hold (not released)</span></div>
+        </div>
+        {adjConfirm.warehouses && adjConfirm.warehouses.length > 1 && <div style={{ background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#B91C1C", marginBottom: 14 }}>{"⚠"} These rows span {adjConfirm.warehouses.length} warehouses ({adjConfirm.warehouses.join(", ")}). An adjustment is single-warehouse — all lines will post under <strong>{adjConfirm.warehouse}</strong>. Fix the data if that's wrong.</div>}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} disabled={adjSubmitting} style={{ background: "transparent", color: "#6B7280", border: "1px solid #E5E7EB", padding: "9px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>Cancel</button>
+          <button onClick={submitAdjustment} disabled={adjSubmitting} style={{ background: adjSubmitting ? "#9CA3AF" : "#047857", color: "#FFFFFF", border: "none", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>{adjSubmitting ? "Creating…" : "Create on hold"}</button>
+        </div>
+      </div>
+    </div>}
+
+    {adjResult && <div onClick={function() { setAdjResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        {adjResult.ok ? <>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "#047857", marginBottom: 8 }}>✓ Adjustment created</div>
+          <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.7 }}>
+            <div><strong>{adjResult.adjustment && adjResult.adjustment.refNbr ? adjResult.adjustment.refNbr : "(reference pending)"}</strong> — {adjResult.adjustment && adjResult.adjustment.description}</div>
+            <div>{adjResult.adjustment && adjResult.adjustment.lineCount} lines, net qty {adjResult.adjustment && adjResult.adjustment.totalQty}</div>
+            <div style={{ color: "#D97706", fontWeight: 600 }}>Status: On Hold — open it in Acumatica (Adjustments, IN303000) to review and release.</div>
+          </div>
+        </> : <>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "#DC2626", marginBottom: 8 }}>⚠ Adjustment failed</div>
+          <div style={{ fontSize: 13, color: "#374151", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. Nothing was created.</div>
+          {adjResult.errorDetails && adjResult.errorDetails.length > 0 && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.errorDetails.join("\n")}</div>}
+          {!adjResult.errorDetails && (adjResult.error || adjResult.rawBody) && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.error || adjResult.rawBody}</div>}
+        </>}
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+          <button onClick={function() { setAdjResult(null); }} style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Close</button>
+        </div>
+      </div>
+    </div>}
   </div>;
 }
 
