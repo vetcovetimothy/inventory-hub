@@ -2471,6 +2471,22 @@ function CycleCountTool(props) {
   var cred = props.cred;
   var TOOL_COLOR = props.toolColor || "#14B8A6";
   var isSftp = props.sftp || false;
+  // Daily auto-wipe. Runs synchronously BEFORE the useState initializers below so
+  // they come up empty on a new day — the user never has to hit Clear in the
+  // morning. A stored day stamp (cc-day) decides: if it's from a previous day,
+  // purge all the tool's stored keys now and record today. A module-scoped guard
+  // (keyed by day) makes this run once per day, not on every render/remount.
+  try {
+    var _ccToday = new Date().toDateString();
+    if (CycleCountTool._ccDayWiped !== _ccToday) {
+      CycleCountTool._ccDayWiped = _ccToday;
+      var _ccLast = sGet("cc-day");
+      if (_ccLast && _ccLast !== _ccToday) {
+        sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
+      }
+      sSet("cc-day", _ccToday);
+    }
+  } catch (e) { /* storage unavailable, skip */ }
   var _ndcText = useState(function() { return sGet("cc-ndc-text") || ""; }), ndcText = _ndcText[0], setNdcText = _ndcText[1];
   var _vendorFile = useState(null), vendorFile = _vendorFile[0], setVendorFile = _vendorFile[1];
   var _vendorRows = useState(null), vendorRows = _vendorRows[0], setVendorRows = _vendorRows[1];
@@ -2502,9 +2518,19 @@ function CycleCountTool(props) {
   var _adjConfirm = useState(null), adjConfirm = _adjConfirm[0], setAdjConfirm = _adjConfirm[1];
   var _adjSubmitting = useState(false), adjSubmitting = _adjSubmitting[0], setAdjSubmitting = _adjSubmitting[1];
   var _adjResult = useState(null), adjResult = _adjResult[0], setAdjResult = _adjResult[1];
+  // When the Vendor Inventory was last pulled live from Snowflake (epoch ms).
+  // Used to auto-refresh once per day before a cycle-count run.
+  var _vendorFetchedAt = useState(function() { return sGet("cc-vendor-fetched") || 0; }), vendorFetchedAt = _vendorFetchedAt[0], setVendorFetchedAt = _vendorFetchedAt[1];
   // Key approvals by Inventory ID + NDC so generic items that share an Inventory ID
   // but differ by NDC are tracked as separate check rows (checking one won't check both).
   function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
+  // Clear everything the tool holds (same as the Clear button). Also used by the
+  // daily auto-wipe so the tool starts empty each new day.
+  function clearAll() {
+    setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName("");
+    setVendorFetchedAt(0);
+    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
+  }
   // Vendor Inventory rows are large, so they live in IndexedDB (localStorage's ~5MB cap
   // is shared with the results, and an oversized vendor file was silently pushing the
   // results save out). Load them on mount, and purge any legacy localStorage copy that
@@ -2626,6 +2652,8 @@ function CycleCountTool(props) {
       setCsvWhCounts(whCounts);
       sSet("cc-vendor-warehouses", whList);
       sSet("cc-vendor-wh-counts", whCounts);
+      // Stamp the live-pull time so the daily auto-refresh knows it's current.
+      if (live) { var now = Date.now(); setVendorFetchedAt(now); sSet("cc-vendor-fetched", now); }
       return rows;
     } catch (e) { return null; }
   }
@@ -2857,12 +2885,24 @@ function CycleCountTool(props) {
 
   async function processData() {
     if (!ndcText.trim()) { toast("Paste the NDC list first", "error"); return; }
-    if (!vendorRows || vendorRows.length === 0) { toast("Upload the Vendor Inventory CSV", "error"); return; }
-    if (!csvWhSelected) { toast("Select a warehouse from the CSV", "error"); return; }
+    if (!csvWhSelected) { toast("Select a warehouse", "error"); return; }
     if (isSftp && (!sftpRows || sftpRows.length === 0)) { toast("Upload the SFTP BOH Report CSV", "error"); return; }
     if (!warehouse.trim()) { toast("Enter a warehouse code for output", "error"); return; }
 
     setLoading(true); setResults([]); setErrors([]); setApprovals({});
+
+    // Vendor Inventory must be fresh for the day. If it hasn't been pulled live
+    // from Snowflake today, refresh it before running — so the counts reflect the
+    // latest scrape without the user having to remember to hit Refresh.
+    var effVendorRows = vendorRows;
+    var fetchedDay = vendorFetchedAt ? new Date(vendorFetchedAt).toDateString() : "";
+    var isToday = fetchedDay === new Date().toDateString();
+    if (!effVendorRows || effVendorRows.length === 0 || !isToday) {
+      toast(isToday ? "Loading Vendor Inventory…" : "Refreshing Vendor Inventory from Snowflake…");
+      var vr = await fetchVendorInventory(true);
+      if (vr && vr.length) { effVendorRows = vr; }
+      else { toast("Couldn't load Vendor Inventory from Snowflake — try the Refresh button.", "error"); setLoading(false); return; }
+    }
     // Stock Items: auto-fetch from Acumatica (IN-StockItem) if not already loaded.
     // Falls back to whatever was manually uploaded. Use a local var so the fetched
     // rows are usable immediately within this run (state update is async).
@@ -2893,8 +2933,9 @@ function CycleCountTool(props) {
       var seen = {};
       ndcs = ndcs.filter(function(ndc) { if (seen[ndc]) return false; seen[ndc] = true; return true; });
 
-      // Filter pre-parsed vendor rows by selected CSV warehouse
-      var filteredVendor = vendorRows.filter(function(r) {
+      // Filter pre-parsed vendor rows by selected CSV warehouse (use the rows
+      // resolved above — may be a just-completed live refresh, state is async).
+      var filteredVendor = effVendorRows.filter(function(r) {
         return (r.Warehouse || "").trim() === csvWhSelected;
       });
 
@@ -3255,12 +3296,10 @@ function CycleCountTool(props) {
             <button onClick={function() { fetchVendorInventory(true); }} style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"↻"} Refresh (live)</button>
           </div>
           {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
-            <span>{"✓"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded</span>
-            <label style={{ marginLeft: "auto", fontSize: 11, color: TOOL_COLOR, cursor: "pointer", textDecoration: "underline" }}>
-              {stockLoading ? "" : "Upload CSV instead"}
-              <input type="file" accept=".csv" onChange={function(e) { if (e.target.files[0]) handleVendorUpload(e.target.files[0]); }} style={{ display: "none" }} />
-            </label>
-          </div> : <div style={{ marginBottom: 8 }}><DropZone accept=".csv" label="Vendor Inventory CSV (backup)" sublabel="Loading from Snowflake… or drop a CSV to use instead" icon="spreadsheet" color={TOOL_COLOR} onFiles={function(files) { handleVendorUpload(files[0]); }} /></div>}
+            <span>{"✓"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded{vendorFetchedAt && new Date(vendorFetchedAt).toDateString() === new Date().toDateString() ? " · refreshed today" : ""}</span>
+          </div> : <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(107,114,128,0.06)", border: "1px solid rgba(107,114,128,0.2)", borderRadius: 10, fontSize: 12.5, color: "#6B7280", marginBottom: 8 }}>
+            <span>Loading Vendor Inventory from Snowflake… use Refresh (live) if it doesn't appear.</span>
+          </div>}
           <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>Select warehouse:</div>
           <select value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("cc-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
             <option value="">{csvWarehouses.length ? "— Select —" : "Loading…"}</option>
@@ -3314,11 +3353,11 @@ function CycleCountTool(props) {
         <button onClick={processData} disabled={loading} style={Object.assign({}, S.btn(), { padding: "10px 20px", opacity: loading ? 0.5 : 1 })}>
           {loading ? "Processing..." : "Generate Cycle Count"}
         </button>
-        {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
         {results.length > 0 && <button onClick={openAdjustmentConfirm} title="Create the adjustment directly in Acumatica, on hold (not released) for your review" style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "10px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>→ Create adjustment in Acumatica</button>}
+        {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
         {results.length > 0 && dohRows && dohRows.length > 0 && getCheckRows().length > 0 && <button onClick={downloadDrrCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC check ({getCheckRows().length})</button>}
         {results.length > 0 && <span style={{ fontSize: 12, color: "#6B7280" }}>{results.length} items</span>}
-        {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName(""); sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
+        {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { clearAll(); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
       </div>
     </div>
 
