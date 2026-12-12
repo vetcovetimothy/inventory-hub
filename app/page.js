@@ -2530,10 +2530,13 @@ function CycleCountTool(props) {
   // daily auto-wipe so the tool starts empty each new day. Pass reloadVendor=true
   // (the Clear button does) to immediately re-pull Vendor Inventory from the cache
   // afterward, so the warehouse picker repopulates instead of sitting on "Loading…".
+  // NOTE: the day-refresh stamp (cc-vendor-fetched / vendorFetchedAt) is preserved
+  // across a manual Clear — if Snowflake already rebuilt today, a Clear shouldn't
+  // force another rebuild on the next Generate; the cached data is still today's.
+  // (The daily auto-wipe clears that stamp separately when the date rolls over.)
   function clearAll(reloadVendor) {
     setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName("");
-    setVendorFetchedAt(0);
-    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
+    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name");
     if (reloadVendor) { fetchVendorInventory(); }
   }
   // Vendor Inventory rows are large, so they live in IndexedDB (localStorage's ~5MB cap
@@ -2904,17 +2907,28 @@ function CycleCountTool(props) {
 
     setLoading(true); setResults([]); setErrors([]); setApprovals({});
 
-    // Vendor Inventory must be fresh for the day. If it hasn't been pulled live
-    // from Snowflake today, refresh it before running — so the counts reflect the
-    // latest scrape without the user having to remember to hit Refresh.
+    // Vendor Inventory handling for the day:
+    //   - Already rebuilt from Snowflake today → use what's in memory, or re-read
+    //     the CACHE if memory's empty (e.g. after a Clear). No Snowflake hit.
+    //   - Not yet rebuilt today → rebuild from Snowflake once, then use it.
     var effVendorRows = vendorRows;
     var fetchedDay = vendorFetchedAt ? new Date(vendorFetchedAt).toDateString() : "";
     var isToday = fetchedDay === new Date().toDateString();
-    if (!effVendorRows || effVendorRows.length === 0 || !isToday) {
-      toast(isToday ? "Loading Vendor Inventory…" : "Refreshing Vendor Inventory from Snowflake…");
+    if (isToday) {
+      // Refreshed already today — don't touch Snowflake. Load from cache only if
+      // rows aren't currently in memory.
+      if (!effVendorRows || effVendorRows.length === 0) {
+        toast("Loading Vendor Inventory from cache…");
+        var vrc = await fetchVendorInventory();   // cached, no Snowflake
+        if (vrc && vrc.length) { effVendorRows = vrc; }
+        else { toast("Vendor Inventory cache is empty — hit Refresh (rebuild).", "error"); setLoading(false); return; }
+      }
+    } else {
+      // Not refreshed today → rebuild from Snowflake once.
+      toast("Refreshing Vendor Inventory from Snowflake…");
       var vr = await fetchVendorInventory("refresh");
       if (vr && vr.length) { effVendorRows = vr; }
-      else { toast("Couldn't load Vendor Inventory from Snowflake — try the Refresh button.", "error"); setLoading(false); return; }
+      else { toast("Couldn't refresh Vendor Inventory from Snowflake — try the Refresh button.", "error"); setLoading(false); return; }
     }
     // Stock Items: auto-fetch from Acumatica (IN-StockItem) if not already loaded.
     // Falls back to whatever was manually uploaded. Use a local var so the fetched
