@@ -2622,11 +2622,18 @@ function CycleCountTool(props) {
   // Cycle Counting tool expects (Warehouse, SKU, Manufacturer Number, Reported Qty,
   // Stock Qty, Package Size). Returns the remapped rows (or null on failure), and
   // sets up the warehouse picker exactly like the manual CSV upload does.
-  async function fetchVendorInventory(live) {
+  // mode:
+  //   "refresh" — CALL the stored proc to REBUILD the shared Snowflake table,
+  //               then read it. This is the same rebuild the Vendor Inventory tab
+  //               does, so one refresh here freshens both: the tab reads the same
+  //               rebuilt table on its next load. Used by the Refresh button and
+  //               the daily auto-refresh on Generate.
+  //   true/"live" — read the table live without rebuilding.
+  //   (falsy)   — read the fast KV cache.
+  async function fetchVendorInventory(mode) {
     try {
-      // live=true pulls straight from Snowflake (fresh, slower); otherwise read
-      // the fast KV cache. The Refresh button passes live=true.
-      var resp = await fetch("/api/vendor-inventory" + (live ? "" : "?cached=1"));
+      var qs = (mode === "refresh") ? "?refresh=1" : (mode === true || mode === "live") ? "" : "?cached=1";
+      var resp = await fetch("/api/vendor-inventory" + qs, { cache: "no-store" });
       var json = await resp.json();
       if (!resp.ok || !json.ok || !json.rows) return null;
       var rows = json.rows.map(function(r) {
@@ -2652,8 +2659,9 @@ function CycleCountTool(props) {
       setCsvWhCounts(whCounts);
       sSet("cc-vendor-warehouses", whList);
       sSet("cc-vendor-wh-counts", whCounts);
-      // Stamp the live-pull time so the daily auto-refresh knows it's current.
-      if (live) { var now = Date.now(); setVendorFetchedAt(now); sSet("cc-vendor-fetched", now); }
+      // Stamp the pull time so the daily auto-refresh knows it's current. A
+      // rebuild ("refresh") or a plain live read both count as fresh for the day.
+      if (mode === "refresh" || mode === true || mode === "live") { var now = Date.now(); setVendorFetchedAt(now); sSet("cc-vendor-fetched", now); }
       return rows;
     } catch (e) { return null; }
   }
@@ -2899,7 +2907,7 @@ function CycleCountTool(props) {
     var isToday = fetchedDay === new Date().toDateString();
     if (!effVendorRows || effVendorRows.length === 0 || !isToday) {
       toast(isToday ? "Loading Vendor Inventory…" : "Refreshing Vendor Inventory from Snowflake…");
-      var vr = await fetchVendorInventory(true);
+      var vr = await fetchVendorInventory("refresh");
       if (vr && vr.length) { effVendorRows = vr; }
       else { toast("Couldn't load Vendor Inventory from Snowflake — try the Refresh button.", "error"); setLoading(false); return; }
     }
@@ -3293,7 +3301,7 @@ function CycleCountTool(props) {
 
           <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             3. Vendor Inventory
-            <button onClick={function() { fetchVendorInventory(true); }} style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"↻"} Refresh (live)</button>
+            <button onClick={function() { fetchVendorInventory("refresh"); }} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"↻"} Refresh (rebuild)</button>
             {(function() {
               if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "#9CA3AF" }}>not refreshed yet today</span>;
               var d = new Date(vendorFetchedAt);
