@@ -3291,9 +3291,18 @@ function CycleCountTool(props) {
           <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>Type the warehouse code for the output (e.g. TP-NY, TP-OH)</div>
           <input value={warehouse} onChange={function(e) { setWarehouse(e.target.value); sSet("cc-warehouse", e.target.value); }} placeholder="TP-NY" style={Object.assign({}, S.inp, { maxWidth: 200 })} />
 
-          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             3. Vendor Inventory
             <button onClick={function() { fetchVendorInventory(true); }} style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"↻"} Refresh (live)</button>
+            {(function() {
+              if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "#9CA3AF" }}>not refreshed yet today</span>;
+              var d = new Date(vendorFetchedAt);
+              var isToday = d.toDateString() === new Date().toDateString();
+              var when = isToday
+                ? "today " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+              return <span style={{ fontSize: 11, fontWeight: 400, color: isToday ? "#059669" : "#D97706" }}>Last refreshed: {when}{isToday ? "" : " (stale — will refresh on Generate)"}</span>;
+            })()}
           </div>
           {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
             <span>{"✓"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded{vendorFetchedAt && new Date(vendorFetchedAt).toDateString() === new Date().toDateString() ? " · refreshed today" : ""}</span>
