@@ -2521,6 +2521,8 @@ function CycleCountTool(props) {
   // When the Vendor Inventory was last pulled live from Snowflake (epoch ms).
   // Used to auto-refresh once per day before a cycle-count run.
   var _vendorFetchedAt = useState(function() { return sGet("cc-vendor-fetched") || 0; }), vendorFetchedAt = _vendorFetchedAt[0], setVendorFetchedAt = _vendorFetchedAt[1];
+  // True while a manual Vendor Inventory rebuild is in flight (for the button spinner).
+  var _vendorRefreshing = useState(false), vendorRefreshing = _vendorRefreshing[0], setVendorRefreshing = _vendorRefreshing[1];
   // Key approvals by Inventory ID + NDC so generic items that share an Inventory ID
   // but differ by NDC are tracked as separate check rows (checking one won't check both).
   function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
@@ -3301,7 +3303,16 @@ function CycleCountTool(props) {
 
           <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             3. Vendor Inventory
-            <button onClick={function() { fetchVendorInventory("refresh"); }} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>{"↻"} Refresh (rebuild)</button>
+            <button onClick={async function() {
+              if (vendorRefreshing) return;
+              setVendorRefreshing(true);
+              toast("Rebuilding Vendor Inventory from Snowflake…");
+              try {
+                var vr = await fetchVendorInventory("refresh");
+                if (vr && vr.length) toast("Vendor Inventory refreshed — " + vr.length.toLocaleString() + " rows", "success");
+                else toast("Refresh failed — try again in a moment.", "error");
+              } finally { setVendorRefreshing(false); }
+            }} disabled={vendorRefreshing} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: vendorRefreshing ? "rgba(20,184,166,0.08)" : "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: vendorRefreshing ? "wait" : "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 6, opacity: vendorRefreshing ? 0.85 : 1 }}>{vendorRefreshing ? <><Spinner color={TOOL_COLOR} size={11} /> Rebuilding…</> : <>{"↻"} Refresh (rebuild)</>}</button>
             {(function() {
               if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "#9CA3AF" }}>not refreshed yet today</span>;
               var d = new Date(vendorFetchedAt);
