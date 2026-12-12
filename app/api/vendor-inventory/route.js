@@ -69,6 +69,40 @@ async function readCache() {
   }
   return { rows: rows, cachedAt: manifest.cachedAt, count: manifest.count };
 }
+async function kvSet(key, value) {
+  if (!KV_URL || !KV_TOKEN) return false;
+  var resp = await fetch(KV_URL + "/set/" + encodeURIComponent(key), {
+    method: "POST",
+    headers: { Authorization: "Bearer " + KV_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(value),
+  });
+  return resp.ok;
+}
+async function kvDel(key) {
+  if (!KV_URL || !KV_TOKEN) return;
+  await fetch(KV_URL + "/del/" + encodeURIComponent(key), { method: "POST", headers: { Authorization: "Bearer " + KV_TOKEN } }).catch(function () {});
+}
+// Write the freshly-rebuilt rows to the shared KV cache in the SAME chunked
+// format the vendor-inventory-cache cron uses, so a ?refresh=1 rebuild freshens
+// the Vendor Inventory tab too (it reads ?cached=1 on mount). Best-effort: a KV
+// failure never fails the request. Mirrors the cron's chunk size + manifest-last
+// ordering so readers never see a partial set.
+var CHUNK_SIZE = 1500;
+async function writeCache(rows) {
+  if (!KV_URL || !KV_TOKEN) return;
+  try {
+    var prev = await kvGet(MANIFEST_KEY);
+    var prevChunks = (prev && prev.chunks) || 0;
+    var chunkCount = Math.ceil(rows.length / CHUNK_SIZE);
+    for (var i = 0; i < chunkCount; i++) {
+      var slice = rows.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+      var ok = await kvSet(CHUNK_PREFIX + i, slice);
+      if (!ok) return; // over size limit or KV error — leave the old cache intact
+    }
+    for (var j = chunkCount; j < prevChunks; j++) { await kvDel(CHUNK_PREFIX + j); }
+    await kvSet(MANIFEST_KEY, { chunks: chunkCount, count: rows.length, cachedAt: new Date().toISOString() });
+  } catch (e) { /* best-effort */ }
+}
 
 export async function GET(req) {
   var url = new URL(req.url);
@@ -214,6 +248,14 @@ export async function GET(req) {
       rows = rows.concat(toObjects(pjson.data));
     }
   } catch (e) { /* return what we have */ }
+
+  // If this request rebuilt the table (?refresh=1 succeeded), push the fresh rows
+  // to the shared KV cache so the Vendor Inventory tab (which loads from cache)
+  // reflects the same rebuild — one refresh freshens both. Best-effort: await it
+  // so the write completes before the function suspends, but never fail on it.
+  if (didRefresh && rows.length > 0) {
+    try { await writeCache(rows); } catch (e) {}
+  }
 
   return json({ ok: true, count: rows.length, table: VI_TABLE, rows: rows, refreshed: didRefresh, refreshError: refreshError });
 }
