@@ -2527,11 +2527,14 @@ function CycleCountTool(props) {
   // but differ by NDC are tracked as separate check rows (checking one won't check both).
   function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
   // Clear everything the tool holds (same as the Clear button). Also used by the
-  // daily auto-wipe so the tool starts empty each new day.
-  function clearAll() {
+  // daily auto-wipe so the tool starts empty each new day. Pass reloadVendor=true
+  // (the Clear button does) to immediately re-pull Vendor Inventory from the cache
+  // afterward, so the warehouse picker repopulates instead of sitting on "Loading…".
+  function clearAll(reloadVendor) {
     setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName("");
     setVendorFetchedAt(0);
     sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
+    if (reloadVendor) { fetchVendorInventory(); }
   }
   // Vendor Inventory rows are large, so they live in IndexedDB (localStorage's ~5MB cap
   // is shared with the results, and an oversized vendor file was silently pushing the
@@ -3326,7 +3329,7 @@ function CycleCountTool(props) {
           {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
             <span>{"✓"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded{vendorFetchedAt && new Date(vendorFetchedAt).toDateString() === new Date().toDateString() ? " · refreshed today" : ""}</span>
           </div> : <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(107,114,128,0.06)", border: "1px solid rgba(107,114,128,0.2)", borderRadius: 10, fontSize: 12.5, color: "#6B7280", marginBottom: 8 }}>
-            <span>Loading Vendor Inventory from Snowflake… use Refresh (live) if it doesn't appear.</span>
+            <span>Loading Vendor Inventory from Snowflake… use Refresh (rebuild) if it doesn't appear.</span>
           </div>}
           <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>Select warehouse:</div>
           <select value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("cc-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
@@ -3385,7 +3388,7 @@ function CycleCountTool(props) {
         {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
         {results.length > 0 && dohRows && dohRows.length > 0 && getCheckRows().length > 0 && <button onClick={downloadDrrCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC check ({getCheckRows().length})</button>}
         {results.length > 0 && <span style={{ fontSize: 12, color: "#6B7280" }}>{results.length} items</span>}
-        {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { clearAll(); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
+        {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { clearAll(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
       </div>
     </div>
 
