@@ -108,15 +108,27 @@ export async function GET(req) {
   var url = new URL(req.url);
   var accountOverride = url.searchParams.get("account");
 
-  // Cached mode: reassemble the chunked KV cache for an instant response. Falls
-  // through to a live Snowflake query if the cache is missing/incomplete.
+  // Cached mode: reassemble the chunked KV cache for an instant response.
+  // STRICT by default: Snowflake is only ever touched by an explicit rebuild
+  // (?refresh=1) or an explicit live read (no params). A plain ?cached=1 reads the
+  // cache and, if it's empty/incomplete, returns an empty set rather than falling
+  // through to Snowflake — so page/tab loads never trigger a warehouse spin-up.
+  // Pass ?cached=1&fallback=1 to allow the old fall-through behavior where wanted.
   if (url.searchParams.get("cached") === "1") {
+    var allowFallback = url.searchParams.get("fallback") === "1";
     try {
       var cached = await readCache();
       if (cached && cached.rows && cached.rows.length) {
         return json({ ok: true, count: cached.rows.length, cached: true, cachedAt: cached.cachedAt, rows: cached.rows });
       }
-    } catch (e) { /* fall through to live query */ }
+      if (!allowFallback) {
+        // No cache and fallback not allowed → empty set, no Snowflake hit.
+        return json({ ok: true, count: 0, cached: true, cachedAt: null, rows: [], cacheEmpty: true });
+      }
+    } catch (e) {
+      if (!allowFallback) return json({ ok: true, count: 0, cached: true, cachedAt: null, rows: [], cacheEmpty: true });
+      /* else fall through to live query */
+    }
   }
 
   var account = process.env.SNOWFLAKE_ACCOUNT || "";
