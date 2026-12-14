@@ -5107,7 +5107,21 @@ function POImportTool(props) {
     var strength = poNums.length ? poNums[poNums.length - 1] : "";   // strength is usually last number
     var acNums = normAc.match(/\d+(?:\.\d+)?/g) || [];
     var strengthOk = strength ? acNums.indexOf(strength) !== -1 : true;
-    return !(drugOk && strengthOk);
+    // (3) dosage FORM — tablet vs capsule. Same drug + same strength can still be
+    // the wrong item if the form differs (PO "Fluoxetine Capsule 40mg" matched to
+    // "FLUOXETINE TAB 40MG"). Detect the form on each side (TAB/TABLET → "TAB",
+    // CAP/CAPSULE → "CAP"); flag only when BOTH sides state a form and they
+    // conflict. If either side has no clear form word, don't judge it (stay quiet).
+    function formOf(s) {
+      var tab = /\bTAB/.test(s);   // TAB, TABS, TABLET
+      var cap = /\bCAP/.test(s);   // CAP, CAPS, CAPSULE
+      if (tab && !cap) return "TAB";
+      if (cap && !tab) return "CAP";
+      return "";                   // unknown, or both present → can't judge
+    }
+    var poForm = formOf(normPo), acForm = formOf(normAc);
+    var formOk = (poForm && acForm) ? (poForm === acForm) : true;
+    return !(drugOk && strengthOk && formOk);
   }
   var sortedActiveResults = useMemo(function() {
     if (!deltaSort) return activeResults;
