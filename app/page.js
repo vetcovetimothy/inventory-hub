@@ -7248,6 +7248,103 @@ function TruckloaderTool(props) {
     else toast(trucks.length + " trucks optimized" + dohNote + "!");
   }
 
+  // Incrementally add the chosen fill items to the EXISTING truck layout without
+  // re-running the whole optimizer. Keeps every current truck assignment exactly
+  // as it is; for each fill item not already placed, first-fit it into a truck
+  // that has room (fullest-truck-first so leftover space fills up before opening
+  // a new truck), and only open a new truck when it fits nowhere. This is what
+  // "touching up a truck that has space left" should do — no reshuffle.
+  function addFillToTrucks() {
+    if (!truckGroups || truckGroups.length === 0) { optimizeTrucks(); return; } // nothing to preserve
+    if (fillAdded.length === 0) { setStep("trucks"); return; }
+
+    var target = TARGET;
+    var minW = MIN_WEIGHT;
+
+    // Which inventoryIDs are already assigned to a truck (skip those).
+    var placed = {};
+    truckGroups.forEach(function(tk) { if (tk.isError) return; tk.assignments.forEach(function(a) { placed[a.inventoryID] = true; }); });
+
+    // Fill items still needing a home, resolved against orderItems for idx + rates.
+    var toPlace = [];
+    fillAdded.forEach(function(fa) {
+      if (placed[fa.productCode]) return; // already in a truck
+      var oi = null, oiIdx = -1;
+      for (var i = 0; i < orderItems.length; i++) { if (orderItems[i].inventoryID === fa.productCode) { oi = orderItems[i]; oiIdx = i; break; } }
+      if (!oi) return;
+      toPlace.push({
+        inventoryID: oi.inventoryID, description: oi.description,
+        orderQty: oi.orderQty, pallets: oi.roundedPallets, lbs: oi.totalLbs,
+        lbsPerPallet: oi.lbsPerPallet, casesPerPallet: oi.casesPerPallet,
+        idx: oiIdx,
+      });
+    });
+    if (toPlace.length === 0) { setStep("trucks"); toast("Those fill items are already on trucks", "info"); return; }
+
+    // Place heaviest first (better packing). Work on a mutable copy of the trucks.
+    toPlace.sort(function(a, b) { return b.lbs - a.lbs; });
+    var trucks = truckGroups.map(function(tk) {
+      return Object.assign({}, tk, { assignments: tk.assignments.slice() });
+    });
+    var newTruckCount = 0;
+    var unplaceable = [];
+
+    function makeAssignment(it, pals, qty, lbs, isSplit) {
+      return { inventoryID: it.inventoryID, description: it.description, orderQty: qty, pallets: pals, lbs: lbs, isSplit: !!isSplit, isFill: true, idx: it.idx };
+    }
+
+    toPlace.forEach(function(it) {
+      // Oversized single item (> a whole truck): try to split across the per-pallet
+      // rate, same rule the optimizer uses.
+      if (it.lbs > target) {
+        if (it.lbsPerPallet > 0 && it.pallets > 0) {
+          var maxPals = Math.floor(target / it.lbsPerPallet);
+          var remPals = it.pallets - maxPals;
+          if (maxPals <= 0 || (remPals * it.lbsPerPallet) > target) { unplaceable.push(it.inventoryID); return; }
+          // First chunk → new truck (it's a full truck by construction); second
+          // chunk → first-fit below by recursing on a smaller pseudo-item.
+          var cpp = it.casesPerPallet || 1;
+          trucks.push({ label: "Truck " + (trucks.length + 1), totalLbs: maxPals * it.lbsPerPallet, remaining: target - maxPals * it.lbsPerPallet, needsFill: (maxPals * it.lbsPerPallet) < minW, color: TRUCK_COLORS[(trucks.length) % TRUCK_COLORS.length], assignments: [makeAssignment(it, maxPals, maxPals * cpp, maxPals * it.lbsPerPallet, true)], errors: [] });
+          newTruckCount++;
+          it = { inventoryID: it.inventoryID, description: it.description, orderQty: remPals * cpp, pallets: remPals, lbs: remPals * it.lbsPerPallet, lbsPerPallet: it.lbsPerPallet, casesPerPallet: cpp, idx: it.idx };
+        } else { unplaceable.push(it.inventoryID); return; }
+      }
+      // First-fit into the fullest truck that still has room (so we top off
+      // existing trucks before opening new ones).
+      var best = -1, bestRemaining = Infinity;
+      for (var i = 0; i < trucks.length; i++) {
+        if (trucks[i].isError) continue;
+        var rem = target - trucks[i].totalLbs;
+        if (rem >= it.lbs && rem < bestRemaining) { best = i; bestRemaining = rem; }
+      }
+      if (best >= 0) {
+        trucks[best].assignments.push(makeAssignment(it, it.pallets, it.orderQty, it.lbs, false));
+        trucks[best].totalLbs += it.lbs;
+        trucks[best].remaining = target - trucks[best].totalLbs;
+        trucks[best].needsFill = trucks[best].totalLbs < minW;
+      } else {
+        // Fits nowhere → new truck.
+        trucks.push({ label: "Truck " + (trucks.length + 1), totalLbs: it.lbs, remaining: target - it.lbs, needsFill: it.lbs < minW, color: TRUCK_COLORS[(trucks.length) % TRUCK_COLORS.length], assignments: [makeAssignment(it, it.pallets, it.orderQty, it.lbs, false)], errors: [] });
+        newTruckCount++;
+      }
+    });
+
+    // Relabel non-error trucks 1..N in order (an error truck, if any, keeps its slot).
+    var n = 0;
+    trucks = trucks.map(function(tk) {
+      if (tk.isError) return tk;
+      n++;
+      return Object.assign({}, tk, { label: "Truck " + n, color: TRUCK_COLORS[(n - 1) % TRUCK_COLORS.length] });
+    });
+
+    setTruckGroups(trucks);
+    setStep("trucks");
+    var msg = "Added " + toPlace.length + " fill item" + (toPlace.length === 1 ? "" : "s") + " to trucks";
+    if (newTruckCount > 0) msg += " (" + newTruckCount + " new truck" + (newTruckCount === 1 ? "" : "s") + ")";
+    if (unplaceable.length > 0) msg += " · couldn't place: " + unplaceable.join(", ");
+    toast(msg, unplaceable.length > 0 ? "error" : "success");
+  }
+
   // ─── Acumatica PO creation state + handler ───
   var _acuLoading = useState(false), acuLoading = _acuLoading[0], setAcuLoading = _acuLoading[1];
   var _acuConfirm = useState(false), acuConfirm = _acuConfirm[0], setAcuConfirm = _acuConfirm[1];
@@ -7582,6 +7679,25 @@ function TruckloaderTool(props) {
       if (a.productCode !== productCode) return a;
       return Object.assign({}, a, { pallets: pals, orderQty: orderQty, totalLbs: totalLbs });
     }));
+    // If this fill item is already placed on a truck (incremental add), update
+    // that assignment in place so its pallets/weight stay in sync without a
+    // full re-optimize. (If it isn't on a truck yet, nothing to do here.)
+    setTruckGroups(function(prev) {
+      if (!prev) return prev;
+      var found = false;
+      var next = prev.map(function(tk) {
+        if (tk.isError) return tk;
+        if (!tk.assignments.some(function(a) { return a.inventoryID === productCode; })) return tk;
+        found = true;
+        var newAssign = tk.assignments.map(function(a) {
+          if (a.inventoryID !== productCode) return a;
+          return Object.assign({}, a, { pallets: pals, orderQty: orderQty, lbs: totalLbs });
+        });
+        var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0);
+        return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT });
+      });
+      return found ? next : prev;
+    });
   }
 
   // Summary stats
@@ -7666,7 +7782,7 @@ function TruckloaderTool(props) {
     {/* TAB PILLS */}
     {orderItems.length > 0 && <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
       <button onClick={function() { setStep("order"); }} style={S.pill(step === "order", TOOL_COLOR)}>Order Table</button>
-      <button onClick={function() { if (fillAdded.length > 0) { optimizeTrucks(); } else if (truckGroups) { setStep("trucks"); } else { toast("Run Optimize Trucks first", "info"); } }} style={S.pill(step === "trucks", "#059669")}>Truck Assignments{truckGroups ? " (" + truckGroups.filter(function(t) { return !t.isError; }).length + ")" : ""}</button>
+      <button onClick={function() { if (fillAdded.length > 0 && truckGroups) { addFillToTrucks(); } else if (fillAdded.length > 0) { optimizeTrucks(); } else if (truckGroups) { setStep("trucks"); } else { toast("Run Optimize Trucks first", "info"); } }} style={S.pill(step === "trucks", "#059669")}>Truck Assignments{truckGroups ? " (" + truckGroups.filter(function(t) { return !t.isError; }).length + ")" : ""}</button>
       <button onClick={function() { setStep("fill"); }} style={S.pill(step === "fill", "#7C3AED")}>Fill Suggestions</button>
       <button onClick={function() { setStep("email"); }} style={S.pill(step === "email", "#3B82F6")}>Email</button>
     </div>}
@@ -7958,7 +8074,7 @@ function TruckloaderTool(props) {
               <div style={{ height: 10, background: "#F3F4F6", borderRadius: 5, overflow: "hidden", marginBottom: 6 }}><div style={{ height: "100%", width: pct + "%", background: barColor, borderRadius: 5, transition: "width 0.3s" }} /></div>
               {remaining > 0 && <div style={{ fontSize: 11, color: remaining > 7500 ? "#D97706" : "#059669", fontWeight: 500 }}>{remaining.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs remaining</div>}
               {remaining <= 0 && <div style={{ fontSize: 11, color: "#DC2626", fontWeight: 500 }}>{Math.abs(remaining).toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs over capacity</div>}
-              <button onClick={optimizeTrucks} style={Object.assign({}, S.btn(), { width: "100%", justifyContent: "center", marginTop: 8, fontSize: 12, padding: "8px 12px" })}><IconBox /> {fillAdded.length > 0 ? "Add fill to trucks" : "Re-optimize"}</button>
+              <button onClick={function() { if (fillAdded.length > 0) { addFillToTrucks(); } else { optimizeTrucks(); } }} title={fillAdded.length > 0 ? "Adds your chosen fill items into the current trucks (fills leftover space first, opens a new truck only if needed) — existing assignments stay put" : "Rebuilds all trucks from scratch using the optimizer"} style={Object.assign({}, S.btn(), { width: "100%", justifyContent: "center", marginTop: 8, fontSize: 12, padding: "8px 12px" })}><IconBox /> {fillAdded.length > 0 ? "Add fill to trucks" : "Re-optimize"}</button>
             </div>;
           }()}
 
