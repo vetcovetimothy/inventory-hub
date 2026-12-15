@@ -6332,7 +6332,7 @@ function FuzeTracker(props) {
 
   var filtered = useMemo(function() {
     var d = data.slice();
-    if (search) { var s = search.toLowerCase(); d = d.filter(function(r) { return (r["Supplier"] || "").toLowerCase().indexOf(s) >= 0 || (r["NDC"] || "").toLowerCase().indexOf(s) >= 0 || (r["Product Description"] || "").toLowerCase().indexOf(s) >= 0 || (r["PO No."] || "").toLowerCase().indexOf(s) >= 0 || (r["Tracking #"] || "").toLowerCase().indexOf(s) >= 0; }); }
+    if (search) { var s = search.toLowerCase(); d = d.filter(function(r) { return (r["Supplier"] || "").toLowerCase().indexOf(s) >= 0 || (r["NDC"] || "").toLowerCase().indexOf(s) >= 0 || (r["Product Description"] || "").toLowerCase().indexOf(s) >= 0 || (r["PO No."] || "").toLowerCase().indexOf(s) >= 0 || (r["Tracking #"] || "").toLowerCase().indexOf(s) >= 0 || (r["Inventory ID"] || "").toLowerCase().indexOf(s) >= 0; }); }
     if (vendorFilter !== "all") d = d.filter(function(r) { return r["Supplier"] === vendorFilter; });
     if (statusFilter === "pending") d = d.filter(function(r) { return r["Received?**"] !== "TRUE" && r["Received?**"] !== "true"; });
     if (statusFilter === "received") d = d.filter(function(r) { return r["Received?**"] === "TRUE" || r["Received?**"] === "true"; });
@@ -6366,7 +6366,7 @@ function FuzeTracker(props) {
 
     {/* Toolbar */}
     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-      <input style={Object.assign({}, S.inp, { maxWidth: 220 })} placeholder="Search..." value={search} onChange={function(e) { setSearch(e.target.value); }} />
+      <input style={Object.assign({}, S.inp, { maxWidth: 300 })} placeholder="Search supplier, NDC, description, Inventory ID, PO, tracking…" value={search} onChange={function(e) { setSearch(e.target.value); }} />
       <select style={S.sel} value={vendorFilter} onChange={function(e) { setVendorFilter(e.target.value); }}><option value="all">All Suppliers</option>{uniqueVendors.map(function(v) { return <option key={v} value={v}>{v}</option>; })}</select>
       <select style={S.sel} value={statusFilter} onChange={function(e) { setStatusFilter(e.target.value); }}>
         <option value="all">All Statuses</option>
