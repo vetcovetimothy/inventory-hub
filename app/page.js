@@ -7288,6 +7288,7 @@ function TruckloaderTool(props) {
     });
     var newTruckCount = 0;
     var unplaceable = [];
+    var placedNow = {};   // inventoryIDs we actually committed to a truck this run
 
     function makeAssignment(it, pals, qty, lbs, isSplit) {
       return { inventoryID: it.inventoryID, description: it.description, orderQty: qty, pallets: pals, lbs: lbs, isSplit: !!isSplit, isFill: true, idx: it.idx };
@@ -7306,6 +7307,7 @@ function TruckloaderTool(props) {
           var cpp = it.casesPerPallet || 1;
           trucks.push({ label: "Truck " + (trucks.length + 1), totalLbs: maxPals * it.lbsPerPallet, remaining: target - maxPals * it.lbsPerPallet, needsFill: (maxPals * it.lbsPerPallet) < minW, color: TRUCK_COLORS[(trucks.length) % TRUCK_COLORS.length], assignments: [makeAssignment(it, maxPals, maxPals * cpp, maxPals * it.lbsPerPallet, true)], errors: [] });
           newTruckCount++;
+          placedNow[it.inventoryID] = true;
           it = { inventoryID: it.inventoryID, description: it.description, orderQty: remPals * cpp, pallets: remPals, lbs: remPals * it.lbsPerPallet, lbsPerPallet: it.lbsPerPallet, casesPerPallet: cpp, idx: it.idx };
         } else { unplaceable.push(it.inventoryID); return; }
       }
@@ -7322,10 +7324,12 @@ function TruckloaderTool(props) {
         trucks[best].totalLbs += it.lbs;
         trucks[best].remaining = target - trucks[best].totalLbs;
         trucks[best].needsFill = trucks[best].totalLbs < minW;
+        placedNow[it.inventoryID] = true;
       } else {
         // Fits nowhere → new truck.
         trucks.push({ label: "Truck " + (trucks.length + 1), totalLbs: it.lbs, remaining: target - it.lbs, needsFill: it.lbs < minW, color: TRUCK_COLORS[(trucks.length) % TRUCK_COLORS.length], assignments: [makeAssignment(it, it.pallets, it.orderQty, it.lbs, false)], errors: [] });
         newTruckCount++;
+        placedNow[it.inventoryID] = true;
       }
     });
 
@@ -7338,8 +7342,14 @@ function TruckloaderTool(props) {
     });
 
     setTruckGroups(trucks);
+    // Clear the committed fills out of the pending "Added from Fill" list so the
+    // next round of Fill Suggestions starts clean — the items stay on the trucks
+    // (truckGroups) and in orderItems, we just stop tracking them as "to add".
+    // Anything that couldn't be placed stays in the list so you can see/fix it.
+    setFillAdded(fillAdded.filter(function(a) { return !placedNow[a.productCode]; }));
     setStep("trucks");
-    var msg = "Added " + toPlace.length + " fill item" + (toPlace.length === 1 ? "" : "s") + " to trucks";
+    var placedCount = Object.keys(placedNow).length;
+    var msg = "Added " + placedCount + " fill item" + (placedCount === 1 ? "" : "s") + " to trucks";
     if (newTruckCount > 0) msg += " (" + newTruckCount + " new truck" + (newTruckCount === 1 ? "" : "s") + ")";
     if (unplaceable.length > 0) msg += " · couldn't place: " + unplaceable.join(", ");
     toast(msg, unplaceable.length > 0 ? "error" : "success");
