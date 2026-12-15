@@ -7854,7 +7854,7 @@ function TruckloaderTool(props) {
           </select>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={function() { setStep("order"); setTruckGroups(null); }} style={S.btn("ghost")}><IconRefresh /> Re-edit Order</button>
+          <button onClick={function() { setStep("order"); setTruckGroups(null); setFillAdded([]); }} title="Go back to the Order Table. Clears the current truck layout and any pending fills — the next Optimize Trucks rebuilds everything from scratch." style={S.btn("ghost")}><IconRefresh /> Re-edit Order</button>
           <button onClick={exportAllCSVs} style={S.btn()}><IconDL /> Export All CSVs</button>
           <button onClick={function() { setAcuConfirm(true); }} disabled={acuLoading} style={Object.assign({}, S.btn(), { background: acuLoading ? "#9CA3AF" : "#1E40AF", borderColor: acuLoading ? "#9CA3AF" : "#1E40AF" })}>
             {acuLoading ? <><Spinner /> Creating POs...</> : <>{"→"} Create POs in Acumatica</>}
