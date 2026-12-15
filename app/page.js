@@ -8063,9 +8063,17 @@ function TruckloaderTool(props) {
           {/* Truck status */}
           {truckGroups && function() {
             var trucks = truckGroups.filter(function(t) { return !t.isError; });
-            var lastTruck = trucks[trucks.length - 1];
-            var fillTruck = trucks.find(function(t) { return t.needsFill; });
-            var currentTruck = fillTruck || lastTruck;
+            // Show the truck with the MOST remaining space — that's the one worth
+            // topping off. (The old logic showed the first truck under 35k lbs,
+            // else the last truck; when every truck is already near-full nothing is
+            // flagged, so it fell back to the last truck even if an earlier truck
+            // had far more room — e.g. picking Truck 4 with 59 lbs over Truck 3
+            // with 606 lbs.) Ties keep the earlier truck.
+            var currentTruck = null;
+            trucks.forEach(function(t) {
+              var rem = TARGET - t.totalLbs;
+              if (!currentTruck || rem > (TARGET - currentTruck.totalLbs)) currentTruck = t;
+            });
             if (!currentTruck) return null;
             var addedLbs = fillAdded.reduce(function(s, a) { return s + a.totalLbs; }, 0);
             var liveLbs = currentTruck.totalLbs + addedLbs;
