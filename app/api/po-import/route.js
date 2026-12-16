@@ -179,10 +179,17 @@ function parseCaretriaText(text) {
   //   1 = drug name (may contain the leading line-number + wrapped newlines)
   //   2 = 11-digit NDC
   //   3 = vendor item id
-  // After the header, the qty/rate/total line is the next line shaped
-  // "<int> $<money> $<money>" (we search from the header's end offset).
-  var headerRe = /([A-Za-z][A-Za-z0-9 ().,%/\-\[\]\r\n]*?)\(NDC\s*\n?\s*(\d{11});\s*Item\s*\n?\s*#\s*([A-Za-z0-9]+)\)/gi;
+  // Eagle/Caretria uses TWO layouts for the item header, both handled here:
+  //   A) parenthesized + semicolon:  "Amantadine Tablet [100mg] (NDC 72888003301; Item #36709)"
+  //   B) comma-delimited:            "Amantadine Tablet [100mg], NDC 42543049701, Item #34145, 100-bottle package"
+  // So after the drug name we accept either "(NDC" or ", NDC", the NDC digits,
+  // then either "; Item #<id>)" or ", Item #<id>" (optionally followed by a
+  // ", <pack> package" descriptor we ignore). Newlines allowed throughout.
+  var headerRe = /([A-Za-z][A-Za-z0-9 ().,%/\-\[\]\r\n]*?)[(,]\s*NDC\s*\n?\s*(\d{11})\s*[;,]\s*Item\s*\n?\s*#\s*([A-Za-z0-9]+)\s*[),]/gi;
   var qtyLineRe = /(\d{1,6})\s+\$([\d,]+\.\d{2})\s+\$([\d,]+\.\d{2})/;
+  // Pattern to find where the NEXT item header starts (either layout), used to
+  // bound the search window for a given item's qty/rate/total line.
+  var nextHeaderRe = /[A-Za-z][A-Za-z0-9 ().,%/\-\[\]]*?[(,]\s*NDC\s*\n?\s*\d{11}/i;
 
   var items = [];
   var m;
@@ -201,7 +208,7 @@ function parseCaretriaText(text) {
     // Find the qty/rate/total triple in the text that follows this header,
     // but before the next header starts.
     var after = fullText.slice(headerRe.lastIndex);
-    var nextHeader = after.search(/[A-Za-z][A-Za-z0-9 ().,%/\-\[\]]*?\(NDC/i);
+    var nextHeader = after.search(nextHeaderRe);
     var window = nextHeader >= 0 ? after.slice(0, nextHeader) : after;
     var qty = null, unitPrice = null, totalPrice = null;
     var qm = window.match(qtyLineRe);
