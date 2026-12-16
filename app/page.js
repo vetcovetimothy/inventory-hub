@@ -8514,6 +8514,7 @@ function VendorInventoryTool(props) {
       ["On Hand", function(r) { return onHand(r); }],
       ["Package Size", function(r) { return r.PACKAGE_SIZE; }],
       ["Backordered", function(r) { return String(r.IS_BACKORDERED).toUpperCase() === "TRUE" ? "Yes" : "No"; }],
+      ["Active", function(r) { var h = r.IS_ACTIVE !== undefined && r.IS_ACTIVE !== null && String(r.IS_ACTIVE).trim() !== ""; return !h ? "" : (String(r.IS_ACTIVE).toUpperCase() === "TRUE" ? "Yes" : "No"); }],
       ["BO Est. Availability", function(r) { return r.BACKORDER_ESTIMATED_AVAILABILITY; }],
       ["Last Scraped", function(r) { return r.LAST_SCRAPED_AT; }],
     ];
@@ -8621,10 +8622,13 @@ function VendorInventoryTool(props) {
             <th style={thR} onClick={function() { toggleSort("ON_HAND"); }}>On Hand{arrow("ON_HAND")}</th>
             <th style={thR} onClick={function() { toggleSort("PACKAGE_SIZE"); }}>Pkg Size{arrow("PACKAGE_SIZE")}</th>
             <th style={th} onClick={function() { toggleSort("IS_BACKORDERED"); }}>Backordered{arrow("IS_BACKORDERED")}</th>
+            <th style={th} onClick={function() { toggleSort("IS_ACTIVE"); }}>Active{arrow("IS_ACTIVE")}</th>
           </tr></thead>
           <tbody>
             {filtered.slice(0, 2000).map(function(r, i) {
               var bo = String(r.IS_BACKORDERED).toUpperCase() === "TRUE";
+              var active = String(r.IS_ACTIVE).toUpperCase() === "TRUE";
+              var hasActive = r.IS_ACTIVE !== undefined && r.IS_ACTIVE !== null && String(r.IS_ACTIVE).trim() !== "";
               return <tr key={i} style={bo ? { background: "rgba(249,115,22,0.05)" } : null}>
                 <td style={Object.assign({}, td, { fontFamily: "monospace", fontWeight: 600 })}>{r.VENDOR_INVENTORY_SKU || "—"}</td>
                 <td style={Object.assign({}, td, { fontFamily: "monospace" })}>{r.MANUFACTURER_NO || "—"}</td>
@@ -8637,6 +8641,7 @@ function VendorInventoryTool(props) {
                 <td style={Object.assign({}, tdR, { fontWeight: 600 })}>{onHand(r).toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
                 <td style={tdR}>{num(r.PACKAGE_SIZE)}</td>
                 <td style={td}>{bo ? <span style={{ color: "#EA580C", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#9CA3AF" }}>No</span>}</td>
+                <td style={td}>{!hasActive ? <span style={{ color: "#9CA3AF" }}>—</span> : active ? <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#DC2626", fontWeight: 600 }}>No</span>}</td>
               </tr>;
             })}
           </tbody>
