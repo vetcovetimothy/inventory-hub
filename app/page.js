@@ -630,7 +630,11 @@ function TrackerTool(props) {
       "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;\">" +
       "<thead>" + tableHead + "</thead><tbody>" + tableRows + "</tbody></table>" +
       "<p>Thank you!</p>";
-    return { payload: { to: toLine, cc: "hd-purchaseorders@vetcove.com", subject: emailConfig.subjectPrefix + new Date().toLocaleDateString("en-US"), htmlBody: htmlBody } };
+    // Lead the subject with the vendor/company name, e.g.
+    // "Virbac Backorder Item Status – 12/16/2026". Each draft is per-vendor so
+    // `vendor` is the right company for this email.
+    var subject = (vendor ? vendor + " " : "") + emailConfig.subjectPrefix + new Date().toLocaleDateString("en-US");
+    return { payload: { to: toLine, cc: "hd-purchaseorders@vetcove.com", subject: subject, htmlBody: htmlBody } };
   }
 
   // Generate a draft for ONE vendor (the per-vendor button).
