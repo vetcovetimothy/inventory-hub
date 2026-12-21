@@ -179,6 +179,7 @@ const COLUMN_MAP = {
     { label: "Description",     keys: ["Description", "Descr"] },
     { label: "VendorName",      keys: ["VendorName"] },
     { label: "InventoryID",     keys: ["InventoryID", "InventoryCd", "InventoryCD"] },
+    { label: "AlternateID",     keys: ["AlternateID", "AlternateId", "Alternate ID", "VendorAlternateID", "VendorPartNumber", "VendorPartNbr", "VendorPart", "AlternateIDVendor"] },
     { label: "SKUNDC",          keys: ["SKUNDC", "SkuNDC", "UsrSKUNDC"] },
     { label: "BestKnownDating", keys: ["BestKnownDating", "BestDating", "ExpirationDate"] },
     { label: "NoteText",        keys: ["NoteText", "Note"] },
@@ -193,6 +194,7 @@ const COLUMN_MAP = {
     { label: "PreferredVendor", keys: ["PreferredVendor", "PreferredVendorID"] },
     { label: "VendorName",      keys: ["VendorName"] },
     { label: "InventoryID",     keys: ["InventoryID", "InventoryCd", "InventoryCD"] },
+    { label: "AlternateID",     keys: ["AlternateID", "AlternateId", "Alternate ID", "VendorAlternateID", "VendorPartNumber", "VendorPartNbr", "VendorPart", "AlternateIDVendor"] },
     { label: "SKUNDC",          keys: ["SKUNDC", "SkuNDC", "UsrSKUNDC"] },
     { label: "BaseUnit",        keys: ["BaseUnit", "UOM", "BaseUOM"] },
     { label: "QtyOnHand",       keys: ["QtyOnHand", "QtyAvail", "QtyAvailable", "OnHandQty", "OnHand", "OnHandQuantity", "QtyOnHandBase", "TotalQtyOnHand", "QtyHardAvail"] },
@@ -345,8 +347,8 @@ const CACHE_TTL = {
   "backorder":        5 * 60 * 1000,       // 5min — same
 };
 
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 
 async function getCached(cacheKey) {
   if (!KV_URL || !KV_TOKEN) return null;
