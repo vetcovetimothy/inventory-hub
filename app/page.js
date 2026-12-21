@@ -7943,7 +7943,9 @@ function TruckloaderTool(props) {
             {acuResult.error}
           </div>}
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button onClick={function() { setAcuResult(null); }} style={S.btn()}>Done</button>
+            {acuResult.ok
+              ? <button onClick={function() { setAcuResult(null); setStep("email"); }} style={Object.assign({}, S.btn(), { background: "#2563EB", borderColor: "#2563EB", color: "#fff" })}>Next step {"→"}</button>
+              : <button onClick={function() { setAcuResult(null); }} style={S.btn()}>Done</button>}
           </div>
         </div>
       </div>}
@@ -8320,7 +8322,7 @@ function TruckloaderTool(props) {
                 <span style={{ color: "#9CA3AF", fontSize: 11, fontStyle: "italic" }}>Your Vetcove Gmail signature will be appended automatically</span>
               </div>
             }
-            <button onClick={function() { createDraft("cp"); }} disabled={cpDraftSent} style={Object.assign({}, S.btn(), { opacity: cpDraftSent ? 0.5 : 1 })}><IconMail /> {cpDraftSent ? "Draft Created" : "Create Draft for " + cpVendorLabel}</button>
+            <button onClick={function() { createDraft("cp"); }} disabled={cpDraftSent} style={Object.assign({}, S.btn(), { background: "#2563EB", color: "#fff", opacity: cpDraftSent ? 0.5 : 1 })}><IconMail /> {cpDraftSent ? "Draft Created" : "Create Draft for " + cpVendorLabel}</button>
           </div>
         </div>;
       })()}
@@ -8614,6 +8616,7 @@ function VendorInventoryTool(props) {
       <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, overflow: "auto", maxHeight: "72vh" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
           <thead><tr>
+            <th style={th} onClick={function() { toggleSort("IS_ACTIVE"); }}>Active{arrow("IS_ACTIVE")}</th>
             <th style={th} onClick={function() { toggleSort("VENDOR_INVENTORY_SKU"); }}>SKU{arrow("VENDOR_INVENTORY_SKU")}</th>
             <th style={th} onClick={function() { toggleSort("MANUFACTURER_NO"); }}>Mfr #{arrow("MANUFACTURER_NO")}</th>
             <th style={th} onClick={function() { toggleSort("MANUFACTURER_NAME"); }}>Manufacturer{arrow("MANUFACTURER_NAME")}</th>
@@ -8625,7 +8628,6 @@ function VendorInventoryTool(props) {
             <th style={thR} onClick={function() { toggleSort("ON_HAND"); }}>On Hand{arrow("ON_HAND")}</th>
             <th style={thR} onClick={function() { toggleSort("PACKAGE_SIZE"); }}>Pkg Size{arrow("PACKAGE_SIZE")}</th>
             <th style={th} onClick={function() { toggleSort("IS_BACKORDERED"); }}>Backordered{arrow("IS_BACKORDERED")}</th>
-            <th style={th} onClick={function() { toggleSort("IS_ACTIVE"); }}>Active{arrow("IS_ACTIVE")}</th>
           </tr></thead>
           <tbody>
             {filtered.slice(0, 2000).map(function(r, i) {
@@ -8633,6 +8635,7 @@ function VendorInventoryTool(props) {
               var active = String(r.IS_ACTIVE).toUpperCase() === "TRUE";
               var hasActive = r.IS_ACTIVE !== undefined && r.IS_ACTIVE !== null && String(r.IS_ACTIVE).trim() !== "";
               return <tr key={i} style={bo ? { background: "rgba(249,115,22,0.05)" } : null}>
+                <td style={td}>{!hasActive ? <span style={{ color: "#9CA3AF" }}>—</span> : active ? <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#DC2626", fontWeight: 600 }}>No</span>}</td>
                 <td style={Object.assign({}, td, { fontFamily: "monospace", fontWeight: 600 })}>{r.VENDOR_INVENTORY_SKU || "—"}</td>
                 <td style={Object.assign({}, td, { fontFamily: "monospace" })}>{r.MANUFACTURER_NO || "—"}</td>
                 <td style={td}>{r.MANUFACTURER_NAME || "—"}</td>
@@ -8644,7 +8647,6 @@ function VendorInventoryTool(props) {
                 <td style={Object.assign({}, tdR, { fontWeight: 600 })}>{onHand(r).toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
                 <td style={tdR}>{num(r.PACKAGE_SIZE)}</td>
                 <td style={td}>{bo ? <span style={{ color: "#EA580C", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#9CA3AF" }}>No</span>}</td>
-                <td style={td}>{!hasActive ? <span style={{ color: "#9CA3AF" }}>—</span> : active ? <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#DC2626", fontWeight: 600 }}>No</span>}</td>
               </tr>;
             })}
           </tbody>
