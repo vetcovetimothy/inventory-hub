@@ -617,12 +617,18 @@ function TrackerTool(props) {
     var vendorEmail = contacts[vendor] || "";
     var toLine = emailConfig.buildTo(vendorEmail);
     if (!toLine) return { error: "no email on file for " + vendor + " (add one in Vendor Contacts)" };
+    // Clipper (VID0004) wants the vendor's Alternate ID in their email so they can
+    // match to their own part numbers. Only add the column for Clipper's draft.
+    var isClipper = String(vendor || "").toLowerCase().indexOf("clipper") >= 0;
+    var emailCols = (isClipper && emailConfig.tableCols.every(function(c) { return c.key !== "AlternateID"; }))
+      ? emailConfig.tableCols.concat([{ key: "AlternateID", label: "Vendor Alt ID" }])
+      : emailConfig.tableCols;
     var tableRows = items.map(function(r, i) {
-      return "<tr>" + emailConfig.tableCols.map(function(c) {
+      return "<tr>" + emailCols.map(function(c) {
         return "<td style=\"padding:6px;border:1px solid #ddd;\">" + (c.key === "#" ? (i+1) : String(r[c.key] != null ? r[c.key] : "")) + "</td>";
       }).join("") + "</tr>";
     }).join("");
-    var tableHead = "<tr style=\"background:#e6e6fa;font-weight:bold;\">" + emailConfig.tableCols.map(function(c) {
+    var tableHead = "<tr style=\"background:#e6e6fa;font-weight:bold;\">" + emailCols.map(function(c) {
       return "<th style=\"padding:6px;border:1px solid #ddd;\">" + c.label + "</th>";
     }).join("") + "</tr>";
     var htmlBody = emailConfig.buildHtmlBody ? emailConfig.buildHtmlBody(items) :
@@ -750,6 +756,10 @@ function TrackerTool(props) {
             var vendor = entry[0], items = entry[1];
             var email = contacts[vendor] || "";
             var toLine = emailConfig.buildTo(email);
+            var isClipperPrev = String(vendor || "").toLowerCase().indexOf("clipper") >= 0;
+            var previewCols = (isClipperPrev && emailConfig.tableCols.every(function(c) { return c.key !== "AlternateID"; }))
+              ? emailConfig.tableCols.concat([{ key: "AlternateID", label: "Vendor Alt ID" }])
+              : emailConfig.tableCols;
             return <div key={vendor} style={S.card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, gap: 12 }}>
                 <div><div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937" }}>{vendor}</div><div style={{ fontSize: 11, color: toLine ? "#6B7280" : "#DC2626", marginTop: 2 }}>{items.length} items &middot; To: {toLine || "No email on file — add one in Vendor Contacts"}</div></div>
@@ -760,8 +770,8 @@ function TrackerTool(props) {
               </div>
               <div style={{ overflow: "auto", maxHeight: 200 }}>
                 <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 11 }}>
-                  <thead><tr>{emailConfig.tableCols.map(function(c) { return <th key={c.key} style={Object.assign({}, S.th, { fontSize: 10 })}>{c.label}</th>; })}</tr></thead>
-                  <tbody>{items.map(function(r, i) { return <tr key={i}>{emailConfig.tableCols.map(function(c) { return <td key={c.key} style={Object.assign({}, S.td, c.highlightColor ? { color: c.highlightColor, fontWeight: 600 } : {}, { maxWidth: 240, wordBreak: "break-word" })}>{c.key === "#" ? i + 1 : String(r[c.key] != null ? r[c.key] : "")}</td>; })}</tr>; })}</tbody>
+                  <thead><tr>{previewCols.map(function(c) { return <th key={c.key} style={Object.assign({}, S.th, { fontSize: 10 })}>{c.label}</th>; })}</tr></thead>
+                  <tbody>{items.map(function(r, i) { return <tr key={i}>{previewCols.map(function(c) { return <td key={c.key} style={Object.assign({}, S.td, c.highlightColor ? { color: c.highlightColor, fontWeight: 600 } : {}, { maxWidth: 240, wordBreak: "break-word" })}>{c.key === "#" ? i + 1 : String(r[c.key] != null ? r[c.key] : "")}</td>; })}</tr>; })}</tbody>
                 </table>
               </div>
             </div>;
@@ -11868,6 +11878,7 @@ export default function Hub() {
     { key: "VendorName", label: "Vendor" },
     { key: "InventoryID", label: "Inv. ID", mono: true },
     { key: "SKUNDC", label: "SKU/NDC", mono: true },
+    { key: "AlternateID", label: "Vendor Alt ID", mono: true },
     { key: "QtyOnHand", label: "Qty", align: "right" },
     { key: "BaseUnit", label: "Unit" },
     { key: "OpenQty", label: "Open", align: "right" },
@@ -11888,6 +11899,7 @@ export default function Hub() {
     { key: "VendorName", label: "Vendor" },
     { key: "InventoryID", label: "Inv. ID", mono: true },
     { key: "SKUNDC", label: "SKU/NDC", mono: true },
+    { key: "AlternateID", label: "Vendor Alt ID", mono: true },
     { key: "BaseUnit", label: "Unit" },
     { key: "QtyOnHand", label: "On Hand", align: "right" },
     { key: "OpenQty", label: "Open Qty", align: "right", bold: true },
