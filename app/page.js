@@ -8867,7 +8867,7 @@ function OOSTracker(props) {
   var _orderMapCacheHit = useState(false), orderMapCacheHit = _orderMapCacheHit[0], setOrderMapCacheHit = _orderMapCacheHit[1];
   function normalizeNdc(s) { return (s || "").replace(/\D/g, ""); }
   // Which Acumatica warehouses (and which Google Sheets) are relevant per OOS tab
-  var TAB_WAREHOUSES = { fuzerx: ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC"], gogomeds: ["GGM-KY", "GGM-AZ"], cgp: [], caretria: ["CT-FL"] };
+  var TAB_WAREHOUSES = { fuzerx: ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC"], gogomeds: ["GGM-KY", "GGM-AZ"], cgp: [], phillips: ["PHIL-CO", "PHIL-PA", "PHIL-SC"], caretria: ["CT-FL"] };
   function loadOrderMap(forceFresh) {
     var whsForTab = TAB_WAREHOUSES[tab] || [];
     setOrderMapLoading(true);
@@ -9034,10 +9034,12 @@ function OOSTracker(props) {
   var _ggmData = useState([]), ggmData = _ggmData[0], setGgmData = _ggmData[1];
   var _cgpData = useState([]), cgpData = _cgpData[0], setCgpData = _cgpData[1];
   var _ctData = useState([]), ctData = _ctData[0], setCtData = _ctData[1];
+  var _phData = useState([]), phData = _phData[0], setPhData = _phData[1];
   var _fuzeName = useState(null), fuzeName = _fuzeName[0], setFuzeName = _fuzeName[1];
   var _ggmName = useState(null), ggmName = _ggmName[0], setGgmName = _ggmName[1];
   var _cgpName = useState(null), cgpName = _cgpName[0], setCgpName = _cgpName[1];
   var _ctName = useState(null), ctName = _ctName[0], setCtName = _ctName[1];
+  var _phName = useState(null), phName = _phName[0], setPhName = _phName[1];
   var _allWhse = useState([]), allWhseData = _allWhse[0], setAllWhseData = _allWhse[1];
   var _allWhseName = useState(null), allWhseName = _allWhseName[0], setAllWhseName = _allWhseName[1];
   var _totals = useState({}), totalsByVendor = _totals[0], setTotalsByVendor = _totals[1];
@@ -9131,7 +9133,7 @@ function OOSTracker(props) {
       // needing a re-fetch. Cached buckets can overlap, so dedupe by Mfr No +
       // product line before re-splitting.
       var combined = [], seen = {};
-      ["fuze", "ggm", "cgp", "ct"].forEach(function(k) {
+      ["fuze", "ggm", "cgp", "ct", "ph"].forEach(function(k) {
         (parsed[k] || []).forEach(function(row) {
           var id = String(row.MANUFACTURER_NO == null ? "" : row.MANUFACTURER_NO) + "|" + String(row.PRODUCT_LINE_NAME == null ? "" : row.PRODUCT_LINE_NAME);
           if (seen[id]) return;
@@ -9145,6 +9147,7 @@ function OOSTracker(props) {
         setGgmData(sp0.ggm); setGgmName(parsed.ggmName || nm0);
         setCgpData(sp0.cgp); setCgpName(parsed.cgpName || nm0);
         setCtData(sp0.ct); setCtName(parsed.ctName || nm0);
+        setPhData(sp0.ph); setPhName(parsed.phName || nm0);
       }
     }).catch(function() {});
     // Load table 2 (All Warehouse-Manufacturer Nos OOS)
@@ -9227,7 +9230,7 @@ function OOSTracker(props) {
     return function() { clearInterval(iv); };
   }, []);
 
-  var WH_MAP = { "TRUEPILL_BROOKLYN": "Brooklyn", "TRUEPILL_OHIO": "Ohio", "TRUEPILL_HAYWARD": "Hayward", "TRUEPILL_OHIO_FAIRFIELD": "Firebird", "TRUEPILL_DALLAS": "Dallas", "TRUEPILL_TEXAS": "Dallas", "TRUEPILL_LONG_ISLAND": "Long Island", "TRUEPILL_NEW_YORK_LONG_ISLAND": "Long Island", "TRUEPILL_SAN_DIEGO": "San Diego", "TRUEPILL_CALIFORNIA_SAN_DIEGO": "San Diego", "GOGOMEDS_KY": "Kentucky", "GOGOMEDS_AZ": "Arizona", "GOGOMEDS_KENTUCKY": "Kentucky", "GOGOMEDS_ARIZONA": "Arizona", "HILLS_CGP_WAREHOUSE_CA": "Hills CA", "HILLS_CGP_WAREHOUSE_NJ": "Hills NJ", "HILLS_CGP_WAREHOUSE_FL": "Hills FL", "HILLS_CGP_WAREHOUSE_TX": "Hills TX" };
+  var WH_MAP = { "TRUEPILL_BROOKLYN": "Brooklyn", "TRUEPILL_OHIO": "Ohio", "TRUEPILL_HAYWARD": "Hayward", "TRUEPILL_OHIO_FAIRFIELD": "Firebird", "TRUEPILL_DALLAS": "Dallas", "TRUEPILL_TEXAS": "Dallas", "TRUEPILL_LONG_ISLAND": "Long Island", "TRUEPILL_NEW_YORK_LONG_ISLAND": "Long Island", "TRUEPILL_SAN_DIEGO": "San Diego", "TRUEPILL_CALIFORNIA_SAN_DIEGO": "San Diego", "GOGOMEDS_KY": "Kentucky", "GOGOMEDS_AZ": "Arizona", "GOGOMEDS_KENTUCKY": "Kentucky", "GOGOMEDS_ARIZONA": "Arizona", "HILLS_CGP_WAREHOUSE_CA": "Hills CA", "HILLS_CGP_WAREHOUSE_NJ": "Hills NJ", "HILLS_CGP_WAREHOUSE_FL": "Hills FL", "HILLS_CGP_WAREHOUSE_TX": "Hills TX", "PHILLIPS_EASTON_PA": "Phillips PA", "PHILLIPS_AURORA_CO": "Phillips CO", "PHILLIPS_SPARTANBURG_SC": "Phillips SC" };
   function mapWH(slug) { return WH_MAP[slug] || slug || "—"; }
   function splitList(s) { return String(s == null ? "" : s).split(",").map(function(x) { return x.trim(); }).filter(Boolean); }
   function deriveOOS(r) {
@@ -9251,6 +9254,7 @@ function OOSTracker(props) {
     fuzerx: ["fuzerx", "fuze"],
     gogomeds: ["gogomeds", "gogo"],
     cgp: ["central garden", "cgp"],
+    phillips: ["phillips", "philips"],
     caretria: ["caretria", "caretia"]
   };
   function vendorMatch(vendors, vendorTab) {
@@ -9261,7 +9265,7 @@ function OOSTracker(props) {
     });
   }
   // Canonical vendor name per tab, used to look up the totals denominator.
-  var TAB_VENDOR_LABEL = { fuzerx: "FuzeRx", gogomeds: "GoGoMeds", cgp: "Central Garden & Pet", caretria: "Caretria" };
+  var TAB_VENDOR_LABEL = { fuzerx: "FuzeRx", gogomeds: "GoGoMeds", cgp: "Central Garden & Pet", phillips: "Phillips", caretria: "Caretria" };
   // Build a { vendorName(lowercased): total } map from TOTALITEMSEVER rows.
   function buildTotals(rows) {
     var m = {};
@@ -9273,15 +9277,16 @@ function OOSTracker(props) {
     return m;
   }
   function splitByVendor(rows) {
-    var fuze = [], ggm = [], cgp = [], ct = [];
+    var fuze = [], ggm = [], cgp = [], ct = [], ph = [];
     (rows || []).forEach(function(r) {
       deriveOOS(r);
       if (vendorMatch(r._vendors, "fuzerx")) fuze.push(r);
       if (vendorMatch(r._vendors, "gogomeds")) ggm.push(r);
       if (vendorMatch(r._vendors, "cgp")) cgp.push(r);
+      if (vendorMatch(r._vendors, "phillips")) ph.push(r);
       if (vendorMatch(r._vendors, "caretria")) ct.push(r);
     });
-    return { fuze: fuze, ggm: ggm, cgp: cgp, ct: ct };
+    return { fuze: fuze, ggm: ggm, cgp: cgp, ct: ct, ph: ph };
   }
   function whStyle(d) {
     var bg = d === "Brooklyn" ? "#EFF6FF" : d === "Ohio" ? "#ECFDF5" : d === "Hayward" ? "#FFF7ED" : d === "Dallas" ? "#ECFEFF" : d === "Long Island" ? "#EEF2FF" : d === "San Diego" ? "#FFF7ED" : d === "Firebird" ? "#F5F3FF" : d === "Kentucky" ? "#F5F3FF" : d === "Arizona" ? "#FDF2F8" : d === "Hills CA" ? "#FEF9C3" : d === "Hills NJ" ? "#E0F2FE" : d === "Hills FL" ? "#FFE4E6" : d === "Hills TX" ? "#CCFBF1" : "#F3F4F6";
@@ -9316,8 +9321,8 @@ function OOSTracker(props) {
     return rows;
   }
 
-  function saveDataToKV(fuze, fuzeFn, ggm, ggmFn, cgp, cgpFn, ct, ctFn) {
-    kvPost(OOS_DATA_KEY, { fuze: fuze, fuzeName: fuzeFn, ggm: ggm, ggmName: ggmFn, cgp: cgp, cgpName: cgpFn, ct: ct, ctName: ctFn, _savedAt: Date.now() }).catch(function() {});
+  function saveDataToKV(fuze, fuzeFn, ggm, ggmFn, cgp, cgpFn, ct, ctFn, ph, phFn) {
+    kvPost(OOS_DATA_KEY, { fuze: fuze, fuzeName: fuzeFn, ggm: ggm, ggmName: ggmFn, cgp: cgp, cgpName: cgpFn, ct: ct, ctName: ctFn, ph: ph, phName: phFn, _savedAt: Date.now() }).catch(function() {});
   }
 
   // Pure: given current miss/notes maps, compute the updated maps for one vendor's
@@ -9392,17 +9397,19 @@ function OOSTracker(props) {
       setGgmData(sp.ggm); setGgmName(nm);
       setCgpData(sp.cgp); setCgpName(nm);
       setCtData(sp.ct); setCtName(nm);
-      saveDataToKV(sp.fuze, nm, sp.ggm, nm, sp.cgp, nm, sp.ct, nm);
+      setPhData(sp.ph); setPhName(nm);
+      saveDataToKV(sp.fuze, nm, sp.ggm, nm, sp.cgp, nm, sp.ct, nm, sp.ph, nm);
       var now = Date.now();
       var u1 = computeMissUpdate(sp.fuze, "fuzerx", missCount, permNotes);
       var u2 = computeMissUpdate(sp.ggm, "gogomeds", u1.miss, u1.notes);
       var u3 = computeMissUpdate(sp.cgp, "cgp", u2.miss, u2.notes);
       var u4 = computeMissUpdate(sp.ct, "caretria", u3.miss, u3.notes);
-      setMissCount(u4.miss);
-      kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u4.miss, { _savedAt: now })).catch(function() {});
-      if (u1.notesChanged || u2.notesChanged || u3.notesChanged || u4.notesChanged) {
-        setPermNotes(u4.notes);
-        kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u4.notes, { _savedAt: now })).catch(function() {});
+      var u5 = computeMissUpdate(sp.ph, "phillips", u4.miss, u4.notes);
+      setMissCount(u5.miss);
+      kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u5.miss, { _savedAt: now })).catch(function() {});
+      if (u1.notesChanged || u2.notesChanged || u3.notesChanged || u4.notesChanged || u5.notesChanged) {
+        setPermNotes(u5.notes);
+        kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u5.notes, { _savedAt: now })).catch(function() {});
       }
       setWhFilter("all"); setSearch("");
       toast("Loaded " + rows.length + " OOS products from " + file.name);
@@ -9433,25 +9440,27 @@ function OOSTracker(props) {
       if (!d || !d.ok) { setSfLoading(false); toast("Snowflake fetch failed: " + ((d && (d.message || d.hint || d.error)) || "unknown error"), "error"); return; }
       var all = d.rows || [];
       var sp = splitByVendor(all);
-      var fuze = sp.fuze, ggm = sp.ggm, cgp = sp.cgp, ct = sp.ct;
-      var dropped = all.filter(function(r) { return !(vendorMatch(r._vendors, "fuzerx") || vendorMatch(r._vendors, "gogomeds") || vendorMatch(r._vendors, "cgp") || vendorMatch(r._vendors, "caretria")); }).length;
+      var fuze = sp.fuze, ggm = sp.ggm, cgp = sp.cgp, ct = sp.ct, ph = sp.ph;
+      var dropped = all.filter(function(r) { return !(vendorMatch(r._vendors, "fuzerx") || vendorMatch(r._vendors, "gogomeds") || vendorMatch(r._vendors, "cgp") || vendorMatch(r._vendors, "phillips") || vendorMatch(r._vendors, "caretria")); }).length;
       var nm = "Snowflake · " + new Date().toLocaleString();
       setFuzeData(fuze); setFuzeName(nm);
       setGgmData(ggm); setGgmName(nm);
       setCgpData(cgp); setCgpName(nm);
       setCtData(ct); setCtName(nm);
-      saveDataToKV(fuze, nm, ggm, nm, cgp, nm, ct, nm);
+      setPhData(ph); setPhName(nm);
+      saveDataToKV(fuze, nm, ggm, nm, cgp, nm, ct, nm, ph, nm);
       // Chain miss-count updates across all vendors into ONE state write.
       var now = Date.now();
       var u1 = computeMissUpdate(fuze, "fuzerx", missCount, permNotes);
       var u2 = computeMissUpdate(ggm, "gogomeds", u1.miss, u1.notes);
       var u3 = computeMissUpdate(cgp, "cgp", u2.miss, u2.notes);
       var u4 = computeMissUpdate(ct, "caretria", u3.miss, u3.notes);
-      setMissCount(u4.miss);
-      kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u4.miss, { _savedAt: now })).catch(function() {});
-      if (u1.notesChanged || u2.notesChanged || u3.notesChanged || u4.notesChanged) {
-        setPermNotes(u4.notes);
-        kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u4.notes, { _savedAt: now })).catch(function() {});
+      var u5 = computeMissUpdate(ph, "phillips", u4.miss, u4.notes);
+      setMissCount(u5.miss);
+      kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u5.miss, { _savedAt: now })).catch(function() {});
+      if (u1.notesChanged || u2.notesChanged || u3.notesChanged || u4.notesChanged || u5.notesChanged) {
+        setPermNotes(u5.notes);
+        kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u5.notes, { _savedAt: now })).catch(function() {});
       }
       setWhFilter("all"); setSearch("");
       setSfLoading(false);
@@ -9472,8 +9481,8 @@ function OOSTracker(props) {
     </div>;
   }
 
-  var data = tab === "fuzerx" ? fuzeData : tab === "cgp" ? cgpData : tab === "caretria" ? ctData : ggmData;
-  var currentName = tab === "fuzerx" ? fuzeName : tab === "cgp" ? cgpName : tab === "caretria" ? ctName : ggmName;
+  var data = tab === "fuzerx" ? fuzeData : tab === "cgp" ? cgpData : tab === "phillips" ? phData : tab === "caretria" ? ctData : ggmData;
+  var currentName = tab === "fuzerx" ? fuzeName : tab === "cgp" ? cgpName : tab === "phillips" ? phName : tab === "caretria" ? ctName : ggmName;
   var _sdIds = useState({}), sdIds = _sdIds[0], setSdIds = _sdIds[1];
   var _boIds = useState({}), boIds = _boIds[0], setBoIds = _boIds[1];
   var _sfLoading = useState(false), sfLoading = _sfLoading[0], setSfLoading = _sfLoading[1];
@@ -9537,7 +9546,7 @@ function OOSTracker(props) {
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 12, color: "#9CA3AF" }}>{filtered.length} of {data.length} items</span>
         <CacheStatus lastFetchedAt={orderMapLastFetched} cacheHit={orderMapCacheHit} refreshing={orderMapLoading} color={TOOL_COLOR} onRefresh={function() { loadOrderMap(true); }} />
-        <button onClick={function() { setFuzeData([]); setFuzeName(null); setGgmData([]); setGgmName(null); setCgpData([]); setCgpName(null); setCtData([]); setCtName(null); saveDataToKV([], null, [], null, [], null, [], null); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}><IconTrash /> Replace CSV</button>
+        <button onClick={function() { setFuzeData([]); setFuzeName(null); setGgmData([]); setGgmName(null); setCgpData([]); setCgpName(null); setCtData([]); setCtName(null); setPhData([]); setPhName(null); saveDataToKV([], null, [], null, [], null, [], null, [], null); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}><IconTrash /> Replace CSV</button>
       </div>
       <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 220px)" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
@@ -9716,18 +9725,19 @@ function OOSTracker(props) {
       <button onClick={function() { setTab("fuzerx"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "fuzerx", "#3B82F6")}>FuzeRx{fuzeData.length > 0 && <span style={{ fontSize: 10, background: tab === "fuzerx" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{fuzeData.length}</span>}</button>
       <button onClick={function() { setTab("gogomeds"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "gogomeds", "#8B5CF6")}>GoGoMeds{ggmData.length > 0 && <span style={{ fontSize: 10, background: tab === "gogomeds" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{ggmData.length}</span>}</button>
       <button onClick={function() { setTab("cgp"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "cgp", "#10B981")}>Central Garden &amp; Pet{cgpData.length > 0 && <span style={{ fontSize: 10, background: tab === "cgp" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{cgpData.length}</span>}</button>
+      <button onClick={function() { setTab("phillips"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "phillips", "#F59E0B")}>Phillips{phData.length > 0 && <span style={{ fontSize: 10, background: tab === "phillips" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{phData.length}</span>}</button>
       <button onClick={function() { setTab("caretria"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "caretria", "#0D9488")}>Caretria{ctData.length > 0 && <span style={{ fontSize: 10, background: tab === "caretria" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{ctData.length}</span>}</button>
       <div style={{ flex: 1 }} />
       {lastPull && lastPull.at && <div style={{ fontSize: 11, color: "#9CA3AF", alignSelf: "center", marginRight: 4, whiteSpace: "nowrap" }}>Last pull: {(function() { try { return new Date(lastPull.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } })()}{lastPull.by ? " by " + lastPull.by : ""}</div>}
       <button onClick={function() { loadFromSnowflake(); }} disabled={sfLoading} style={Object.assign({}, S.btn("ghost"), { background: "#EF4444", color: "#fff", border: "none", padding: "8px 14px", fontSize: 12, opacity: sfLoading ? 0.6 : 1, cursor: sfLoading ? "default" : "pointer" })}>{sfLoading ? "Fetching…" : "☁ Fetch from Snowflake"}</button>
     </div>
-    {(fuzeData.length === 0 && ggmData.length === 0 && cgpData.length === 0 && ctData.length === 0 && allWhseData.length === 0)
+    {(fuzeData.length === 0 && ggmData.length === 0 && cgpData.length === 0 && ctData.length === 0 && phData.length === 0 && allWhseData.length === 0)
       ? uploadZone()
       : <div>
-          {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0) ? dataTable() : null}
+          {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0 || ctData.length > 0 || phData.length > 0) ? dataTable() : null}
           {allWhseData.length > 0 ? allWhseTable() : null}
         </div>}
-    {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0 || allWhseData.length > 0) && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 14, marginTop: 28, paddingTop: 12, borderTop: "1px solid #F3F4F6" }}>
+    {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0 || ctData.length > 0 || phData.length > 0 || allWhseData.length > 0) && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 14, marginTop: 28, paddingTop: 12, borderTop: "1px solid #F3F4F6" }}>
       <a href="https://docs.google.com/spreadsheets/d/1HJu5kVC-kM59ZGuBtjOGc9MBpBGgZdsdvIfZ8MLNsJs/edit" target="_blank" rel="noopener noreferrer" title="Open the OOS History sheet" style={{ fontSize: 11, color: "#9CA3AF", textDecoration: "none" }}>history sheet {"↗"}</a>
       <button onClick={function() { snapshotToHistory(); }} disabled={snapBusy} title="Save today's OOS snapshot (rows + notes) to the history sheet" style={{ border: "1px solid #E5E7EB", background: "#fff", color: "#9CA3AF", padding: "6px 12px", borderRadius: 8, fontSize: 11, fontWeight: 500, cursor: snapBusy ? "default" : "pointer", opacity: snapBusy ? 0.6 : 1 }}>{snapBusy ? "Saving…" : "⤓ Snapshot to history"}</button>
     </div>}
