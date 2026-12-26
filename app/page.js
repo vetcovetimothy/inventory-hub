@@ -5828,9 +5828,6 @@ function HillsTracker(props) {
   // (edited in the Truckloader Email tab); these are the fallback defaults.
   var HP_WH_META = {
     "HILL-CP-CA": { vendor: "Central Pet", label: "California", short: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "HILL-CP-NJ": { vendor: "Central Pet", label: "New Jersey", short: "NJ", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com, gcustode@central.com" },
-    "HILL-CP-FL": { vendor: "Central Pet", label: "Tampa", short: "FL", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "HILL-CP-TX": { vendor: "Central Pet", label: "Dallas", short: "TX", cpTo: "mcabrera@centralpet.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
     "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", short: "PA", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-CO":    { vendor: "Phillips", label: "Colorado", short: "CO", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", short: "SC", cpTo: "hd-purchaseorders@vetcove.com" },
@@ -6673,7 +6670,7 @@ function HowToGuide(props) {
             <tr><td style={wtS.td}>InventoryItem</td><td style={wtS.td}>Item master</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>InventoryCD, Description, ItemStatus</td></tr>
           </tbody></table>
         </div>
-        <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>(</span> QtyAvail <span style={{ color: "#534AB7", fontWeight: 500 }}>{"≤"}</span> MinQty <span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> MinQty <span style={{ color: "#534AB7", fontWeight: 500 }}>{">"}</span> 0 <span style={{ color: "#534AB7", fontWeight: 500 }}>)</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> ItemStatus <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>Active</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>AND (</span> SiteID <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>HILL-CP-CA</span> <span style={{ color: "#534AB7", fontWeight: 500 }}>OR</span> SiteID <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>HILL-CP-NJ</span> <span style={{ color: "#534AB7", fontWeight: 500 }}>)</span></div>
+        <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>(</span> QtyAvail <span style={{ color: "#534AB7", fontWeight: 500 }}>{"≤"}</span> MinQty <span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> MinQty <span style={{ color: "#534AB7", fontWeight: 500 }}>{">"}</span> 0 <span style={{ color: "#534AB7", fontWeight: 500 }}>)</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> ItemStatus <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>Active</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> SiteID <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>HILL-CP-CA</span></div>
         <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>Returns ~66 items below reorder point. Exposed via OData so the website can call it as an API.</div>
       </div>; }
       },
@@ -6692,7 +6689,7 @@ function HowToGuide(props) {
       },
       { t: "Order calc", c: function() { return <div>
         <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>Case need</span> = MaxQty <span style={{ color: "#534AB7", fontWeight: 500 }}>-</span> QtyAvail <span style={{ color: "#534AB7", fontWeight: 500 }}>-</span> OnPO<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Pallets</span> = <span style={{ color: "#534AB7", fontWeight: 500 }}>ceil(</span> CaseNeed <span style={{ color: "#534AB7", fontWeight: 500 }}>/</span> CasesPerPallet <span style={{ color: "#534AB7", fontWeight: 500 }}>)</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Order qty</span> = Pallets <span style={{ color: "#534AB7", fontWeight: 500 }}>{"×"}</span> CasesPerPallet<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Total lbs</span> = Pallets <span style={{ color: "#534AB7", fontWeight: 500 }}>{"×"}</span> PalletWeight</div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6 }}>Worked example for item 8694 at HILL-CP-NJ:</div>
+        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6 }}>Worked example for item 8694 at HILL-CP-CA:</div>
         <div style={{ background: "var(--color-background-primary)", borderRadius: 8, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
           <table style={wtS.tbl}><thead><tr><th style={wtS.th}>Field</th><th style={wtS.th}>Source</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>Value</th></tr></thead>
           <tbody>
@@ -6844,7 +6841,7 @@ function HowToGuide(props) {
 
       <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 16, marginBottom: 6, fontSize: 13 }}>Workflow</div>
       <Step n="1" color="#D97706">Upload Hills Master spreadsheet (first time only, saved to cloud storage). This provides pallet weights and cases per pallet for every Hill's item.</Step>
-      <Step n="2" color="#D97706">Select warehouse (HILL-CP-CA or HILL-CP-NJ) and click Fetch Replenishment. The tool queries a custom Acumatica GI that finds items below reorder point, then filters client-side using the formula: QtyAvail + OnPO {"<="} ReorderPoint to match Prepare Replenishment exactly.</Step>
+      <Step n="2" color="#D97706">Select warehouse (HILL-CP-CA) and click Fetch Replenishment. The tool queries a custom Acumatica GI that finds items below reorder point, then filters client-side using the formula: QtyAvail + OnPO {"<="} ReorderPoint to match Prepare Replenishment exactly.</Step>
       <Step n="3" color="#D97706">The order table auto-calculates: Case Need = MaxQty - QtyAvail - OnPO, rounded up to full pallets using Hills Master data. Review quantities, edit Case Need if needed.</Step>
       <Step n="4" color="#D97706">Click Optimize Trucks. The bin-packing algorithm sorts items heaviest-first, then fits each into the truck with the least remaining space. Target is 42,500 lbs per truck. Items over one truck's capacity are automatically split by pallet count.</Step>
       <Step n="5" color="#D97706">If a truck is under 35,000 lbs, use Fill Suggestions. Upload a Netstock DOH export, click Build Suggestions. The tool cross-references Acumatica's Whse Replenish for replenishment class (A/B/C only), excludes already-ordered items, and sorts by DOH+DOO ascending.</Step>
@@ -6852,7 +6849,7 @@ function HowToGuide(props) {
       <Step n="7" color="#D97706">Export CSVs per truck (Inventory ID, Warehouse, Order Qty format) for Acumatica import.</Step>
 
       <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 16, marginBottom: 6, fontSize: 13 }}>The Acumatica GI</div>
-      <Note>The "PURCH - Replenishment Needs" GI joins INItemSite (reorder settings), INSiteStatus (live stock), and InventoryItem (descriptions). Conditions: QtyAvail {"<="} MinQty AND MinQty {">"} 0 AND ItemStatus = Active AND warehouse is HILL-CP-CA or NJ. Exposed via OData. The GI returns all items below reorder point (~66); the website further filters to ~37 that genuinely need ordering by accounting for stock already on PO.</Note>
+      <Note>The "PURCH - Replenishment Needs" GI joins INItemSite (reorder settings), INSiteStatus (live stock), and InventoryItem (descriptions). Conditions: QtyAvail {"<="} MinQty AND MinQty {">"} 0 AND ItemStatus = Active AND warehouse is HILL-CP-CA. Exposed via OData. The GI returns all items below reorder point (~66); the website further filters to ~37 that genuinely need ordering by accounting for stock already on PO.</Note>
 
       <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 20, marginBottom: 10, fontSize: 13 }}>Deep dive walkthrough</div>
       <TruckloaderWalkthrough />
@@ -6886,9 +6883,6 @@ function TruckloaderTool(props) {
   // cpTo is the Central Pet recipient list for the email tab.
   var WH_META = {
     "HILL-CP-CA": { label: "California", shortCode: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "HILL-CP-NJ": { label: "New Jersey", shortCode: "NJ", cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com, gcustode@central.com" },
-    "HILL-CP-FL": { label: "Tampa",      shortCode: "Tampa",  cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "HILL-CP-TX": { label: "Dallas",     shortCode: "Dallas", cpTo: "mcabrera@centralpet.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
     "PHIL-PA":    { label: "Pennsylvania", shortCode: "PA", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-CO":    { label: "Colorado", shortCode: "CO", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-SC":    { label: "South Carolina", shortCode: "SC", cpTo: "PHIL_SC_RECIPIENTS_TODO, hd-purchaseorders@vetcove.com" },
