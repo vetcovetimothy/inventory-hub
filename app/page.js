@@ -6620,37 +6620,31 @@ function GGMTracker(props) {
 // cursor, and react on hover (connected ones pulse + links light up and flow).
 // Data compiled from the actual codebase (routes, GIs, sheets, externals, crons).
 var HUB_ARCH_LC = {
-  tool:     { fill: "#2563EB", glow: "rgba(37,99,235,0.45)", label: "Tools (the core)" },
-  route:    { fill: "#0EA5E9", glow: "rgba(14,165,233,0.4)", label: "API routes" },
-  store:    { fill: "#06B6D4", glow: "rgba(6,182,212,0.4)", label: "Data stores / cache" },
+  tool:     { fill: "#2563EB", glow: "rgba(37,99,235,0.45)", label: "Tools (the tabs)" },
+  store:    { fill: "#06B6D4", glow: "rgba(6,182,212,0.4)", label: "Data stores / sheets" },
   external: { fill: "#8B5CF6", glow: "rgba(139,92,246,0.4)", label: "External systems" },
   auto:     { fill: "#F59E0B", glow: "rgba(245,158,11,0.4)", label: "Automation (crons)" },
 };
-var HUB_ARCH_ORDER = ["tool", "route", "store", "external", "auto"];
+var HUB_ARCH_ORDER = ["tool", "store", "external", "auto"];
 var HUB_ARCH_NODES = [
-  // Tools (the heavy center). base = base radius in px.
-  { id: "t_po", layer: "tool", base: 44, label: "PO Tools", summary: "Per-warehouse PO creation (Brooklyn, Seven Hills, Hayward, Dallas, GoGoMeds).", how: "Fetch vendor data \u2192 build PO lines \u2192 create in Acumatica \u2192 add to the receiving tracker.", why: "The core purchasing workflow, one tool per fulfillment warehouse.", gotcha: "Uses the KV lock around Acumatica writes." },
-  { id: "t_trans", layer: "tool", base: 40, label: "Generic PO Translator", summary: "Turns a vendor PO file (PDF/xlsx) into an Acumatica PO, by vendor type.", how: "Parse file \u2192 look up the pricing GI by vendor type \u2192 create PO. Handles Caretria, GGM, TP, etc.", why: "Vendors send POs in many formats; this normalizes them.", gotcha: "A description-mismatch highlight flags PO vs Acumatica name differences (incl. tablet/capsule)." },
-  { id: "t_oos", layer: "tool", base: 42, label: "OOS Tracker", summary: "Out-of-stock items per vendor (FuzeRx, GoGoMeds, CGP, Phillips) from the real-time Snowflake views.", how: "Two tables (top + per-warehouse) from the Snowflake views, plus order/recovery context from sheets & open POs.", why: "Shows what's OOS right now so the team can reroute / reorder.", gotcha: "Reads staging \u2192 fresher than the Hex dashboard. The Phillips tab is Easton-only until CO/SC land in Snowflake." },
-  { id: "t_truck", layer: "tool", base: 40, label: "Hills Truckloader", summary: "Builds optimized truck loads of Hills replenishment and drafts vendor emails / EDI.", how: "Fetch the replenishment GI \u2192 optimize pallets onto trucks \u2192 fill suggestions \u2192 EDI + draft.", why: "Plans full-truck Hills orders efficiently.", gotcha: "Now CA-only (FL/TX/NJ removed). 'Add fill to trucks' is incremental; 'Re-edit Order' re-optimizes fully." },
-  { id: "t_track", layer: "tool", base: 40, label: "Trackers (SD / BO / Fuze / GGM / Caretria)", summary: "Per-warehouse views of short-dating and backorder items, with vendor email drafts.", how: "Read tracker sheets + Acumatica GIs; search by Inventory ID / description; create emails.", why: "Day-to-day monitoring of dating and backorder status by warehouse.", gotcha: "Email subjects include the vendor name; Clipper emails include the Vendor Alt ID column." },
-  { id: "t_cycle", layer: "tool", base: 36, label: "Cycle Counting", summary: "Count stock and push an on-hold inventory adjustment to Acumatica.", how: "Pull vendor inventory \u2192 enter counts \u2192 create an adjustment ON HOLD. Daily auto-wipe.", why: "Reconcile physical counts to Acumatica without auto-committing.", gotcha: "Auto-refreshes vendor inventory before Generate if it's stale for the day." },
-  { id: "t_vendinv", layer: "tool", base: 36, label: "Vendor Inventory", summary: "Current vendor stock from Snowflake, with an Active column and refresh.", how: "Reads /api/vendor-inventory (cache or rebuild). A shared refresh freshens Cycle Counting too.", why: "One place to see live vendor stock levels.", gotcha: "Snowflake is only fetched on explicit refresh/generate actions." },
-  { id: "t_disc", layer: "tool", base: 34, label: "Discontinued", summary: "Discontinued / supersession items per vendor (Fuze, GGM, CGP, CT).", how: "Reads the per-vendor DiscontinuedSupersession GIs; a weekly cron caches them.", why: "Tracks items being dropped or replaced so the catalog stays current.", gotcha: "" },
-  { id: "t_forecast", layer: "tool", base: 34, label: "Forecasting", summary: "Generics demand forecasting across vendors.", how: "Growth models (e.g. last-month \u00d7 growth) over historical demand.", why: "Plan generic purchasing ahead of need.", gotcha: "" },
-  { id: "t_hillsmaster", layer: "tool", base: 34, label: "Hills Master / Hills & Pawtree", summary: "Pallet weights + units-per-pallet data for Hills items; feeds the Truckloader directly.", how: "Edit pallet data inline (saved to KV); the Truckloader reads it live.", why: "Keeps truck-load math accurate as Hills packaging changes.", gotcha: "Edits here take effect in the Truckloader immediately (shared KV key)." },
-
-  // API routes (support)
-  { id: "r_acumatica", base: 30, layer: "route", label: "/api/acumatica", summary: "The main Acumatica read gateway \u2014 runs ~25 Generic Inquiries by name and maps their columns to labels.", how: "POST { type } picks a GI (OData), fetches it, and maps flexible column names to labels. Also handles the KV lock for write flows.", why: "One configurable route backs most read-driven tools (trackers, pricing, discontinued, replenishment).", gotcha: "Field mapping is forgiving: add a label + candidate keys and it picks up the GI column whatever its exact name." },
-  { id: "r_po", base: 28, layer: "route", label: "PO create / check / delete", summary: "Create POs, check if they exist, remove lines, clean up placeholders \u2014 the write side of Acumatica.", how: "acumatica-create-po, -check-po, -find-delete-po, -remove-po-lines, -po-import-create, -process-pos. Contract-based REST.", why: "The PO Tools and Generic PO Translator turn vendor files into real Acumatica POs.", gotcha: "cleanCode() strips hidden whitespace (incl. U+00A0) from IDs; vendor-scoped Locations must match the vendor." },
-  { id: "r_vendinv", base: 26, layer: "route", label: "/api/vendor-inventory", summary: "Reads vendor inventory from Snowflake (with KV cache); can rebuild via a stored proc on refresh.", how: "?refresh=1 CALLs REFRESH_VENDORINVENTORY then reads; otherwise a strict cache read. Writes the shared KV cache.", why: "Feeds the Vendor Inventory tab and the Cycle Counting picker with current stock.", gotcha: "'Real-time' = rebuild-on-demand from staging, then read. Snowflake is fetched only on explicit actions." },
-  { id: "r_oos", base: 26, layer: "route", label: "OOS routes", summary: "Read the two real-time OOS Snowflake views (top + per-warehouse) and the totals.", how: "oos-vendor-report (SNOWFLAKE_OOS_TABLE), oos-allwhse-nos-oos (SNOWFLAKE_OOS_ALLWHSE_TABLE), oos-total-items-ever.", why: "Back the OOS Tracker's two tables and per-vendor tabs.", gotcha: "Table names are env-configurable \u2014 repointed from static tables to the real-time views with no code change." },
-  { id: "r_sheets", base: 26, layer: "route", label: "/api/sheets + tracker", summary: "Read and append the per-warehouse tracker Google Sheets.", how: "sheets (published CSV read), tracker-read / tracker-append (Sheets API). Header auto-detected.", why: "Trackers, the Fuze/GGM/Caretria tabs, and short-dating/backorder read from here.", gotcha: "Header detection scans the first 10 rows for Supplier/Manufacturer + NDC; a blank header = empty parse." },
-  { id: "r_adjust", base: 22, layer: "route", label: "/api/inventory-adjustment", summary: "Creates an inventory adjustment in Acumatica, ON HOLD (created + saved, never released).", how: "PUTs one InventoryAdjustment with Hold:true. Branch = VETCOVE.", why: "Cycle Counting pushes counts to Acumatica for a human to review and release.", gotcha: "Deliberately never released \u2014 a person releases it in Acumatica." },
-  { id: "r_lock", base: 22, layer: "route", label: "/api/acumatica-lock", summary: "Per-warehouse advisory lock in KV so two Acumatica operations don't collide.", how: "SET NX EX 120 on acu-lock:<wh>, with acquire / release / status actions.", why: "Acumatica sessions collide if two PO operations run at once; the lock serializes them.", gotcha: "'Someone is running an operation' = lock held. A read-only KV token makes acquire fail and falsely report busy." },
-  { id: "r_gmail", base: 22, layer: "route", label: "Gmail routes", summary: "OAuth + draft creation for vendor emails.", how: "gmail-auth, gmail-callback (OAuth), gmail-drafts (create draft).", why: "Short-dating / backorder / Hills / CP email flows create a Gmail draft for review.", gotcha: "Creates drafts only \u2014 you review and send." },
-  { id: "r_parse", base: 22, layer: "route", label: "parse-xlsx + po-import", summary: "Parse uploaded vendor files (xlsx / PDF) into structured PO lines.", how: "parse-xlsx (spreadsheets), po-import (PDF parsers incl. the Caretria dual-format).", why: "Turns messy vendor PO files into clean lines the PO tools can create.", gotcha: "Caretria has two PDF layouts; the parser handles both. GGM PO1027's NDC format is a known edge case." },
-  { id: "r_kv", base: 20, layer: "route", label: "/api/kv", summary: "Generic KV read/write proxy, secret-gated.", how: "GET/POST with an x-kv-secret header. Backs notes, overrides and caches.", why: "Lets the browser read/write shared state without exposing the KV token.", gotcha: "401 without the NEXT_PUBLIC_KV_SECRET header." },
+  // Tools \u2014 one bubble per real hub tab, named exactly as the tab. base = px radius.
+  { id: "t_oos", layer: "tool", base: 42, label: "OOS Tracker", summary: "Out-of-stock items per vendor (FuzeRx, GoGoMeds, Central Garden & Pet, Phillips) from the real-time Snowflake views.", how: "Two tables (top + per-warehouse) built from the live Snowflake OOS views, plus order/recovery context from the tracker sheets and open POs.", why: "Shows what's out of stock right now so the team can reroute or reorder.", gotcha: "Reads the Snowflake staging scrape \u2192 fresher than the Hex dashboard. The Phillips tab is Easton-only until CO/SC land in Snowflake." },
+  { id: "t_truck", layer: "tool", base: 42, label: "Hills Truckloader", summary: "Builds optimized Hills replenishment truck loads and drafts the vendor email / EDI order.", how: "Fetch the replenishment GI from Acumatica \u2192 optimize pallets onto trucks \u2192 fill suggestions \u2192 send to EDI + create a Gmail draft.", why: "Plans full-truck Hills orders efficiently.", gotcha: "Now CA-only (FL/TX/NJ removed). 'Add fill to trucks' is incremental; 'Re-edit Order' re-optimizes fully. Reads pallet data from Hills Master." },
+  { id: "t_trans", layer: "tool", base: 40, label: "Generic PO Translator", summary: "Turns a vendor PO file (PDF / xlsx) into an Acumatica PO, by vendor type.", how: "Parse the file \u2192 look up the pricing GI by vendor type \u2192 create the PO in Acumatica. Handles Caretria, GGM, TP and others.", why: "Vendors send POs in many formats; this normalizes them into real Acumatica POs.", gotcha: "A description-mismatch highlight flags PO vs Acumatica name differences (including tablet/capsule)." },
+  { id: "t_vendinv", layer: "tool", base: 38, label: "Vendor Inventory", summary: "Current vendor stock from Snowflake, with an Active column and a refresh.", how: "Reads the vendor-inventory data from Snowflake (cache or rebuild). A shared refresh also freshens Cycle Counting.", why: "One place to see live vendor stock levels.", gotcha: "Snowflake is only fetched on explicit refresh / generate actions." },
+  { id: "t_cycle", layer: "tool", base: 36, label: "Cycle Counting", summary: "Count stock and push an on-hold inventory adjustment to Acumatica.", how: "Pull vendor inventory from Snowflake \u2192 enter counts \u2192 create an adjustment ON HOLD. Daily auto-wipe.", why: "Reconcile physical counts to Acumatica without auto-committing.", gotcha: "Auto-refreshes vendor inventory before Generate if it's stale for the day. The adjustment is never released \u2014 a person releases it in Acumatica." },
+  { id: "t_short", layer: "tool", base: 34, label: "Short-Dating Tracker", summary: "Short-dated items by warehouse, with vendor email drafts.", how: "Reads the short-dating GI from Acumatica + the tracker sheet; search by Inventory ID / description; create a Gmail draft.", why: "Monitors items nearing expiry so they get moved or sold through.", gotcha: "Clipper emails include the Vendor Alt ID column; the subject carries the vendor name." },
+  { id: "t_back", layer: "tool", base: 34, label: "Backorder Tracker", summary: "Backordered items by warehouse, with vendor email drafts.", how: "Reads the backorder GI from Acumatica + the tracker sheet; search and create a Gmail draft. A cron also posts status to Slack.", why: "Day-to-day monitoring of what's on backorder.", gotcha: "Clipper emails include the Vendor Alt ID column." },
+  { id: "t_backres", layer: "tool", base: 30, label: "Backorder Resolver", summary: "Works through open backorders to resolve or reroute them.", how: "Reads backorder + open-PO data from Acumatica and the sheets to suggest resolutions.", why: "Turns the backorder list into actions.", gotcha: "" },
+  { id: "t_fuze", layer: "tool", base: 30, label: "Fuze Tracker", summary: "FuzeRx-specific tracking view.", how: "Reads FuzeRx tracker sheet rows + Acumatica GIs.", why: "Vendor-specific monitoring for FuzeRx.", gotcha: "The Brooklyn Fuze tracker once parsed empty from a blank sheet header row." },
+  { id: "t_ggm", layer: "tool", base: 30, label: "GGM Tracker", summary: "GoGoMeds-specific tracking view.", how: "Reads GGM tracker sheet rows + Acumatica GIs.", why: "Vendor-specific monitoring for GoGoMeds.", gotcha: "" },
+  { id: "t_caretria", layer: "tool", base: 30, label: "Caretria Tracker", summary: "Caretria-specific tracking view.", how: "Reads Caretria tracker sheet rows + Acumatica GIs.", why: "Vendor-specific monitoring for Caretria.", gotcha: "Caretria PO files come in two PDF layouts; the translator handles both." },
+  { id: "t_disc", layer: "tool", base: 30, label: "Discontinued Items", summary: "Discontinued / supersession items per vendor (Fuze, GGM, CGP, CT).", how: "Reads the per-vendor discontinued + supersession GIs from Acumatica; a daily + weekly cron caches them.", why: "Tracks items being dropped or replaced so the catalog stays current.", gotcha: "" },
+  { id: "t_forecast", layer: "tool", base: 30, label: "Forecasting", summary: "Generics demand forecasting across vendors.", how: "Growth models (e.g. last-month \u00d7 growth) over historical demand from Acumatica GIs.", why: "Plan generic purchasing ahead of need.", gotcha: "" },
+  { id: "t_hillsmaster", layer: "tool", base: 30, label: "Hills Master", summary: "Pallet weights + units-per-pallet data for Hills items; feeds the Truckloader directly.", how: "Edit pallet data inline (saved to the shared cache); the Truckloader reads it live.", why: "Keeps truck-load math accurate as Hills packaging changes.", gotcha: "Edits here take effect in the Truckloader immediately (shared cache key)." },
+  { id: "t_pawtree", layer: "tool", base: 28, label: "Hills & Pawtree Tracker", summary: "Tracking view for Hills & Pawtree items.", how: "Reads the hills-pawtree GI from Acumatica.", why: "Monitors Hills & Pawtree stock and orders.", gotcha: "" },
+  { id: "t_porecon", layer: "tool", base: 30, label: "PO Reconciliation", summary: "Reconciles created POs against Acumatica.", how: "Reads open-PO lines + recon GIs from Acumatica; a nightly cron also reconciles.", why: "Catches POs that didn't land or don't match.", gotcha: "" },
+  { id: "t_vsettings", layer: "tool", base: 26, label: "Vendor Settings", summary: "Vendor configuration the other tabs read (email targets, vendor options).", how: "Reads/writes vendor config in the shared cache.", why: "One place to manage per-vendor settings used across the hub.", gotcha: "" },
 
   // Data stores
   { id: "kv", base: 30, layer: "store", label: "Upstash KV (Redis)", summary: "Key-value cache + coordination. Holds cached data, notes, email overrides, and the Acumatica concurrency lock.", how: "Upstash Redis REST API. Stores vendor-inventory cache, OOS notes/miss-counts, truckloader email overrides, pallet data, and acu-lock:<warehouse>.", why: "Avoids re-querying slow sources on every load, shares state between tools, and serializes Acumatica access.", gotcha: "Company deployment uses the copper-grass store (ace-narwhal-84881). A read-only token breaks writes (the PO lock)." },
@@ -6672,21 +6666,30 @@ var HUB_ARCH_NODES = [
   { id: "c_recon", base: 18, layer: "auto", label: "po-recon + eod-clear", summary: "Nightly PO reconciliation, end-of-day lock clear, cache prewarm.", how: "po-recon (04:00), po-eod-clear (08:00), prewarm-cache (11:00).", why: "Keeps PO data reconciled and clears stale locks.", gotcha: "" },
 ];
 var HUB_ARCH_EDGES = [
-  ["r_acumatica", "acumatica"], ["r_acumatica", "kv"],
-  ["r_po", "acumatica"], ["r_adjust", "acumatica"], ["r_lock", "kv"],
-  ["r_vendinv", "snowflake"], ["r_vendinv", "kv"], ["r_oos", "snowflake"],
-  ["r_sheets", "google"], ["r_sheets", "gsheets"], ["r_gmail", "google"], ["r_kv", "kv"], ["r_parse", "edi"], ["r_po", "edi"],
-  ["t_po", "r_po"], ["t_po", "r_lock"], ["t_po", "r_acumatica"],
-  ["t_trans", "r_parse"], ["t_trans", "r_po"], ["t_trans", "r_acumatica"],
-  ["t_cycle", "r_adjust"], ["t_cycle", "r_vendinv"], ["t_cycle", "r_lock"],
-  ["t_truck", "r_acumatica"], ["t_truck", "r_po"], ["t_truck", "r_gmail"], ["t_truck", "edi"], ["t_truck", "t_hillsmaster"],
-  ["t_oos", "r_oos"], ["t_oos", "r_sheets"], ["t_oos", "r_acumatica"], ["t_oos", "kv"],
-  ["t_track", "r_sheets"], ["t_track", "r_acumatica"], ["t_track", "r_gmail"],
-  ["t_vendinv", "r_vendinv"], ["t_disc", "r_acumatica"], ["t_forecast", "r_acumatica"], ["t_hillsmaster", "r_kv"], ["t_truck", "kv"],
-  ["c_vendinv", "r_vendinv"], ["c_vendinv", "kv"],
-  ["c_backorder", "r_sheets"], ["c_backorder", "slack"],
-  ["c_ooshist", "r_oos"], ["c_ooshist", "ooshist"], ["c_ooshist", "google"],
-  ["c_disc", "r_acumatica"], ["c_disc", "kv"], ["c_recon", "acumatica"], ["c_recon", "kv"],
+  // Tools \u2192 the systems and stores they actually reach
+  ["t_oos", "snowflake"], ["t_oos", "gsheets"], ["t_oos", "acumatica"], ["t_oos", "kv"],
+  ["t_truck", "acumatica"], ["t_truck", "google"], ["t_truck", "edi"], ["t_truck", "kv"], ["t_truck", "t_hillsmaster"],
+  ["t_trans", "acumatica"], ["t_trans", "edi"],
+  ["t_vendinv", "snowflake"], ["t_vendinv", "kv"],
+  ["t_cycle", "acumatica"], ["t_cycle", "snowflake"], ["t_cycle", "kv"],
+  ["t_short", "acumatica"], ["t_short", "gsheets"], ["t_short", "google"],
+  ["t_back", "acumatica"], ["t_back", "gsheets"], ["t_back", "google"],
+  ["t_backres", "acumatica"], ["t_backres", "gsheets"],
+  ["t_fuze", "acumatica"], ["t_fuze", "gsheets"],
+  ["t_ggm", "acumatica"], ["t_ggm", "gsheets"],
+  ["t_caretria", "acumatica"], ["t_caretria", "gsheets"],
+  ["t_disc", "acumatica"], ["t_disc", "kv"],
+  ["t_forecast", "acumatica"],
+  ["t_hillsmaster", "kv"],
+  ["t_pawtree", "acumatica"],
+  ["t_porecon", "acumatica"], ["t_porecon", "kv"],
+  ["t_vsettings", "kv"],
+  // Crons \u2192 what they touch
+  ["c_vendinv", "snowflake"], ["c_vendinv", "kv"],
+  ["c_backorder", "gsheets"], ["c_backorder", "slack"],
+  ["c_ooshist", "snowflake"], ["c_ooshist", "ooshist"], ["c_ooshist", "google"],
+  ["c_disc", "acumatica"], ["c_disc", "kv"], ["c_recon", "acumatica"], ["c_recon", "kv"],
+  // Stores feed into Google
   ["gsheets", "google"], ["ooshist", "google"],
 ];
 
@@ -6732,27 +6735,54 @@ function HubArchitecture(props) {
     simRef.current = { sim: sim, simById: simById, mouse: { x: -9999, y: -9999, active: false } };
 
     function resize() {
-      W = wrap.clientWidth; H = Math.max(620, Math.min(880, W * 0.68));
+      W = wrap.clientWidth; H = Math.max(640, Math.min(900, W * 0.70));
       canvas.width = W * DPR; canvas.height = H * DPR;
       canvas.style.width = W + "px"; canvas.style.height = H + "px";
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      // seed positions: tools near center ring, supports on an outer ring by layer
-      sim.forEach(function(s, i) {
-        if (s.x === 0 && s.y === 0) {
-          var cx = W / 2, cy = H / 2;
-          if (s.isTool) {
-            var ti = sim.filter(function(z) { return z.isTool; }).indexOf(s);
-            var tc = sim.filter(function(z) { return z.isTool; }).length;
-            var ang = (ti / tc) * Math.PI * 2;
-            s.x = cx + Math.cos(ang) * (W * 0.12) + (Math.random() - 0.5) * 30;
-            s.y = cy + Math.sin(ang) * (H * 0.12) + (Math.random() - 0.5) * 30;
-          } else {
-            var ang2 = Math.random() * Math.PI * 2;
-            var rad = Math.min(W, H) * (0.34 + Math.random() * 0.12);
-            s.x = cx + Math.cos(ang2) * rad;
-            s.y = cy + Math.sin(ang2) * rad;
-          }
-        }
+      // ---- ANCHORS: every bubble is a balloon tied to a fixed home point ----
+      // Tools on an inner ring (the core), supports on two concentric outer
+      // rings grouped by category so related things sit together.
+      var cx = W / 2, cy = H / 2;
+      var minWH = Math.min(W, H);
+      // Tools fill the center on TWO concentric rings (heaviest inside) so 17
+      // bubbles read clearly instead of jamming one ring.
+      var tools = sim.filter(function(z) { return z.isTool; })
+        .sort(function(a, b) { return b.base - a.base; });
+      var innerCount = Math.min(6, tools.length);
+      var innerR = minWH * 0.135, outerR = minWH * 0.265;
+      tools.forEach(function(s, i) {
+        var onInner = i < innerCount;
+        var grp = onInner ? tools.slice(0, innerCount) : tools.slice(innerCount);
+        var gi = onInner ? i : i - innerCount;
+        var ang = (gi / grp.length) * Math.PI * 2 - Math.PI / 2
+                  + (onInner ? 0 : Math.PI / grp.length); // offset outer ring so it interleaves
+        var r = onInner ? innerR : outerR;
+        s.ax = cx + Math.cos(ang) * r;
+        s.ay = cy + Math.sin(ang) * r;
+      });
+      // supports: ring position by layer, angle spread within layer (further out now)
+      var layerRing = { store: 0.44, external: 0.46, auto: 0.47 };
+      var byLayer = {}; sim.forEach(function(s) { if (!s.isTool) { (byLayer[s.layer] = byLayer[s.layer] || []).push(s); } });
+      // give each support layer an angular wedge so categories cluster around the ring
+      var wedges = { external: [-1.2, 1.6], store: [2.3, 3.5], auto: [3.7, 5.3] };
+      Object.keys(byLayer).forEach(function(lk) {
+        var arr = byLayer[lk], wedge = wedges[lk] || [0, Math.PI * 2];
+        var ringFrac = layerRing[lk] || 0.4;
+        var ring = Math.min(W, H) * ringFrac;
+        arr.forEach(function(s, i) {
+          var t = arr.length === 1 ? 0.5 : i / (arr.length - 1);
+          var ang = wedge[0] + (wedge[1] - wedge[0]) * t;
+          s.ax = cx + Math.cos(ang) * ring * (W > H ? 1.15 : 1);
+          s.ay = cy + Math.sin(ang) * ring;
+        });
+      });
+      // keep anchors inside bounds
+      sim.forEach(function(s) {
+        var pad = s.base + 30;
+        s.ax = Math.max(pad, Math.min(W - pad, s.ax));
+        s.ay = Math.max(pad + 10, Math.min(H - pad, s.ay));
+        // place the balloon at (or near) its anchor on first layout
+        if (s.x === 0 && s.y === 0) { s.x = s.ax + (Math.random() - 0.5) * 8; s.y = s.ay + (Math.random() - 0.5) * 8; }
       });
     }
     resize();
@@ -6791,56 +6821,45 @@ function HubArchitecture(props) {
       var cx = W / 2, cy = H / 2;
       var focus = ui.current.hover || ui.current.sel;
 
-      // forces
+      // ---- BALLOON ON A STRING (top view) ----
+      // Each bubble is tethered to its fixed anchor (ax, ay). It can sway and
+      // get nudged by the cursor, but the string always reels it home — so it
+      // never runs away when you move in to click it.
       for (var i = 0; i < S.length; i++) {
         var a = S[i];
-        // gentle idle drift
-        a.phase += 0.006 * dt;
-        a.vx += Math.cos(a.phase) * 0.012 * dt;
-        a.vy += Math.sin(a.phase * 1.3) * 0.012 * dt;
-        // centering: tools pulled strongly to center, supports to a mid ring
-        var toCx = cx - a.x, toCy = cy - a.y;
-        if (a.isTool) { a.vx += toCx * 0.0016 * dt; a.vy += toCy * 0.0016 * dt; }
-        else {
-          var dist = Math.hypot(toCx, toCy) || 1;
-          var ringR = Math.min(W, H) * 0.40;
-          var pull = (dist - ringR) * 0.0016;
-          a.vx += (toCx / dist) * pull * dt; a.vy += (toCy / dist) * pull * dt;
-        }
-        // repulsion
+        // slow idle sway around the anchor (tiny, like a balloon bobbing)
+        a.phase += 0.010 * dt;
+        var swayX = Math.cos(a.phase) * 5.0 + Math.cos(a.phase * 0.53 + 1.3) * 3.0;
+        var swayY = Math.sin(a.phase * 1.17) * 5.0 + Math.sin(a.phase * 0.61) * 3.0;
+        var homeX = a.ax + swayX, homeY = a.ay + swayY;
+        // string tension: spring back to the (gently swaying) home point.
+        // Strong enough that the cursor can displace it but never carry it off.
+        var toHx = homeX - a.x, toHy = homeY - a.y;
+        a.vx += toHx * 0.045 * dt;
+        a.vy += toHy * 0.045 * dt;
+        // light repulsion so neighbours never overlap (short range only)
         for (var j = i + 1; j < S.length; j++) {
           var b = S[j];
           var dx = a.x - b.x, dy = a.y - b.y;
           var d2 = dx * dx + dy * dy; if (d2 < 1) d2 = 1;
-          var minD = a.rNow + b.rNow + 14;
+          var minD = a.rNow + b.rNow + 10;
           var d = Math.sqrt(d2);
-          if (d < minD * 2.4) {
-            var f = (520 / d2) * dt;
+          if (d < minD) {
             var ux = dx / d, uy = dy / d;
-            a.vx += ux * f; a.vy += uy * f; b.vx -= ux * f; b.vy -= uy * f;
-            // hard separation if overlapping
-            if (d < minD) { var push = (minD - d) * 0.5; a.x += ux * push; a.y += uy * push; b.x -= ux * push; b.y -= uy * push; }
+            var push = (minD - d) * 0.5;
+            a.x += ux * push; a.y += uy * push; b.x -= ux * push; b.y -= uy * push;
           }
         }
       }
-      // springs along edges
-      for (var k = 0; k < HUB_ARCH_EDGES.length; k++) {
-        var e = HUB_ARCH_EDGES[k], na = st.simById[e[0]], nb = st.simById[e[1]];
-        if (!na || !nb) continue;
-        var ex = nb.x - na.x, ey = nb.y - na.y, el = Math.hypot(ex, ey) || 1;
-        var rest = na.rNow + nb.rNow + 70;
-        var sf = (el - rest) * 0.0009 * dt;
-        var ux2 = ex / el, uy2 = ey / el;
-        na.vx += ux2 * sf; na.vy += uy2 * sf; nb.vx -= ux2 * sf; nb.vy -= uy2 * sf;
-      }
-      // cursor repulsion (calm)
+      // gentle cursor sway: push nearby balloons a little, scaled so the
+      // string spring (above) always wins and pulls them back after.
       if (mouse.active) {
         for (var m = 0; m < S.length; m++) {
           var p = S[m]; var dx3 = p.x - mouse.x, dy3 = p.y - mouse.y;
           var d3 = Math.hypot(dx3, dy3) || 1;
-          var R = 130;
+          var R = 110;
           if (d3 < R) {
-            var ff = (1 - d3 / R) * 2.2 * dt;
+            var ff = (1 - d3 / R) * (1 - d3 / R) * 0.55 * dt; // soft, falls off fast
             p.vx += (dx3 / d3) * ff; p.vy += (dy3 / d3) * ff;
           }
         }
@@ -6848,12 +6867,12 @@ function HubArchitecture(props) {
       // integrate + bounds + radius easing
       for (var q2 = 0; q2 < S.length; q2++) {
         var s = S[q2];
-        s.vx *= 0.90; s.vy *= 0.90;
-        var vmax = 3.2; var sp = Math.hypot(s.vx, s.vy); if (sp > vmax) { s.vx = s.vx / sp * vmax; s.vy = s.vy / sp * vmax; }
+        s.vx *= 0.82; s.vy *= 0.82;              // more damping = calmer, settles fast
+        var vmax = 2.4; var sp = Math.hypot(s.vx, s.vy); if (sp > vmax) { s.vx = s.vx / sp * vmax; s.vy = s.vy / sp * vmax; }
         s.x += s.vx * dt; s.y += s.vy * dt;
-        var pad = s.rNow + 24;
-        if (s.x < pad) { s.x = pad; s.vx += 0.6; } if (s.x > W - pad) { s.x = W - pad; s.vx -= 0.6; }
-        if (s.y < pad + 8) { s.y = pad + 8; s.vy += 0.6; } if (s.y > H - pad) { s.y = H - pad; s.vy -= 0.6; }
+        var pad = s.rNow + 20;
+        if (s.x < pad) { s.x = pad; s.vx = 0; } if (s.x > W - pad) { s.x = W - pad; s.vx = 0; }
+        if (s.y < pad + 8) { s.y = pad + 8; s.vy = 0; } if (s.y > H - pad) { s.y = H - pad; s.vy = 0; }
         // radius target by hover/sel state
         var isF = focus === s.id;
         var isNbr = focus && adjacency[focus] && adjacency[focus][s.id];
