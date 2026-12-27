@@ -1831,7 +1831,7 @@ function WHT(props) {
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 260px)" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 32 })}></th>{["InventoryID", "SKU", "Description", "Qty", "Vendor", "PO #"].concat(!isGGM ? ["Reorder", "Max", "Lead", "Min", "OnHand", "Avail"] : []).concat(["Price", "Total", "Flag"]).map(function(h) { var isSorted = poSort.col === h; return <th key={h} onClick={function() { setPoSort(isSorted ? { col: h, dir: poSort.dir === "asc" ? "desc" : "asc" } : { col: h, dir: h === "Qty" || h === "Price" || h === "Total" || h === "Avail" || h === "OnHand" || h === "Reorder" || h === "Max" || h === "Lead" || h === "Min" ? "desc" : "asc" }); }} style={Object.assign({}, S.th, { cursor: "pointer", userSelect: "none" })}>{h === "InventoryID" ? "Inv ID" : h}{isSorted ? (poSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}<th style={Object.assign({}, S.th, { width: 175 })}></th></tr></thead>
-          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "#374151"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "var(--text-muted,#6B7280)", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
+          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "var(--text-2,#374151)"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "var(--text-muted,#6B7280)", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
         </table>
       </div></div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
     </div>}
@@ -3509,7 +3509,7 @@ function CycleCountTool(props) {
             var isLastNeedsCheck = hasDoh && needsCheck && (i + 1 < sortedResults.length) && !nextNeedsCheck;
             var borderBottom = isLastNeedsCheck ? "2px solid rgba(220,38,38,0.2)" : undefined;
             var dosDisplay = r.daysOfSupply == null ? "—" : (r.daysOfSupply > 0 ? "+" : "") + r.daysOfSupply.toFixed(1);
-            var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "#374151");
+            var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "var(--text-2,#374151)");
             return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft }}>
               {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
               <td style={Object.assign({}, S.td, { color: r.inventoryId.startsWith("GEN-") ? "#059669" : r.inventoryId.startsWith("UNV-") ? "#2563EB" : "var(--text-2,#374151)" })}>{r.inventoryId}</td>
@@ -5452,7 +5452,7 @@ function POImportTool(props) {
             "tracker-only": { bg: "var(--tint-amber,#FFFBEB)", bd: "#FDE68A", fg: "#B45309", icon: "📁", text: "On the tracker, not in Acumatica. Create in Acumatica only — tracker add is skipped." },
             "synced":       { bg: "var(--tint-green,#ECFDF5)", bd: "#A7F3D0", fg: "#047857", icon: "✔️", text: "Fully synced — already in Acumatica and on the tracker. Nothing to do." },
             "mixed":        { bg: "var(--tint-amber,#FFFBEB)", bd: "#FDE68A", fg: "#B45309", icon: "⚠", text: "Mixed — these POs are in different states. See per-PO detail below; use Advanced to act selectively." }
-          }[ov] || { bg: "var(--panel-2,#F9FAFB)", bd: "var(--border,#E5E7EB)", fg: "#374151", icon: "", text: "" };
+          }[ov] || { bg: "var(--panel-2,#F9FAFB)", bd: "var(--border,#E5E7EB)", fg: "var(--text-2,#374151)", icon: "", text: "" };
           return <div style={{ background: meta.bg, border: "1px solid " + meta.bd, borderRadius: 8, padding: "10px 16px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: meta.fg }}>{meta.icon + " " + meta.text}</span>
@@ -6720,14 +6720,14 @@ function SettingsPage(props) {
   }
 
   // ---- Hub Preferences sub-tab ----
-  function prefRow(key, title, desc) {
+  function prefRow(key, title, desc, onToggle) {
     var on = !!(prefs && prefs[key]);
     return <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" }}>
       <div style={{ maxWidth: 480 }}>
         <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }}>{title}</div>
         <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2, lineHeight: 1.45 }}>{desc}</div>
       </div>
-      <button onClick={function() { updatePrefs(key, !on); }} role="switch" aria-checked={on} style={{
+      <button onClick={function() { if (onToggle) { onToggle(!on); } else { updatePrefs(key, !on); } }} role="switch" aria-checked={on} style={{
         flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
         background: on ? "#6366F1" : "var(--text-faint,#D1D5DB)", transition: "background 0.22s ease", padding: 0,
       }}>
@@ -6758,7 +6758,8 @@ function SettingsPage(props) {
             <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "var(--panel,#fff)", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
           </button>
         </div>
-        {prefRow("collapseSections", "Start with sidebar sections collapsed", "Open the hub with the sidebar groups folded up, so the nav stays short until you expand a group.")}
+        {prefRow("collapseSections", "Start with sidebar sections collapsed", "Fold up the sidebar groups so the nav stays short until you expand a group.", props.toggleCollapsePref)}
+        {prefRow("compactRows", "Compact table rows", "Tighten the row height across every table so more fits on screen.")}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0" }}>
           <div style={{ maxWidth: 420 }}>
             <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }}>Landing tab</div>
@@ -8512,7 +8513,7 @@ function TruckloaderTool(props) {
                   <div style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)" }}>{a.orderQty} qty {"·"} {a.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
-                  <button onClick={function() { updateFillPallets(a.productCode, a.pallets - 1); }} disabled={a.pallets <= 1} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: a.pallets <= 1 ? "default" : "pointer", color: a.pallets <= 1 ? "var(--text-faint,#D1D5DB)" : "#374151", display: "flex", alignItems: "center", justifyContent: "center" }}>{"−"}</button>
+                  <button onClick={function() { updateFillPallets(a.productCode, a.pallets - 1); }} disabled={a.pallets <= 1} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: a.pallets <= 1 ? "default" : "pointer", color: a.pallets <= 1 ? "var(--text-faint,#D1D5DB)" : "var(--text-2,#374151)", display: "flex", alignItems: "center", justifyContent: "center" }}>{"−"}</button>
                   <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2,#374151)", minWidth: 18, textAlign: "center" }}>{a.pallets}</span>
                   <button onClick={function() { updateFillPallets(a.productCode, a.pallets + 1); }} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: "pointer", color: "var(--text-2,#374151)", display: "flex", alignItems: "center", justifyContent: "center" }}>+</button>
                   <button onClick={function() { removeFillItem(a.productCode); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 13, padding: "2px 4px", marginLeft: 4 }}>{"✕"}</button>
@@ -12198,28 +12199,14 @@ export default function Hub() {
     var ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + oldBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
     // The mask: white = overlay (old color) shows; black = hole revealing the new
-    // theme. A big chunky splash grows from the toggle, and a handful of paint
-    // droplets land ahead of it, so it reads like paint splattering and slowly
-    // spreading across the screen rather than a clean circular wipe.
+    // theme. One big chunky splash grows from the toggle and slowly spreads over
+    // the screen, like a single spill of paint — no separate droplets.
     var seed = (Math.random() * 100) | 0;
-    // satellite droplets: random points biased outward from the origin
-    var drops = "";
-    var N = 7;
-    for (var i = 0; i < N; i++) {
-      var ang = Math.random() * Math.PI * 2;
-      var dist = reach * (0.3 + Math.random() * 0.6);
-      var dx = ox + Math.cos(ang) * dist, dy = oy + Math.sin(ang) * dist;
-      var dr = reach * (0.06 + Math.random() * 0.12);
-      var delay = (0.15 + Math.random() * 0.5) * DUR;   // land ahead of / around the main splash
-      drops += "<circle cx='" + (dx | 0) + "' cy='" + (dy | 0) + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
-        "<animate attributeName='r' from='0' to='" + (dr | 0) + "' dur='" + (DUR * 0.5).toFixed(2) + "s' begin='" + delay.toFixed(2) + "s' fill='freeze' calcMode='spline' keySplines='0.3 0 0.3 1' keyTimes='0;1'/></circle>";
-    }
     var svg = "<svg width='100%' height='100%' style='position:absolute;inset:0' preserveAspectRatio='none'><defs>" +
-      // low frequency = big chunky lobes (fewer points); high displacement = gooey paint edge
-      "<filter id='" + fid + "f' x='-40%' y='-40%' width='180%' height='180%'><feTurbulence type='fractalNoise' baseFrequency='0.004 0.006' numOctaves='3' seed='" + seed + "' result='n'/>" +
-      "<feDisplacementMap in='SourceGraphic' in2='n' scale='120' xChannelSelector='R' yChannelSelector='G'/></filter>" +
+      // very low frequency = big chunky lobes (few points); heavy displacement = thick gooey paint edge
+      "<filter id='" + fid + "f' x='-50%' y='-50%' width='200%' height='200%'><feTurbulence type='fractalNoise' baseFrequency='0.0022 0.0032' numOctaves='2' seed='" + seed + "' result='n'/>" +
+      "<feDisplacementMap in='SourceGraphic' in2='n' scale='220' xChannelSelector='R' yChannelSelector='G'/></filter>" +
       "<mask id='" + fid + "'><rect width='100%' height='100%' fill='white'/>" +
-      drops +
       "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
       "<animate attributeName='r' from='0' to='" + reach + "' dur='" + DUR.toFixed(2) + "s' begin='0s' fill='freeze' calcMode='spline' keySplines='0.3 0 0.35 1' keyTimes='0;1'/>" +
       "</circle></mask></defs></svg>";
@@ -12233,6 +12220,14 @@ export default function Hub() {
   }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
+  // "Start collapsed" preference: also act on it now so the change is visible —
+  // collapse every section when turned on, expand them all when turned off.
+  var SIDEBAR_SECTION_KEYS = ["po", "generic", "hills", "oos", "tracking", "inventory"];
+  function toggleCollapsePref(val) {
+    updatePrefs("collapseSections", val);
+    var u = {}; SIDEBAR_SECTION_KEYS.forEach(function(k) { u[k] = val; });
+    setSideCollapsed(u); sSet("sidebar-collapsed", u);
+  }
   function updateShipRules(newRules) { setShipRules(newRules); sSet("shipping-rules-v2", newRules); kvPost("shipping-rules-v2", newRules).catch(function() {}); }
   function updateVendorContacts(newContacts) { setVendorContacts(newContacts); kvPost("vendor-contacts", newContacts).catch(function() {}); }
   function updateVendorChannels(newChannels) { setVendorChannels(newChannels); kvPost("vendor-channels", newChannels).catch(function() {}); }
@@ -12436,6 +12431,9 @@ html[data-theme="dark"] .app-main ::-webkit-scrollbar-thumb{background:#3A4052}
 /* in dark mode, soften very-light tinted backels (success/warn/etc.) so they
    don't glow on the dark panels */
 html[data-theme="dark"] .app-main input::placeholder{color:#6B7280}
+/* compact table rows preference */
+.app-main.compact-rows td{padding-top:7px !important;padding-bottom:7px !important}
+.app-main.compact-rows th{padding-top:6px !important;padding-bottom:6px !important}
 /* CopyCell boxes: callers pass a light-mode (dark) text color that becomes
    invisible on the dark box. In dark mode force readable text + a distinct,
    slightly-raised surface. Flag colors (red/amber) still show via !important
@@ -12488,10 +12486,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           ];
           return sections.map(function(sec, si) {
             var hasActive = sec.items.some(function(item) { return page === item.id && !showLogin; });
-            // Default-collapse all sections when the preference is on, unless the
-            // user has explicitly expanded this one (sideCollapsed[key] === false).
-            var prefCollapsed = appPrefs.collapseSections && sideCollapsed[sec.key] !== false;
-            var isCollapsed = (sideCollapsed[sec.key] || prefCollapsed) && !hasActive;
+            var isCollapsed = sideCollapsed[sec.key] && !hasActive;
             return <div key={sec.key} style={{ borderTop: si > 0 ? "1px solid rgba(255,255,255,0.06)" : "none", paddingTop: si > 0 ? 8 : 0 }}>
               <div onClick={function() { toggleSection(sec.key); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 20px", cursor: "pointer", userSelect: "none" }}>
                 <span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1px" }}>{sec.label}</span>
@@ -12508,7 +12503,7 @@ select.morph-select:hover{border-color:#C7CBD1}
         <div style={{ flex: 1 }} />
       </div>
 
-      <div className="app-main" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
+      <div className={"app-main" + (appPrefs.compactRows ? " compact-rows" : "")} style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
         <div style={{ padding: "16px 32px", borderBottom: "0.5px solid var(--border,#E5E7EB)", display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--panel,#FFFFFF)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {sidebarHidden && <button onClick={function() { setSidebarHidden(false); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", color: "var(--text-muted,#6B7280)", display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4 }} title="Show sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg></button>}
@@ -12534,7 +12529,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           {!showLogin && page === "vendor-inventory" && <VendorInventoryTool toast={showToast} />}
           {!showLogin && page === "hills-master" && <HillsMasterTool toast={showToast} />}
           {!showLogin && page === "forecasting" && <ForecastingTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
-          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "prefs"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} toggleDark={toggleDark} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
+          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "prefs"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} toggleDark={toggleDark} toggleCollapsePref={toggleCollapsePref} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
         </div>
       </div>
 
