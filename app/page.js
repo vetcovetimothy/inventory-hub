@@ -404,7 +404,7 @@ function Spinner({ color, size }) { return <span style={{ width: size || 14, hei
 function InfoTip({ text }) {
   var _show = useState(false), show = _show[0], setShow = _show[1];
   return <span style={{ position: "relative", display: "inline-flex" }} onMouseEnter={function() { setShow(true); }} onMouseLeave={function() { setShow(false); }}>
-    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: "50%", border: "1.5px solid #9CA3AF", color: "#9CA3AF", fontSize: 11, fontWeight: 700, cursor: "help", flexShrink: 0, lineHeight: 1 }}>i</span>
+    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: "50%", border: "1.5px solid #9CA3AF", color: "var(--text-faint,#9CA3AF)", fontSize: 11, fontWeight: 700, cursor: "help", flexShrink: 0, lineHeight: 1 }}>i</span>
     {show && <span style={{ position: "absolute", bottom: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", background: "#1F2937", color: "#fff", fontSize: 12, lineHeight: 1.4, padding: "8px 12px", borderRadius: 8, whiteSpace: "normal", width: 240, zIndex: 100, boxShadow: "0 4px 12px rgba(0,0,0,0.15)", pointerEvents: "none" }}>{text}<span style={{ position: "absolute", top: "100%", left: "50%", transform: "translateX(-50%)", borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: "6px solid #1F2937" }} /></span>}
   </span>;
 }
@@ -428,35 +428,37 @@ function CacheStatus(props) {
   useEffect(function() { var id = setInterval(function() { setTick(function(t) { return t + 1; }); }, 30000); return function() { clearInterval(id); }; }, []);
   if (!lastFetchedAt && !refreshing) return null;
   var label = refreshing ? "Refreshing…" : (cacheHit === true ? "Cached " : "Updated ") + (formatRelativeTime(lastFetchedAt) || "");
-  return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "#9CA3AF" }} title={lastFetchedAt ? new Date(lastFetchedAt).toLocaleString() : ""}>
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-faint,#9CA3AF)" }} title={lastFetchedAt ? new Date(lastFetchedAt).toLocaleString() : ""}>
     <span>{label}</span>
-    {onRefresh && <button onClick={onRefresh} disabled={refreshing} title="Force fresh data" style={{ background: "transparent", border: "0.5px solid #E5E7EB", borderRadius: 6, padding: "2px 8px", cursor: refreshing ? "not-allowed" : "pointer", fontSize: 11, color: color, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 4 }}>{refreshing ? "↻" : "↻ Refresh (live)"}</button>}
+    {onRefresh && <button onClick={onRefresh} disabled={refreshing} title="Force fresh data" style={{ background: "transparent", border: "0.5px solid var(--border,#E5E7EB)", borderRadius: 6, padding: "2px 8px", cursor: refreshing ? "not-allowed" : "pointer", fontSize: 11, color: color, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 4 }}>{refreshing ? "↻" : "↻ Refresh (live)"}</button>}
   </span>;
 }
 
 /* ═══════ STYLES ═══════ */
 function makeStyles(accent) {
   return {
-    card: { background: "#FFFFFF", border: "0.5px solid #E5E7EB", borderRadius: 14, padding: 24, marginBottom: 20 },
+    card: { background: "var(--panel,#FFFFFF)", border: "0.5px solid var(--border,#E5E7EB)", borderRadius: 14, padding: 24, marginBottom: 20 },
     statCard: { borderRadius: 14, padding: "20px 24px", flex: 1, minWidth: 160, position: "relative", overflow: "hidden" },
     btn: function(v) {
       var base = { display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 10, border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer", transition: "all 0.15s" };
       if (v === "danger") return Object.assign({}, base, { background: "#DC2626", color: "#fff" });
-      if (v === "ghost") return Object.assign({}, base, { background: "transparent", color: "#6B7280", border: "1px solid #E5E7EB" });
+      if (v === "ghost") return Object.assign({}, base, { background: "transparent", color: "var(--text-muted,#6B7280)", border: "1px solid var(--border,#E5E7EB)" });
       return Object.assign({}, base, { background: accent, color: "#fff" });
     },
-    inp: { background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 14px", color: "#1F2937", fontSize: 13, outline: "none", width: "100%" },
-    sel: { background: "#F9FAFB url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>\") no-repeat right 10px center", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 30px 9px 14px", color: "#1F2937", fontSize: 13, outline: "none", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none", transition: "border-color 0.18s ease, box-shadow 0.18s ease" },
-    th: { padding: "10px 16px", textAlign: "left", background: "#F9FAFB", color: "#9CA3AF", fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "1px solid #E5E7EB", position: "sticky", top: 0, zIndex: 2 },
-    td: { padding: "14px 16px", borderBottom: "1px solid #F3F4F6", color: "#374151", fontSize: 13 },
+    inp: { background: "var(--input,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 14px", color: "var(--text,#1F2937)", fontSize: 13, outline: "none", width: "100%" },
+    sel: { background: "var(--input,#F9FAFB) url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>\") no-repeat right 10px center", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 30px 9px 14px", color: "var(--text,#1F2937)", fontSize: 13, outline: "none", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none", transition: "border-color 0.18s ease, box-shadow 0.18s ease" },
+    th: { padding: "10px 16px", textAlign: "left", background: "var(--th-bg,#F9FAFB)", color: "var(--text-faint,#9CA3AF)", fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "1px solid var(--border,#E5E7EB)", position: "sticky", top: 0, zIndex: 2 },
+    td: { padding: "14px 16px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", color: "var(--text-2,#374151)", fontSize: 13 },
     badge: function(t) {
       var base = { display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 500 };
-      var colors = { success: ["#ECFDF5", "#059669"], danger: ["#FEF2F2", "#DC2626"], warning: ["#FFFBEB", "#D97706"], purple: ["#F5F3FF", "#7C3AED"], blue: ["#EFF6FF", "#2563EB"] };
-      var c = colors[t] || ["#F3F4F6", "#6B7280"];
-      return Object.assign({}, base, { background: c[0], color: c[1] });
+      // [light-bg, text/dark-fg, rgb] — in dark mode we use a translucent tint of
+      // the accent so the pill reads on dark panels without glowing.
+      var colors = { success: ["#ECFDF5", "#059669", "16,185,129"], danger: ["#FEF2F2", "#DC2626", "239,68,68"], warning: ["#FFFBEB", "#D97706", "217,119,6"], purple: ["#F5F3FF", "#7C3AED", "124,58,237"], blue: ["#EFF6FF", "#2563EB", "37,99,235"], exempt: ["#EEF2FF", "#6366F1", "99,102,241"] };
+      var c = colors[t] || ["var(--border-soft,#F3F4F6)", "#6B7280", "107,114,128"];
+      return Object.assign({}, base, { background: "var(--badge-" + (t || "default") + "-bg," + c[0] + ")", color: "var(--badge-" + (t || "default") + "-fg," + c[1] + ")" });
     },
     pill: function(active, col) {
-      return { padding: "8px 18px", borderRadius: 8, fontSize: 13, fontWeight: 500, border: "none", cursor: "pointer", transition: "all 0.15s", display: "flex", alignItems: "center", gap: 6, background: active ? (col || accent) : "transparent", color: active ? "#fff" : "#9CA3AF" };
+      return { padding: "8px 18px", borderRadius: 8, fontSize: 13, fontWeight: 500, border: "none", cursor: "pointer", transition: "all 0.15s", display: "flex", alignItems: "center", gap: 6, background: active ? (col || accent) : "transparent", color: active ? "#fff" : "var(--text-faint,#9CA3AF)" };
     },
   };
 }
@@ -470,7 +472,7 @@ function CopyCell({ text, toast, color, accentColor }) {
   var _copied = useState(false), copied = _copied[0], setCopied = _copied[1];
   return (
     <div title={"Click to copy: " + text} onClick={function() { navigator.clipboard.writeText(text); setCopied(true); toast("Copied: " + text.slice(0, 40)); setTimeout(function() { setCopied(false); }, 1500); }}
-      style={{ cursor: "pointer", padding: "6px 10px", borderRadius: 8, wordBreak: "break-word", lineHeight: 1.4, color: color || "#374151", display: "flex", alignItems: "flex-start", gap: 6, background: copied ? "#ECFDF5" : "#F9FAFB", border: "1px solid " + (copied ? "#059669" : "#E5E7EB"), transition: "all 0.2s" }}>
+      style={{ cursor: "pointer", padding: "6px 10px", borderRadius: 8, wordBreak: "break-word", lineHeight: 1.4, color: color || "#374151", display: "flex", alignItems: "flex-start", gap: 6, background: copied ? "#ECFDF5" : "#F9FAFB", border: "1px solid " + (copied ? "#059669" : "var(--border,#E5E7EB)"), transition: "all 0.2s" }}>
       <span style={{ flex: 1, fontSize: 12 }}>{text}</span>
       <span style={{ flexShrink: 0, marginTop: 2, color: copied ? "#059669" : "#B5AEA5", transition: "all 0.2s" }}>{copied ? <IconCheck /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}</span>
     </div>
@@ -712,7 +714,7 @@ function TrackerTool(props) {
     }
   }, [ok, lp, gmail, emailVendors, emailConfig, toast, data, runBy, runTime, persist, toolLabel, contacts]);
 
-  if (initLoading) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "#6B7280" })}><Spinner color={toolColor} size={20} /></div>;
+  if (initLoading) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-muted,#6B7280)" })}><Spinner color={toolColor} size={20} /></div>;
 
   var ToolIcon = toolKey === "backorder" ? IconBox : IconClock;
   var dataLabel = toolKey === "backorder" ? "Backorder Data" : "Short Data";
@@ -720,31 +722,31 @@ function TrackerTool(props) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 4, background: "#F8F9FB", borderRadius: 10, padding: 3 }}>
+        <div style={{ display: "flex", gap: 4, background: "var(--panel-2,#F8F9FB)", borderRadius: 10, padding: 3 }}>
           <button onClick={function() { setSubPage("data"); }} style={S.pill(subPage === "data", toolColor)}>{dataLabel}{data.length > 0 && <span style={{ fontSize: 10, background: subPage === "data" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4 }}>{data.length}</span>}</button>
           <button onClick={function() { if (!ok) { lp(); return; } setSubPage("emails"); }} style={Object.assign({}, S.pill(subPage === "emails", toolColor), !ok ? { opacity: 0.5 } : {})}>{!ok && <IconLock />} Email Drafts</button>
           <button onClick={function() { if (!ok) { lp(); return; } setSubPage("contacts"); }} style={Object.assign({}, S.pill(subPage === "contacts", toolColor), !ok ? { opacity: 0.5 } : {})}>{!ok && <IconLock />} Vendor Contacts</button>
         </div>
         <div style={{ flex: 1 }} />
-        {runTime && <span style={{ fontSize: 11, color: "#9CA3AF" }}>Last: {runTime}{runBy ? " by " + runBy : ""}</span>}
+        {runTime && <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>Last: {runTime}{runBy ? " by " + runBy : ""}</span>}
         {data.length > 0 && <span style={S.badge(drafts > 0 ? "success" : "default")}>{drafts > 0 ? <><IconCheck /> {drafts} drafts</> : data.length + " items"}</span>}
         {data.length > 0 && (confirmClear
           ? <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span style={{ fontSize: 12, color: "#DC2626" }}>Clear?</span><button onClick={clearAll} style={Object.assign({}, S.btn("danger"), { padding: "6px 14px", fontSize: 12 })}>Yes</button><button onClick={function() { setConfirmClear(false); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}>No</button></div>
-          : <button onClick={function() { setConfirmClear(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12, color: "#6B7280" })}><IconTrash /> Clear</button>
+          : <button onClick={function() { setConfirmClear(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12, color: "var(--text-muted,#6B7280)" })}><IconTrash /> Clear</button>
         )}
       </div>
 
       {subPage === "data" && <div>
         <div style={Object.assign({}, S.card, { display: "flex", alignItems: "center", gap: 16, padding: "16px 24px" })}>
           <div style={{ width: 40, height: 40, borderRadius: 10, background: toolColor + "20", display: "flex", alignItems: "center", justifyContent: "center", color: toolColor }}><ToolIcon /></div>
-          <div style={{ flex: 1 }}><div style={{ fontSize: 16, fontWeight: 700, color: "#1F2937" }}>{toolLabel}</div><div style={{ fontSize: 12, color: "#6B7280" }}>{data.length > 0 ? data.length + " items across " + uniqueVendors.length + " vendors" : "No data synced"}</div></div>
+          <div style={{ flex: 1 }}><div style={{ fontSize: 16, fontWeight: 700, color: "var(--text,#1F2937)" }}>{toolLabel}</div><div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{data.length > 0 ? data.length + " items across " + uniqueVendors.length + " vendors" : "No data synced"}</div></div>
           <button style={Object.assign({}, S.btn(), { padding: "10px 24px" })} onClick={syncData} disabled={loading}>{loading ? <><Spinner /> Syncing...</> : <><IconRefresh /> {data.length > 0 ? "Re-sync" : "Sync Data"}</>}</button>
         </div>
         {data.length > 0 && <>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
             <input style={Object.assign({}, S.inp, { maxWidth: 260 })} placeholder="Search..." value={search} onChange={function(e) { setSearch(e.target.value); }} />
             <select style={S.sel} value={vendorFilter} onChange={function(e) { setVendorFilter(e.target.value); }}><option value="all">All Vendors</option>{uniqueVendors.map(function(v) { return <option key={v} value={v}>{v}</option>; })}</select>
-            <div style={{ flex: 1 }} /><span style={{ fontSize: 12, color: "#6B7280" }}>{filtered.length}/{data.length}</span>
+            <div style={{ flex: 1 }} /><span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{filtered.length}/{data.length}</span>
           </div>
           <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
             <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
@@ -763,13 +765,13 @@ function TrackerTool(props) {
             </table>
           </div>
         </>}
-        {data.length === 0 && !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}><ToolIcon /><p style={{ marginTop: 12, fontSize: 14 }}>Click <strong>Sync Data</strong> to pull {toolLabel.toLowerCase()} from Acumatica.</p></div>}
+        {data.length === 0 && !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}><ToolIcon /><p style={{ marginTop: 12, fontSize: 14 }}>Click <strong>Sync Data</strong> to pull {toolLabel.toLowerCase()} from Acumatica.</p></div>}
       </div>}
 
       {subPage === "emails" && <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1F2937", margin: "0 0 4px" }}>{emailConfig.title}</h3>
-        <p style={{ color: "#6B7280", fontSize: 12, margin: "0 0 16px" }}>{emailConfig.subtitle}</p>
-        {skipVendors.length > 0 && <div style={{ background: "rgba(100,116,139,0.06)", border: "1px solid #E5E7EB", borderRadius: 8, padding: "10px 16px", marginBottom: 16, fontSize: 12, color: "#6B7280" }}>Skipped: {skipVendors.join(", ")}</div>}
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text,#1F2937)", margin: "0 0 4px" }}>{emailConfig.title}</h3>
+        <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 12, margin: "0 0 16px" }}>{emailConfig.subtitle}</p>
+        {skipVendors.length > 0 && <div style={{ background: "rgba(100,116,139,0.06)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "10px 16px", marginBottom: 16, fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Skipped: {skipVendors.join(", ")}</div>}
         {drafts > 0 && <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: 10, padding: "14px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}><IconCheck /><span style={{ fontSize: 13, color: "#059669" }}><strong>{drafts} draft(s) created!</strong></span></div>}
         {data.length > 0 ? <>
           {emailVendors.map(function(entry) {
@@ -782,7 +784,7 @@ function TrackerTool(props) {
               : emailConfig.tableCols;
             return <div key={vendor} style={S.card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, gap: 12 }}>
-                <div><div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937" }}>{vendor}</div><div style={{ fontSize: 11, color: toLine ? "#6B7280" : "#DC2626", marginTop: 2 }}>{items.length} items &middot; To: {toLine || "No email on file — add one in Vendor Contacts"}</div></div>
+                <div><div style={{ fontSize: 14, fontWeight: 600, color: "var(--text,#1F2937)" }}>{vendor}</div><div style={{ fontSize: 11, color: toLine ? "#6B7280" : "#DC2626", marginTop: 2 }}>{items.length} items &middot; To: {toLine || "No email on file — add one in Vendor Contacts"}</div></div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                   <span style={S.badge("purple")}>{items.length}</span>
                   <button onClick={function() { genDraftForVendor(vendor, items); }} disabled={!toLine} title={toLine ? "Create a Gmail draft for this vendor" : "No email on file"} style={Object.assign({}, S.btn("ghost"), { padding: "5px 12px", fontSize: 12, opacity: toLine ? 1 : 0.4, cursor: toLine ? "pointer" : "default" })}><IconMail /> Create draft</button>
@@ -797,15 +799,15 @@ function TrackerTool(props) {
             </div>;
           })}
           <Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "10px 24px", opacity: drafts > 0 ? 0.5 : 1 })} onClick={genDrafts} disabled={drafts > 0}><IconMail /> {drafts > 0 ? drafts + " Drafts Created" : "Generate " + emailVendors.length + " Email Drafts"}</Gate>
-        </> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "#9CA3AF" })}>Sync data first.</div>}
+        </> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Sync data first.</div>}
       </div>}
 
       {subPage === "contacts" && <div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1F2937", margin: "0 0 16px" }}>Vendor Contacts</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text,#1F2937)", margin: "0 0 16px" }}>Vendor Contacts</h3>
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
           <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
             <thead><tr><th style={S.th}>Vendor</th><th style={S.th}>Email(s)</th></tr></thead>
-            <tbody>{Object.entries(contacts).filter(function(e) { return e[1]; }).sort(function(a, b) { return a[0].localeCompare(b[0]); }).map(function(e) { return <tr key={e[0]}><td style={Object.assign({}, S.td, { fontWeight: 500, color: "#374151" })}>{e[0]}</td><td style={Object.assign({}, S.td, { fontSize: 14, color: "#6B7280" })}>{e[1]}</td></tr>; })}</tbody>
+            <tbody>{Object.entries(contacts).filter(function(e) { return e[1]; }).sort(function(a, b) { return a[0].localeCompare(b[0]); }).map(function(e) { return <tr key={e[0]}><td style={Object.assign({}, S.td, { fontWeight: 500, color: "var(--text-2,#374151)" })}>{e[0]}</td><td style={Object.assign({}, S.td, { fontSize: 14, color: "var(--text-muted,#6B7280)" })}>{e[1]}</td></tr>; })}</tbody>
           </table>
         </div>
       </div>}
@@ -1778,24 +1780,24 @@ function WHT(props) {
       .replace(/\{weekday\}/gi, weekday);
   }
 
-  if (initLoading) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "#6B7280" })}><Spinner color={cfg.color} size={20} /></div>;
+  if (initLoading) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-muted,#6B7280)" })}><Spinner color={cfg.color} size={20} /></div>;
 
   return (<div>
     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
-      <div style={{ display: "flex", gap: 4, background: "#F8F9FB", borderRadius: 10, padding: 3 }}>
+      <div style={{ display: "flex", gap: 4, background: "var(--panel-2,#F8F9FB)", borderRadius: 10, padding: 3 }}>
         {[{ id: "overview", lb: "Overview" }, { id: "data", lb: "PO Data", ct: data.length || null }, { id: "shipping", lb: "Shipping" }, { id: "email", lb: "Email" }].map(function(n) { return <button key={n.id} onClick={function() { setSubPage(n.id); }} style={S.pill(subPage === n.id, cfg.color)}>{n.lb}{n.ct ? <span style={{ fontSize: 10, background: subPage === n.id ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4 }}>{n.ct}</span> : null}</button>; })}
       </div>
       <div style={{ flex: 1 }} />
-      {runTime && <span style={{ fontSize: 11, color: "#9CA3AF" }}>Last: {runTime}{runBy ? " by " + runBy : ""}</span>}
+      {runTime && <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>Last: {runTime}{runBy ? " by " + runBy : ""}</span>}
       {kvStatus && <span style={{ fontSize: 9, padding: "2px 6px", borderRadius: 4, background: kvStatus.startsWith("verified") || kvStatus.startsWith("loaded-kv") ? "rgba(5,150,105,0.1)" : kvStatus.startsWith("loaded-ls") ? "rgba(245,158,11,0.1)" : "rgba(239,68,68,0.1)", color: kvStatus.startsWith("verified") || kvStatus.startsWith("loaded-kv") ? "#059669" : kvStatus.startsWith("loaded-ls") ? "#D97706" : "#DC2626" }}>{kvStatus}</span>}
       {data.length > 0 && <span style={S.badge(emailSent ? "success" : "default")}>{emailSent ? <><IconCheck /> Sent</> : data.length + " lines"}</span>}
-      {data.length > 0 && (confirmClear ? <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span style={{ fontSize: 12, color: "#DC2626" }}>Clear?</span><button onClick={clearAll} style={Object.assign({}, S.btn("danger"), { padding: "6px 14px", fontSize: 12 })}>Yes</button><button onClick={function() { setConfirmClear(false); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}>No</button></div> : <Gate ok={ok} prompt={lp} onClick={function() { setConfirmClear(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12, color: "#6B7280" })}><IconTrash /> Clear</Gate>)}
+      {data.length > 0 && (confirmClear ? <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span style={{ fontSize: 12, color: "#DC2626" }}>Clear?</span><button onClick={clearAll} style={Object.assign({}, S.btn("danger"), { padding: "6px 14px", fontSize: 12 })}>Yes</button><button onClick={function() { setConfirmClear(false); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}>No</button></div> : <Gate ok={ok} prompt={lp} onClick={function() { setConfirmClear(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12, color: "var(--text-muted,#6B7280)" })}><IconTrash /> Clear</Gate>)}
     </div>
 
     {subPage === "overview" && <div>
       <div style={Object.assign({}, S.card, { display: "flex", alignItems: "center", gap: 16, padding: "16px 24px" })}>
         <div style={{ width: 40, height: 40, borderRadius: 10, background: cfg.color + "20", display: "flex", alignItems: "center", justifyContent: "center", color: cfg.color }}><IconWH /></div>
-        <div style={{ flex: 1 }}><div style={{ fontSize: 16, fontWeight: 700, color: "#1F2937" }}>{cfg.full}</div><div style={{ fontSize: 12, color: "#6B7280" }}>{data.length > 0 ? data.length + " lines · " + uniqueVendors.length + " vendors · $" + totalVal.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "No data loaded"}</div></div>
+        <div style={{ flex: 1 }}><div style={{ fontSize: 16, fontWeight: 700, color: "var(--text,#1F2937)" }}>{cfg.full}</div><div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{data.length > 0 ? data.length + " lines · " + uniqueVendors.length + " vendors · $" + totalVal.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "No data loaded"}</div></div>
         <Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "10px 24px" })} onClick={fetchData} disabled={loading}>{loading ? <><Spinner /> Fetching...</> : <><IconRefresh /> {data.length > 0 ? "Re-fetch" : "Run PO Fetch"}</>}</Gate>
       </div>
       {data.length > 0 && <>
@@ -1803,40 +1805,40 @@ function WHT(props) {
           {[{ l: "Lines", v: data.length, c: cfg.color, bg: "#EEF4FF", lc: "#6B8ABF" }, { l: "Vendors", v: uniqueVendors.length, c: "#059669", bg: "#ECFDF5", lc: "#6B9E8A" }, { l: "Value", v: "$" + totalVal.toLocaleString(undefined, { minimumFractionDigits: 2 }), c: "#D97706", bg: "#FEF7EC", lc: "#B08A4A" }, { l: "Flags", v: flagCount || "Clear", c: flagCount ? "#DC2626" : "#059669", bg: flagCount ? "#FEF2F2" : "#ECFDF5", lc: flagCount ? "#C47070" : "#6B9E8A" }].map(function(s) { return <div key={s.l} style={Object.assign({}, S.statCard, { background: s.bg })}><div style={{ fontSize: 11, color: s.lc, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{s.l}</div><div style={{ fontSize: 28, fontWeight: 500, color: s.c, marginTop: 6 }}>{s.v}</div></div>; })}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 12 }}>
-          {Object.entries(vendorGroups).sort(function(a, b) { return a[0].localeCompare(b[0]); }).map(function(e) { var key = e[0], rs = e[1], parts = key.split(" || "), v = parts[0], po = parts[1] || "", t = vendorTotals[key], rl = SHIP_RULES[v], st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping", vl = getVendorLabel(v); return <div key={key} style={Object.assign({}, S.card, { padding: "16px 20px", marginBottom: 0 })}><div style={{ display: "flex", justifyContent: "space-between" }}><div><div style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ fontSize: 13, fontWeight: 600, color: "#1F2937" }}>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "#EFF6FF" : "#FFF7ED", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600 }}>{vl}</span>}</div><div style={{ fontSize: 11, color: "#6B7280", marginTop: 2 }}>{rs.length} lines · {po}</div></div><div style={{ fontSize: 15, fontWeight: 700, color: "#1F2937" }}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div><div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}><IconTruck /><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></div></div>; })}
+          {Object.entries(vendorGroups).sort(function(a, b) { return a[0].localeCompare(b[0]); }).map(function(e) { var key = e[0], rs = e[1], parts = key.split(" || "), v = parts[0], po = parts[1] || "", t = vendorTotals[key], rl = SHIP_RULES[v], st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping", vl = getVendorLabel(v); return <div key={key} style={Object.assign({}, S.card, { padding: "16px 20px", marginBottom: 0 })}><div style={{ display: "flex", justifyContent: "space-between" }}><div><div style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ fontSize: 13, fontWeight: 600, color: "var(--text,#1F2937)" }}>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "#EFF6FF" : "#FFF7ED", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600 }}>{vl}</span>}</div><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", marginTop: 2 }}>{rs.length} lines · {po}</div></div><div style={{ fontSize: 15, fontWeight: 700, color: "var(--text,#1F2937)" }}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div><div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}><IconTruck /><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></div></div>; })}
         </div>
       </>}
-      {data.length === 0 && !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}><IconWH /><p style={{ marginTop: 12, fontSize: 14 }}>Click <strong>Run PO Fetch</strong> to load data for {cfg.full}.</p></div>}
+      {data.length === 0 && !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}><IconWH /><p style={{ marginTop: 12, fontSize: 14 }}>Click <strong>Run PO Fetch</strong> to load data for {cfg.full}.</p></div>}
     </div>}
 
     {subPage === "data" && <div>
       {flagCount > 0 && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "14px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}><IconAlert /><span style={{ fontSize: 13, color: "#DC2626", flex: 1 }}><strong>Flagged:</strong>{flags.s.length > 0 && " " + flags.s.length + " Short-Dating"}{flags.so.length > 0 && " " + flags.so.length + " Sell-Off"}</span>{flags.s.length > 0 && <button disabled={!ok || acuRemoveLoading} onClick={function() { var shortPairs = flags.s.map(function(idx) { var r = data[idx]; return { orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }; }); removeFromAcumatica(shortPairs); }} title={!ok ? "Acumatica credentials required" : "Remove all short-dating lines from their POs in Acumatica. POs must be On Hold."} style={Object.assign({}, S.btn(), { padding: "6px 12px", fontSize: 12, background: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", borderColor: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", opacity: (!ok || acuRemoveLoading) ? 0.7 : 1, cursor: (!ok || acuRemoveLoading) ? "not-allowed" : "pointer" })}>{acuRemoveLoading ? <><Spinner /> Removing...</> : "Remove All Short-Dating from POs"}</button>}</div>}
       {sdExemptEntries.length > 0 && <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
         <div onClick={function() { setShowExempt(!showExempt); }} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13, color: "#4F46E5", fontWeight: 600 }}><span>{showExempt ? "▾" : "▸"}</span><span>Short-dating exemptions {"·"} {isGGM ? "GoGoMeds" : "Fuze"} ({sdExemptEntries.length})</span></div>
-        {showExempt && <div style={{ marginTop: 8 }}>{sdExemptEntries.map(function(it) { return <div key={it.invId} data-row="1" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, padding: "5px 0", borderTop: "1px solid rgba(99,102,241,0.12)" }}><span style={{ fontFamily: "monospace", minWidth: 90, color: "#4F46E5" }}>{it.invId}</span><span style={{ flex: 1, color: "#374151" }}>{it.desc || "—"}</span>{!it.onPO && <span style={{ fontSize: 10, color: "#9CA3AF", fontStyle: "italic" }}>not on a current PO</span>}<button onClick={function(e) { collapseThenRemove(e, function() { toggleSdExempt(it.invId); }); }} title="Remove this exemption" style={{ background: "transparent", border: "1px solid #D1D5DB", color: "#6B7280", borderRadius: 4, padding: "2px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Remove</button></div>; })}</div>}
+        {showExempt && <div style={{ marginTop: 8 }}>{sdExemptEntries.map(function(it) { return <div key={it.invId} data-row="1" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, padding: "5px 0", borderTop: "1px solid rgba(99,102,241,0.12)" }}><span style={{ fontFamily: "monospace", minWidth: 90, color: "#4F46E5" }}>{it.invId}</span><span style={{ flex: 1, color: "var(--text-2,#374151)" }}>{it.desc || "—"}</span>{!it.onPO && <span style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic" }}>not on a current PO</span>}<button onClick={function(e) { collapseThenRemove(e, function() { toggleSdExempt(it.invId); }); }} title="Remove this exemption" style={{ background: "transparent", border: "1px solid #D1D5DB", color: "var(--text-muted,#6B7280)", borderRadius: 4, padding: "2px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Remove</button></div>; })}</div>}
       </div>}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
         <input style={Object.assign({}, S.inp, { maxWidth: 260 })} placeholder="Search..." value={search} onChange={function(e) { setSearch(e.target.value); }} />
         <select style={S.sel} value={vendorFilter} onChange={function(e) { setVendorFilter(e.target.value); }}><option value="all">All Vendors</option>{uniqueVendors.map(function(v) { return <option key={v} value={v}>{v}</option>; })}</select>
         <button style={S.btn(flagsOnly ? "danger" : "ghost")} onClick={function() { setFlagsOnly(!flagsOnly); }}><IconFilter /> {flagsOnly ? "Flags" : "Filter Flags"}</button>
-        <div style={{ flex: 1 }} /><Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "8px 16px", fontSize: 12 })} onClick={fetchData} disabled={loading}>{loading ? <><Spinner /> Fetching...</> : <><IconRefresh /> Re-fetch</>}</Gate><span style={{ fontSize: 12, color: "#6B7280" }}>{filtered.length}/{data.length}</span>
+        <div style={{ flex: 1 }} /><Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "8px 16px", fontSize: 12 })} onClick={fetchData} disabled={loading}>{loading ? <><Spinner /> Fetching...</> : <><IconRefresh /> Re-fetch</>}</Gate><span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{filtered.length}/{data.length}</span>
       </div>
       {data.length > 0 ? <div>
         {Object.keys(dismissed).length > 0 && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, padding: "8px 14px", background: "rgba(100,116,139,0.06)", borderRadius: 8 }}>
-          <span style={{ fontSize: 12, color: "#6B7280" }}>{Object.keys(dismissed).length} item{Object.keys(dismissed).length > 1 ? "s" : ""} handled</span>
+          <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{Object.keys(dismissed).length} item{Object.keys(dismissed).length > 1 ? "s" : ""} handled</span>
           <button onClick={function() { setDismissed({}); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "#3B82F6", fontWeight: 500 }}>Clear all</button>
         </div>}
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 260px)" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 32 })}></th>{["InventoryID", "SKU", "Description", "Qty", "Vendor", "PO #"].concat(!isGGM ? ["Reorder", "Max", "Lead", "Min", "OnHand", "Avail"] : []).concat(["Price", "Total", "Flag"]).map(function(h) { var isSorted = poSort.col === h; return <th key={h} onClick={function() { setPoSort(isSorted ? { col: h, dir: poSort.dir === "asc" ? "desc" : "asc" } : { col: h, dir: h === "Qty" || h === "Price" || h === "Total" || h === "Avail" || h === "OnHand" || h === "Reorder" || h === "Max" || h === "Lead" || h === "Min" ? "desc" : "asc" }); }} style={Object.assign({}, S.th, { cursor: "pointer", userSelect: "none" })}>{h === "InventoryID" ? "Inv ID" : h}{isSorted ? (poSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}<th style={Object.assign({}, S.th, { width: 175 })}></th></tr></thead>
-          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "#374151"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "#D1D5DB"), color: isExempt ? "#FFFFFF" : "#6B7280", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "#D1D5DB" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
+          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "#374151"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "#6B7280", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
         </table>
-      </div></div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "#9CA3AF" })}>Run fetch first.</div>}
+      </div></div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
     </div>}
 
     {subPage === "shipping" && <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-        <div style={{ fontSize: 12, color: "#6B7280" }}>{(function() { var keys = Object.keys(vendorGroups); var doneCount = keys.filter(function(k) { return (shipNotes[k] || {}).done; }).length; return doneCount > 0 ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ color: "#059669", fontWeight: 600 }}>{doneCount}/{keys.length} completed</span><span style={{ color: "#D1D5DB" }}>{"·"}</span><span>{keys.length - doneCount} remaining</span></span> : keys.length + " vendors"; })()}</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{(function() { var keys = Object.keys(vendorGroups); var doneCount = keys.filter(function(k) { return (shipNotes[k] || {}).done; }).length; return doneCount > 0 ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ color: "#059669", fontWeight: 600 }}>{doneCount}/{keys.length} completed</span><span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"·"}</span><span>{keys.length - doneCount} remaining</span></span> : keys.length + " vendors"; })()}</div>
         <Gate ok={ok} prompt={lp} title="Re-fetch" style={Object.assign({}, S.btn(), { padding: 0, width: 36, height: 36, minWidth: 36, display: "inline-flex", alignItems: "center", justifyContent: "center" })} onClick={fetchData} disabled={loading}>{loading ? <Spinner /> : <IconRefresh />}</Gate>
       </div>
       {data.length > 0 && (function() {
@@ -1861,20 +1863,20 @@ function WHT(props) {
         if (!sub && blockedMsgs.length > 0) sub = blockedMsgs.join(" · ");
         else if (sub && blockedMsgs.length > 0) sub = sub + " · " + blockedMsgs.join(" · ");
         var btnDisabled = !ok || acuProcLoading || !hasReady;
-        return <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 12, padding: "16px 20px", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20, flexWrap: "wrap" }}>
+        return <div style={{ background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 12, padding: "16px 20px", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20, flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>{title}</div>
-            {sub && <div style={{ fontSize: 12, color: "#6B7280" }}>{sub}</div>}
+            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>{title}</div>
+            {sub && <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{sub}</div>}
           </div>
-          <button disabled={btnDisabled} onClick={onProcessAllPOsClick} title={!ok ? "Acumatica credentials required" : !hasReady ? "Nothing ready to process" : "Per PO: write Vendor Ref, then for Email vendors release Hold + email; for TrueCommerce EDI / Website Ordering vendors leave on Hold."} style={{ background: btnDisabled ? "#D1D5DB" : "#047857", color: "#FFFFFF", border: "none", padding: "10px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: btnDisabled ? "not-allowed" : "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6 }}>{acuProcLoading ? <><Spinner /> Processing...</> : <>{"→"} Process All POs</>}</button>
+          <button disabled={btnDisabled} onClick={onProcessAllPOsClick} title={!ok ? "Acumatica credentials required" : !hasReady ? "Nothing ready to process" : "Per PO: write Vendor Ref, then for Email vendors release Hold + email; for TrueCommerce EDI / Website Ordering vendors leave on Hold."} style={{ background: btnDisabled ? "var(--text-faint,#D1D5DB)" : "#047857", color: "#FFFFFF", border: "none", padding: "10px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: btnDisabled ? "not-allowed" : "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6 }}>{acuProcLoading ? <><Spinner /> Processing...</> : <>{"→"} Process All POs</>}</button>
         </div>;
       })()}
       {data.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 40 })}></th>{[{ k: "vendor", l: "Vendor" }, { k: "po", l: "PO #" }, { k: "total", l: "Total", right: true }, { k: "shipping", l: "Shipping" }, { k: null, l: "Vendor Reference", w: 200 }, { k: null, l: "Price Check", w: 100 }].map(function(h) { var isSorted = shipSort.col === h.k; return <th key={h.l} onClick={h.k ? function() { setShipSort(isSorted ? { col: h.k, dir: shipSort.dir === "asc" ? "desc" : "asc" } : { col: h.k, dir: h.k === "total" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, h.right ? { textAlign: "right" } : {}, h.w ? { width: h.w } : {}, h.k ? { cursor: "pointer", userSelect: "none" } : {})}>{h.l}{isSorted ? (shipSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}</tr></thead>
-          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.45 : 1, transition: "opacity 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "#1F2937", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "#EFF6FF" : "#FFF7ED", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "#374151" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
+          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.45 : 1, transition: "opacity 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "#EFF6FF" : "#FFF7ED", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
         </table>
-      </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "#9CA3AF" })}>Run fetch first.</div>}
+      </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
       <a href="https://docs.google.com/spreadsheets/d/1jZ6DLCpinlhUlNEnPkKTO65PQt_33G7hLqbiaI3LXKw/edit?gid=1331205333#gid=1331205333" target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 24px", marginTop: 16, background: "#EEF4FF", border: "1px solid rgba(59,130,246,0.15)", borderRadius: 12, textDecoration: "none", transition: "all 0.15s", cursor: "pointer" }}>
         <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(59,130,246,0.12)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>
@@ -1888,17 +1890,17 @@ function WHT(props) {
 
       {/* Categorize Vendors Modal — shown when some vendors have no channel set */}
       {acuCategorize && <div onClick={onCategorizeCancel} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, maxWidth: 620, width: "92%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginBottom: 8 }}>Set Channel for {acuCategorize.vendors.length} Vendor{acuCategorize.vendors.length > 1 ? "s" : ""}</div>
-          <div style={{ fontSize: 13, color: "#374151", marginBottom: 16, lineHeight: 1.5 }}>
+        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, maxWidth: 620, width: "92%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 8 }}>Set Channel for {acuCategorize.vendors.length} Vendor{acuCategorize.vendors.length > 1 ? "s" : ""}</div>
+          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 16, lineHeight: 1.5 }}>
             These vendors don't have a channel set yet. Pick how Acumatica should handle their POs. Your choices save to Vendor Contacts and will be remembered for future runs.
           </div>
-          <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, overflow: "auto", maxHeight: 360, marginBottom: 16 }}>
+          <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, overflow: "auto", maxHeight: 360, marginBottom: 16 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead><tr style={{ background: "#F9FAFB", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Vendor</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600, width: 220 }}>Channel</th></tr></thead>
+              <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600, width: 220 }}>Channel</th></tr></thead>
               <tbody>{acuCategorize.vendors.map(function(vname) {
-                return <tr key={vname} style={{ borderBottom: "1px solid #F3F4F6" }}>
-                  <td style={{ padding: "8px 12px", color: "#1F2937" }}>{vname}</td>
+                return <tr key={vname} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
+                  <td style={{ padding: "8px 12px", color: "var(--text,#1F2937)" }}>{vname}</td>
                   <td style={{ padding: "8px 12px" }}>
                     <select className="morph-select" value={acuCategorize.pending[vname] || ""} onChange={function(ev) { var p = Object.assign({}, acuCategorize.pending); p[vname] = ev.target.value; setAcuCategorize(Object.assign({}, acuCategorize, { pending: p })); }} style={{ padding: "5px 8px", fontSize: 12, width: "100%", borderRadius: 6, border: "1px solid #D1D5DB" }}>
                       <option value="">— select —</option>
@@ -1925,13 +1927,13 @@ function WHT(props) {
         var missPreview = missing.slice(0, 5).map(function(m) { return m.vendorName + " (" + m.orderNbr + ")"; });
         var missMore = missing.length > 5 ? missing.length - 5 : 0;
         return <div onClick={function() { setAcuSkipConfirm(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, maxWidth: 520, width: "94%", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginBottom: 12 }}>Process {ready.length} of {ready.length + missing.length} POs?</div>
-            <div style={{ fontSize: 13, color: "#374151", marginBottom: 16, lineHeight: 1.55 }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, maxWidth: 520, width: "94%", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 12 }}>Process {ready.length} of {ready.length + missing.length} POs?</div>
+            <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 16, lineHeight: 1.55 }}>
               <strong style={{ color: "#047857" }}>{ready.length}</strong> {ready.length === 1 ? "PO has" : "POs have"} a Vendor Ref and will be processed now.
-              <br /><strong style={{ color: "#6B7280" }}>{missing.length}</strong> {missing.length === 1 ? "PO is" : "POs are"} missing a Vendor Ref and will be skipped {"—"} you can fill them in and re-run later.
+              <br /><strong style={{ color: "var(--text-muted,#6B7280)" }}>{missing.length}</strong> {missing.length === 1 ? "PO is" : "POs are"} missing a Vendor Ref and will be skipped {"—"} you can fill them in and re-run later.
             </div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 16, padding: "8px 12px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6 }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 16, padding: "8px 12px", background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6 }}>
               <div style={{ fontWeight: 600, marginBottom: 4 }}>Skipping:</div>
               {missPreview.map(function(s, i) { return <div key={i} style={{ fontFamily: "monospace" }}>{"· " + s}</div>; })}
               {missMore > 0 && <div style={{ marginTop: 4, fontStyle: "italic" }}>+ {missMore} more</div>}
@@ -1956,20 +1958,20 @@ function WHT(props) {
         var emailCount = p.filter(function(x) { return x.channel === "Email"; }).length;
         var holdCount = p.length - emailCount;
         return <div onClick={function() { setAcuProcConfirm(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, maxWidth: 720, width: "94%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginBottom: 8 }}>Confirm Process All POs</div>
-            <div style={{ fontSize: 13, color: "#374151", marginBottom: 16, lineHeight: 1.5 }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, maxWidth: 720, width: "94%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 8 }}>Confirm Process All POs</div>
+            <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 16, lineHeight: 1.5 }}>
               About to process <strong>{p.length} POs</strong>: {emailCount} will be released and emailed; {holdCount} will get Vendor Ref written but stay On Hold (TrueCommerce EDI / Website Ordering). <strong>Email is irreversible</strong> — sent emails cannot be unsent.
             </div>
-            <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, maxHeight: 320, overflow: "auto", marginBottom: 16 }}>
+            <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, maxHeight: 320, overflow: "auto", marginBottom: 16 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead><tr style={{ background: "#F9FAFB", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Vendor</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "center", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "center", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Action</th></tr></thead>
+                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "center", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "center", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Action</th></tr></thead>
                 <tbody>{p.map(function(row, i) {
                   var actionText, actionColor;
                   if (row.channel === "Email") { actionText = "Release + Email"; actionColor = "#059669"; }
                   else if (row.channel === "TrueCommerce EDI") { actionText = "Release + Send to EDI"; actionColor = "#2563EB"; }
                   else { actionText = "Vendor Ref only"; actionColor = "#C2410C"; }
-                  return <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}><td style={{ padding: "6px 12px", color: "#1F2937" }}>{row.vendorName}</td><td style={{ padding: "6px 12px", color: "#374151", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "#374151", fontFamily: "monospace" }}>{row.vendorRef}</td><td style={{ padding: "6px 12px", textAlign: "center", color: "#6B7280", fontSize: 11 }}>{row.channel}</td><td style={{ padding: "6px 12px", textAlign: "center", color: actionColor, fontWeight: 600 }}>{actionText}</td></tr>;
+                  return <tr key={i} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}><td style={{ padding: "6px 12px", color: "var(--text,#1F2937)" }}>{row.vendorName}</td><td style={{ padding: "6px 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.vendorRef}</td><td style={{ padding: "6px 12px", textAlign: "center", color: "var(--text-muted,#6B7280)", fontSize: 11 }}>{row.channel}</td><td style={{ padding: "6px 12px", textAlign: "center", color: actionColor, fontWeight: 600 }}>{actionText}</td></tr>;
                 })}</tbody>
               </table>
             </div>
@@ -1987,10 +1989,10 @@ function WHT(props) {
         var s = r.summary || {};
         var rs = Array.isArray(r.results) ? r.results : [];
         return <div onClick={function() { setAcuProcResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, maxWidth: 760, width: "94%", maxHeight: "85vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, maxWidth: 760, width: "94%", maxHeight: "85vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937" }}>Process Results</div>
-              <button onClick={function() { setAcuProcResult(null); }} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: "#6B7280" }}>{"×"}</button>
+              <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)" }}>Process Results</div>
+              <button onClick={function() { setAcuProcResult(null); }} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: "var(--text-muted,#6B7280)" }}>{"×"}</button>
             </div>
             <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
               <div style={{ padding: "8px 14px", background: "#ECFDF5", color: "#059669", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.successCount || 0} succeeded</div>
@@ -2023,9 +2025,9 @@ function WHT(props) {
                 </table>
               </div>
             </div>}
-            <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, overflow: "auto", maxHeight: "55vh" }}>
+            <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, overflow: "auto", maxHeight: "55vh" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead><tr style={{ background: "#F9FAFB", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Result</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid #E5E7EB", color: "#6B7280", fontWeight: 600 }}>Tracker</th></tr></thead>
+                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Result</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Tracker</th></tr></thead>
                 <tbody>{rs.map(function(row, i) {
                   var resultText, resultColor;
                   if (row.ok && row.emailed) { resultText = "✓ Released + Emailed"; resultColor = "#059669"; }
@@ -2048,7 +2050,7 @@ function WHT(props) {
                   else if (ts.skipped > 0) { trackerText = "✓ already on tracker"; trackerColor = "#059669"; }
                   else { trackerText = "—"; }
                   var pkgUnknownN = ts && ts.pkgUnknown ? ts.pkgUnknown : 0;
-                  return <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}><td style={{ padding: "6px 12px", color: "#1F2937", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "#374151", fontFamily: "monospace" }}>{row.requestedVendorRef || ""}</td><td style={{ padding: "6px 12px", color: "#6B7280", fontSize: 11 }}>{row.channel || ""}</td><td style={{ padding: "6px 12px", color: resultColor, fontWeight: 600 }}>{resultText}{row.emailError && row.emailError.errorDetails ? <div style={{ fontSize: 10, color: "#9CA3AF", fontWeight: 400, marginTop: 2 }}>{row.emailError.errorDetails.map(function(e) { return e.message; }).join("; ")}</div> : null}</td><td style={{ padding: "6px 12px", color: trackerColor, fontWeight: 600, fontSize: 11 }}>{trackerLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#6B7280", fontWeight: 400 }}><span style={{ width: 12, height: 12, border: "2px solid #0891B2", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} /> adding…</span> : trackerText}{pkgUnknownN > 0 ? <div style={{ fontSize: 10, color: "#B45309", fontWeight: 700, marginTop: 2 }}>{"⚠ " + pkgUnknownN + " pack size unknown (wrote 1)"}</div> : null}</td></tr>;
+                  return <tr key={i} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}><td style={{ padding: "6px 12px", color: "var(--text,#1F2937)", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.requestedVendorRef || ""}</td><td style={{ padding: "6px 12px", color: "var(--text-muted,#6B7280)", fontSize: 11 }}>{row.channel || ""}</td><td style={{ padding: "6px 12px", color: resultColor, fontWeight: 600 }}>{resultText}{row.emailError && row.emailError.errorDetails ? <div style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)", fontWeight: 400, marginTop: 2 }}>{row.emailError.errorDetails.map(function(e) { return e.message; }).join("; ")}</div> : null}</td><td style={{ padding: "6px 12px", color: trackerColor, fontWeight: 600, fontSize: 11 }}>{trackerLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted,#6B7280)", fontWeight: 400 }}><span style={{ width: 12, height: 12, border: "2px solid #0891B2", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} /> adding…</span> : trackerText}{pkgUnknownN > 0 ? <div style={{ fontSize: 10, color: "#B45309", fontWeight: 700, marginTop: 2 }}>{"⚠ " + pkgUnknownN + " pack size unknown (wrote 1)"}</div> : null}</td></tr>;
                 })}</tbody>
               </table>
             </div>
@@ -2107,27 +2109,27 @@ function WHT(props) {
       var checkedCount = rows.filter(function(r) { return priceChecked[priceCheckKey + ":" + r.SKUNDC]; }).length;
       var uncheckedItems = rows.filter(function(r) { return !priceChecked[priceCheckKey + ":" + r.SKUNDC]; });
       return <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.35)", zIndex: 999, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }} onClick={function(e) { if (e.target === e.currentTarget) setPriceCheckKey(null); }}>
-        <div style={{ background: "#FFFFFF", borderRadius: 20, maxWidth: 1100, width: "100%", maxHeight: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 25px 60px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.04)" }}>
+        <div style={{ background: "var(--panel,#FFFFFF)", borderRadius: 20, maxWidth: 1100, width: "100%", maxHeight: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 25px 60px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.04)" }}>
           {/* Header */}
-          <div style={{ padding: "24px 32px 20px", borderBottom: "1px solid #F3F4F6" }}>
+          <div style={{ padding: "24px 32px 20px", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
               <div>
-                <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", letterSpacing: "-0.01em" }}>Price Check</div>
-                <div style={{ fontSize: 14, color: "#4B5563", marginTop: 4 }}>{vendorName}{poNum && <span style={{ color: "#9CA3AF" }}> · {poNum}</span>}</div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", letterSpacing: "-0.01em" }}>Price Check</div>
+                <div style={{ fontSize: 14, color: "var(--text-2,#4B5563)", marginTop: 4 }}>{vendorName}{poNum && <span style={{ color: "var(--text-faint,#9CA3AF)" }}> · {poNum}</span>}</div>
               </div>
-              <button onClick={function() { setPriceCheckKey(null); }} style={{ background: "#F9FAFB", border: "none", cursor: "pointer", fontSize: 16, color: "#6B7280", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>{"×"}</button>
+              <button onClick={function() { setPriceCheckKey(null); }} style={{ background: "var(--panel-2,#F9FAFB)", border: "none", cursor: "pointer", fontSize: 16, color: "var(--text-muted,#6B7280)", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>{"×"}</button>
             </div>
             <div style={{ display: "flex", gap: 16, marginTop: 16, alignItems: "center" }}>
               <div style={{ display: "flex", gap: 24, fontSize: 13 }}>
-                <div><span style={{ color: "#6B7280" }}>Items</span> <span style={{ fontWeight: 600, color: "#1F2937" }}>{rows.length}</span></div>
-                <div><span style={{ color: "#6B7280" }}>Total</span> <span style={{ fontWeight: 600, color: "#1F2937" }}>${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                <div><span style={{ color: "#6B7280" }}>Verified</span> <span style={{ fontWeight: 600, color: allChecked ? "#059669" : checkedCount > 0 ? "#D97706" : "#6B7280" }}>{checkedCount}/{rows.length}</span></div>
+                <div><span style={{ color: "var(--text-muted,#6B7280)" }}>Items</span> <span style={{ fontWeight: 600, color: "var(--text,#1F2937)" }}>{rows.length}</span></div>
+                <div><span style={{ color: "var(--text-muted,#6B7280)" }}>Total</span> <span style={{ fontWeight: 600, color: "var(--text,#1F2937)" }}>${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
+                <div><span style={{ color: "var(--text-muted,#6B7280)" }}>Verified</span> <span style={{ fontWeight: 600, color: allChecked ? "#059669" : checkedCount > 0 ? "#D97706" : "#6B7280" }}>{checkedCount}/{rows.length}</span></div>
               </div>
               <div style={{ flex: 1 }} />
               <button onClick={function() { var updated = Object.assign({}, priceChecked); rows.forEach(function(r) { updated[priceCheckKey + ":" + r.SKUNDC] = !allChecked; }); setPriceChecked(updated); }} style={Object.assign({}, S.btn(allChecked ? "ghost" : "default"), { padding: "8px 16px", fontSize: 12 })}>{allChecked ? "Uncheck All" : "Check All"}</button>
             </div>
             {/* Progress bar */}
-            <div style={{ marginTop: 12, height: 3, background: "#F3F4F6", borderRadius: 2, overflow: "hidden" }}>
+            <div style={{ marginTop: 12, height: 3, background: "var(--chip,#F3F4F6)", borderRadius: 2, overflow: "hidden" }}>
               <div style={{ height: "100%", width: rows.length > 0 ? (checkedCount / rows.length * 100) + "%" : "0%", background: allChecked ? "#059669" : "#D97706", borderRadius: 2, transition: "width 0.3s ease" }} />
             </div>
           </div>
@@ -2139,14 +2141,14 @@ function WHT(props) {
               var arrow = isSorted ? (pcSort.dir === "desc" ? " ▾" : " ▴") : "";
               return <div onClick={function() { setPcSort(isSorted ? (pcSort.dir === "desc" ? { col: col, dir: "asc" } : null) : { col: col, dir: "desc" }); }} style={Object.assign({ cursor: "pointer", userSelect: "none", color: isSorted ? "#374151" : "#9CA3AF" }, opts)}>{label}{arrow}</div>;
             }
-            return <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 32px", background: "#F9FAFB", borderBottom: "1px solid #F3F4F6", fontSize: 10, fontWeight: 500, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+            return <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 32px", background: "var(--panel-2,#F9FAFB)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", fontSize: 10, fontWeight: 500, color: "var(--text-faint,#9CA3AF)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
               <div style={{ width: 22 }}></div>
               {hdr("sku", "SKU", { minWidth: 110 })}
               {hdr("desc", "Description", { flex: 1 })}
               {hdr("qty", "Qty", { textAlign: "right", minWidth: 40 })}
               {hdr("unit", "Unit Price", { textAlign: "right", minWidth: 75 })}
               {hdr("total", "Total", { textAlign: "right", minWidth: 95 })}
-              <div style={{ width: 1, height: 14, background: "#E5E7EB", margin: "0 4px" }}></div>
+              <div style={{ width: 1, height: 14, background: "var(--border,#E5E7EB)", margin: "0 4px" }}></div>
               {hdr("reported", "Reported", { textAlign: "right", minWidth: 90 })}
               {hdr("reportedUnit", "Unit Cost", { textAlign: "right", minWidth: 75 })}
             </div>;
@@ -2168,9 +2170,9 @@ function WHT(props) {
                 <div style={{ textAlign: "right", minWidth: 40, fontSize: 13, color: ck ? "#059669" : "#6B7280" }}>{r.OrderQty}</div>
                 <div style={{ textAlign: "right", minWidth: 75, fontSize: 13, color: ck ? "#059669" : "#374151" }}>${r.Price.toFixed(2)}</div>
                 <div style={{ textAlign: "right", minWidth: 95, fontSize: 13, fontWeight: 600, color: ck ? "#059669" : "#1F2937" }}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-                <div style={{ width: 1, height: 28, background: "#F3F4F6", margin: "0 4px", flexShrink: 0 }}></div>
+                <div style={{ width: 1, height: 28, background: "var(--chip,#F3F4F6)", margin: "0 4px", flexShrink: 0 }}></div>
                 <div style={{ minWidth: 90 }} onClick={function(e) { e.stopPropagation(); }}>
-                  <input value={reported} onChange={function(e) { var u = Object.assign({}, pcReported); u[rKey] = e.target.value; setPcReported(u); }} placeholder="$0.00" style={{ width: 85, padding: "5px 8px", borderRadius: 6, border: "1px solid #E5E7EB", fontSize: 12, textAlign: "right", outline: "none", background: reported ? "#FFFFFF" : "#F9FAFB", color: "#374151" }} />
+                  <input value={reported} onChange={function(e) { var u = Object.assign({}, pcReported); u[rKey] = e.target.value; setPcReported(u); }} placeholder="$0.00" style={{ width: 85, padding: "5px 8px", borderRadius: 6, border: "1px solid var(--border,#E5E7EB)", fontSize: 12, textAlign: "right", outline: "none", background: reported ? "#FFFFFF" : "#F9FAFB", color: "var(--text-2,#374151)" }} />
                 </div>
                 <div style={{ textAlign: "right", minWidth: 85, fontSize: 12, fontWeight: 600, color: reportedUnit !== null ? (Math.abs(reportedUnit - r.Price) < 0.01 ? "#059669" : "#DC2626") : "#9CA3AF", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>
                   {reportedUnit !== null ? <>{Math.abs(reportedUnit - r.Price) < 0.01 ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>}{"$" + reportedUnit.toFixed(4)}</> : "—"}
@@ -2179,10 +2181,10 @@ function WHT(props) {
             })}
           </div>
           {/* Footer */}
-          {uncheckedItems.length > 0 && uncheckedItems.length < rows.length && <div style={{ padding: "14px 32px", borderTop: "1px solid #F3F4F6", background: "rgba(245,158,11,0.04)", fontSize: 12, color: "#D97706", lineHeight: 1.5 }}>
+          {uncheckedItems.length > 0 && uncheckedItems.length < rows.length && <div style={{ padding: "14px 32px", borderTop: "1px solid var(--border-soft,#F3F4F6)", background: "rgba(245,158,11,0.04)", fontSize: 12, color: "#D97706", lineHeight: 1.5 }}>
             <strong>{uncheckedItems.length} item{uncheckedItems.length > 1 ? "s" : ""} remaining:</strong> {uncheckedItems.map(function(r) { return r.SKUNDC; }).join(", ")}
           </div>}
-          {allChecked && <div style={{ padding: "16px 32px", borderTop: "1px solid #F3F4F6", background: "rgba(5,150,105,0.04)", fontSize: 14, color: "#059669", fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+          {allChecked && <div style={{ padding: "16px 32px", borderTop: "1px solid var(--border-soft,#F3F4F6)", background: "rgba(5,150,105,0.04)", fontSize: 14, color: "#059669", fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
             <IconCheck /> All prices verified
           </div>}
         </div>
@@ -2195,43 +2197,43 @@ function WHT(props) {
       <div style={S.card}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-            <span style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, width: 60, paddingTop: 8 }}>To:</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, width: 60, paddingTop: 8 }}>To:</span>
             {editingField === "to" ? <>
               <input value={emailTo} onChange={function(e) { setEmailTo(e.target.value); }} autoFocus onBlur={function() { persistEmailOverride({ to: emailTo }); setEditingField(null); }} onKeyDown={function(e) { if (e.key === "Enter") { persistEmailOverride({ to: emailTo }); setEditingField(null); } if (e.key === "Escape") setEditingField(null); }} placeholder="recipient@example.com, recipient2@example.com" style={Object.assign({}, S.inp, { padding: "6px 10px", fontSize: 13, flex: 1 })} />
             </> : <>
-              <span style={{ fontSize: 13, color: "#374151", flex: 1, paddingTop: 7, wordBreak: "break-all" }}>{emailTo || <span style={{ color: "#9CA3AF" }}>No recipients set</span>}</span>
-              <button onClick={function() { setEditingField("to"); }} title="Edit recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4, alignSelf: "center" }}>{"✎"}</button>
+              <span style={{ fontSize: 13, color: "var(--text-2,#374151)", flex: 1, paddingTop: 7, wordBreak: "break-all" }}>{emailTo || <span style={{ color: "var(--text-faint,#9CA3AF)" }}>No recipients set</span>}</span>
+              <button onClick={function() { setEditingField("to"); }} title="Edit recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 14, padding: 4, alignSelf: "center" }}>{"✎"}</button>
             </>}
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-            <span style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, width: 60, paddingTop: 8 }}>Cc:</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, width: 60, paddingTop: 8 }}>Cc:</span>
             {editingField === "cc" ? <>
               <input value={emailCc} onChange={function(e) { setEmailCc(e.target.value); }} autoFocus onBlur={function() { persistEmailOverride({ cc: emailCc }); setEditingField(null); }} onKeyDown={function(e) { if (e.key === "Enter") { persistEmailOverride({ cc: emailCc }); setEditingField(null); } if (e.key === "Escape") setEditingField(null); }} placeholder="cc@example.com, cc2@example.com" style={Object.assign({}, S.inp, { padding: "6px 10px", fontSize: 13, flex: 1 })} />
             </> : <>
-              <span style={{ fontSize: 13, color: "#374151", flex: 1, paddingTop: 7, wordBreak: "break-all" }}>{emailCc || <span style={{ color: "#9CA3AF" }}>No Cc</span>}</span>
-              <button onClick={function() { setEditingField("cc"); }} title="Edit Cc" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4, alignSelf: "center" }}>{"✎"}</button>
+              <span style={{ fontSize: 13, color: "var(--text-2,#374151)", flex: 1, paddingTop: 7, wordBreak: "break-all" }}>{emailCc || <span style={{ color: "var(--text-faint,#9CA3AF)" }}>No Cc</span>}</span>
+              <button onClick={function() { setEditingField("cc"); }} title="Edit Cc" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 14, padding: 4, alignSelf: "center" }}>{"✎"}</button>
             </>}
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-            <span style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, width: 60, paddingTop: 8 }}>Subject:</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, width: 60, paddingTop: 8 }}>Subject:</span>
             {editingField === "subject" ? <>
               <input value={emailSubject || cfg.subjectFn(todayStr)} onChange={function(e) { setEmailSubject(e.target.value); }} autoFocus onBlur={function() { persistEmailOverride({ subject: emailSubject }); setEditingField(null); }} onKeyDown={function(e) { if (e.key === "Enter") { persistEmailOverride({ subject: emailSubject }); setEditingField(null); } if (e.key === "Escape") setEditingField(null); }} placeholder={cfg.subjectFn(todayStr)} style={Object.assign({}, S.inp, { padding: "6px 10px", fontSize: 13, flex: 1, fontWeight: 600 })} />
             </> : <>
-              <span style={{ fontSize: 13, color: "#1F2937", fontWeight: 600, flex: 1, paddingTop: 7 }}>{fillTemplate(emailSubject) || cfg.subjectFn(todayStr)}</span>
-              <button onClick={function() { setEditingField("subject"); }} title="Edit subject" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4, alignSelf: "center" }}>{"✎"}</button>
+              <span style={{ fontSize: 13, color: "var(--text,#1F2937)", fontWeight: 600, flex: 1, paddingTop: 7 }}>{fillTemplate(emailSubject) || cfg.subjectFn(todayStr)}</span>
+              <button onClick={function() { setEditingField("subject"); }} title="Edit subject" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 14, padding: 4, alignSelf: "center" }}>{"✎"}</button>
             </>}
           </div>
-          <div style={{ borderTop: "1px solid #E5E7EB", paddingTop: 16, marginTop: 4 }}>
+          <div style={{ borderTop: "1px solid var(--border,#E5E7EB)", paddingTop: 16, marginTop: 4 }}>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
-              {editingField === "body" ? <button onClick={function() { persistEmailOverride({ body: emailBody }); setEditingField(null); }} style={Object.assign({}, S.btn(), { padding: "4px 12px", fontSize: 11 })}>Save</button> : <button onClick={function() { setEditingField("body"); }} title="Edit body" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4 }}>{"✎"}</button>}
+              {editingField === "body" ? <button onClick={function() { persistEmailOverride({ body: emailBody }); setEditingField(null); }} style={Object.assign({}, S.btn(), { padding: "4px 12px", fontSize: 11 })}>Save</button> : <button onClick={function() { setEditingField("body"); }} title="Edit body" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 14, padding: 4 }}>{"✎"}</button>}
             </div>
-            {editingField === "body" ? <textarea value={emailBody} onChange={function(e) { setEmailBody(e.target.value); }} autoFocus rows={6} style={Object.assign({}, S.inp, { padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} /> : <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.7, whiteSpace: "pre-wrap", padding: "8px 0" }}>{fillTemplate(emailBody)}</div>}
-            <div style={{ color: "#9CA3AF", fontSize: 11, fontStyle: "italic", marginTop: 6 }}>{"Your Vetcove Gmail signature will be appended automatically · Use {date}, {weekday}, or {fulldate} as placeholders"}</div>
+            {editingField === "body" ? <textarea value={emailBody} onChange={function(e) { setEmailBody(e.target.value); }} autoFocus rows={6} style={Object.assign({}, S.inp, { padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} /> : <div style={{ fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.7, whiteSpace: "pre-wrap", padding: "8px 0" }}>{fillTemplate(emailBody)}</div>}
+            <div style={{ color: "var(--text-faint,#9CA3AF)", fontSize: 11, fontStyle: "italic", marginTop: 6 }}>{"Your Vetcove Gmail signature will be appended automatically · Use {date}, {weekday}, or {fulldate} as placeholders"}</div>
           </div>
         </div>
-        <div style={{ marginTop: 20, borderTop: "1px solid #E5E7EB", paddingTop: 16 }}>
+        <div style={{ marginTop: 20, borderTop: "1px solid var(--border,#E5E7EB)", paddingTop: 16 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, textTransform: "uppercase" }}>Attachments ({(function() { var sel = emailSelected || {}; var count = poGroups.filter(function(g) { return emailSelected === null || sel[g.key] !== false; }).length; return count; })()}/{poGroups.length})</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, textTransform: "uppercase" }}>Attachments ({(function() { var sel = emailSelected || {}; var count = poGroups.filter(function(g) { return emailSelected === null || sel[g.key] !== false; }).length; return count; })()}/{poGroups.length})</div>
             <button onClick={function() { var allSelected = emailSelected === null || poGroups.every(function(g) { return emailSelected[g.key] !== false; }); var updated = {}; poGroups.forEach(function(g) { updated[g.key] = allSelected ? false : true; }); setEmailSelected(allSelected ? updated : null); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 12px", fontSize: 11 })}>{emailSelected === null || poGroups.every(function(g) { return emailSelected[g.key] !== false; }) ? "Deselect All" : "Select All"}</button>
           </div>
           {poGroups.map(function(g) { var count = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).length; var isChecked = emailSelected === null || emailSelected[g.key] !== false; return <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: isChecked ? "#F8F9FB" : "transparent", borderRadius: 8, marginBottom: 4, border: isChecked ? "1px solid #E5E7EB" : "1px solid transparent", transition: "all 0.15s", opacity: isChecked ? 1 : 0.5 }}>
@@ -2239,7 +2241,7 @@ function WHT(props) {
               {isChecked && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
             </div>
             <span onClick={function(e) { e.stopPropagation(); try { var XLSX = require("xlsx"); var xlsCols = isGGM ? ["Inventory ID", "SKU", "Description", "Qty", "Vendor", "UOM", "Price", "Total"] : ["Inventory ID", "SKU", "Description", "Qty", "Vendor", "PO #", "Reorder", "Max", "Lead", "Min", "On Hand", "Avail", "UOM", "Price", "Total"]; var rows = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).map(function(r) { return isGGM ? [r.InventoryID, r.SKUNDC, r.Description, r.OrderQty, r.VendorName, r.UOM, r.Price, r.TotalPrice] : [r.InventoryID, r.SKUNDC, r.Description, r.OrderQty, r.VendorName, r.OrderNbr, r.ReorderPoint, r.MaxQty, r.LeadTime, r.MinOrderQty, r.OnHandQty, r.QtyAvailable, r.UOM, r.Price, r.TotalPrice]; }); var ws = XLSX.utils.aoa_to_sheet([xlsCols].concat(rows)); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "PO Data"); XLSX.writeFile(wb, g.filename); toast("Downloaded " + g.label + " (" + rows.length + " rows)"); } catch (err) { toast("Download error: " + err.message, "error"); } }} style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: "#3B82F6", background: "rgba(59,130,246,0.1)", borderRadius: 6, padding: 4 }} title="Download this file"><IconDL /></span><span onClick={function() { var updated = Object.assign({}, emailSelected || {}); if (emailSelected === null) { poGroups.forEach(function(gg) { updated[gg.key] = true; }); } updated[g.key] = !isChecked; setEmailSelected(updated); }} style={{ fontSize: 12, color: isChecked ? "#4B5563" : "#9CA3AF", cursor: "pointer", flex: 1 }}>{g.filename}</span>
-            <span style={{ fontSize: 11, color: "#9CA3AF", minWidth: 50, textAlign: "right" }}>{count} rows</span>
+            <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", minWidth: 50, textAlign: "right" }}>{count} rows</span>
           </div>; })}
         </div>
         <div style={{ marginTop: 20, display: "flex", gap: 10 }}>
@@ -2269,7 +2271,7 @@ function WHT(props) {
             } catch (err) {
               toast("Gmail error: " + err.message, "error");
             } finally { setEmailLoading(false); }
-          }} disabled={emailSent || emailLoading || emailBlocked || data.length === 0}>{emailBlocked ? <span style={{ display: "flex", alignItems: "center", gap: 6, color: "#9CA3AF" }}><IconLock /> Create Gmail Draft</span> : emailLoading ? <><Spinner /> Creating...</> : emailSent ? "Draft Created" : <><IconMail /> Create Gmail Draft</>}</Gate>
+          }} disabled={emailSent || emailLoading || emailBlocked || data.length === 0}>{emailBlocked ? <span style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-faint,#9CA3AF)" }}><IconLock /> Create Gmail Draft</span> : emailLoading ? <><Spinner /> Creating...</> : emailSent ? "Draft Created" : <><IconMail /> Create Gmail Draft</>}</Gate>
           </div>
           {emailSent && <Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn("danger"), { marginLeft: "auto" })} onClick={clearAll}><IconTrash /> Clear</Gate>}
         </div>
@@ -2343,8 +2345,8 @@ function DropZone(props) {
   return <div style={boxStyle} onDrop={handleDrop} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onClick={handleClick}>
     <input ref={inputRef} type="file" accept={accept || ""} multiple={!!multiple} onChange={handleInput} style={{ display: "none" }} />
     <div style={{ marginBottom: 6 }}>{iconSvg}</div>
-    <div style={{ fontSize: 13, color: "#374151", fontWeight: 600 }}>{label || "Drop file here"}</div>
-    {sublabel && <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{sublabel}</div>}
+    <div style={{ fontSize: 13, color: "var(--text-2,#374151)", fontWeight: 600 }}>{label || "Drop file here"}</div>
+    {sublabel && <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 2 }}>{sublabel}</div>}
   </div>;
 }
 
@@ -2437,17 +2439,17 @@ function HillsMasterTool(props) {
 
   var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
   var filtered = search ? items.filter(function(it) { var s = search.toLowerCase(); return (it.id || "").toLowerCase().indexOf(s) >= 0 || (it.description || "").toLowerCase().indexOf(s) >= 0; }) : items;
-  var th = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid #E5E7EB", whiteSpace: "nowrap", background: "#F9FAFB" };
-  var td = { padding: "4px 6px", borderBottom: "1px solid #F3F4F6", verticalAlign: "middle" };
-  var inp = { width: "100%", maxWidth: 220, border: "1px solid #D1D5DB", borderRadius: 5, padding: "3px 6px", fontSize: 12, fontFamily: "inherit", background: "#fff", outline: "none" };
+  var th = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", background: "var(--panel-2,#F9FAFB)" };
+  var td = { padding: "4px 6px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "middle" };
+  var inp = { width: "100%", maxWidth: 220, border: "1px solid #D1D5DB", borderRadius: 5, padding: "3px 6px", fontSize: 12, fontFamily: "inherit", background: "var(--panel,#fff)", outline: "none" };
   var inpNum = Object.assign({}, inp, { textAlign: "right", fontFamily: "monospace", maxWidth: 90 });
 
   return <div>
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
       <div style={{ width: 10, height: 10, borderRadius: "50%", background: TOOL_COLOR, flexShrink: 0 }} />
-      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#1F2937" }}>Hills Master</h2>
+      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)" }}>Hills Master</h2>
     </div>
-    <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 14 }}>Pallet weights and units-per-pallet for every Hill's item. The Hills Truckloader reads this data directly — edits you save here take effect in the Truckloader immediately. Edit cells inline, add or remove rows, then <strong>Save</strong>. You can still re-upload a fresh sheet from Hill's.</p>
+    <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 14 }}>Pallet weights and units-per-pallet for every Hill's item. The Hills Truckloader reads this data directly — edits you save here take effect in the Truckloader immediately. Edit cells inline, add or remove rows, then <strong>Save</strong>. You can still re-upload a fresh sheet from Hill's.</p>
 
     <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
       <button onClick={save} disabled={!dirty || saving} style={Object.assign({}, S.btn(), { padding: "8px 18px", opacity: (!dirty || saving) ? 0.5 : 1, cursor: (!dirty || saving) ? "default" : "pointer" })}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
@@ -2455,13 +2457,13 @@ function HillsMasterTool(props) {
       <label style={Object.assign({}, S.btn("ghost"), { padding: "8px 14px", cursor: "pointer" })}>Re-upload sheet<input type="file" accept=".xlsx,.xls" onChange={onUpload} style={{ display: "none" }} /></label>
       <button onClick={downloadXlsx} disabled={items.length === 0} style={Object.assign({}, S.btn("ghost"), { padding: "8px 14px", opacity: items.length === 0 ? 0.5 : 1, cursor: items.length === 0 ? "default" : "pointer" })}>Download</button>
       <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search ID or description…" style={Object.assign({}, S.inp, { flex: "1 1 240px", maxWidth: 360, padding: "8px 12px" })} />
-      <span style={{ fontSize: 12, color: "#9CA3AF" }}>{items.length} items{meta.uploadedAt ? " · updated " + new Date(meta.uploadedAt).toLocaleDateString() : ""}{dirty ? " · unsaved changes" : ""}</span>
+      <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{items.length} items{meta.uploadedAt ? " · updated " + new Date(meta.uploadedAt).toLocaleDateString() : ""}{dirty ? " · unsaved changes" : ""}</span>
     </div>
 
-    {loading ? <div style={{ padding: 40, textAlign: "center", color: "#9CA3AF" }}>Loading…</div>
-      : items.length === 0 ? <div style={{ padding: "32px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No Hills Master data yet. Re-upload a sheet from Hill's, or add rows manually.</div>
-      : <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, overflow: "auto", maxHeight: "68vh" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
+    {loading ? <div style={{ padding: 40, textAlign: "center", color: "var(--text-faint,#9CA3AF)" }}>Loading…</div>
+      : items.length === 0 ? <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No Hills Master data yet. Re-upload a sheet from Hill's, or add rows manually.</div>
+      : <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "auto", maxHeight: "68vh" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
           <thead><tr>
             <th style={th}>Inventory ID</th>
             <th style={th}>Description</th>
@@ -2473,7 +2475,7 @@ function HillsMasterTool(props) {
             {filtered.map(function(it) {
               var idx = items.indexOf(it);
               var editing = editingIdx === idx;
-              var cellTxt = { padding: "8px 10px", fontSize: 13, color: "#1F2937", borderBottom: "1px solid #F3F4F6" };
+              var cellTxt = { padding: "8px 10px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" };
               if (editing) {
                 return <tr key={idx} style={{ background: "#FFFBEB" }}>
                   <td style={td}><input value={it.id} onChange={function(e) { updateCell(idx, "id", e.target.value); }} style={Object.assign({}, inp, { fontFamily: "monospace", fontWeight: 600 })} /></td>
@@ -2481,7 +2483,7 @@ function HillsMasterTool(props) {
                   <td style={Object.assign({}, td, { textAlign: "right" })}><input value={it.unitsPerPallet} onChange={function(e) { updateCell(idx, "unitsPerPallet", e.target.value); }} style={inpNum} /></td>
                   <td style={Object.assign({}, td, { textAlign: "right" })}><input value={it.palletWeight} onChange={function(e) { updateCell(idx, "palletWeight", e.target.value); }} style={inpNum} /></td>
                   <td style={Object.assign({}, td, { textAlign: "right", whiteSpace: "nowrap" })}>
-                    <button onClick={function() { if (window.confirm("Remove " + (it.id || "this row") + "?")) { removeRow(idx); setEditingIdx(null); } }} title="Delete row" style={{ border: "1px solid #FCA5A5", background: "#fff", color: "#DC2626", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 5, marginRight: 6 }}>Delete</button>
+                    <button onClick={function() { if (window.confirm("Remove " + (it.id || "this row") + "?")) { removeRow(idx); setEditingIdx(null); } }} title="Delete row" style={{ border: "1px solid #FCA5A5", background: "var(--panel,#fff)", color: "#DC2626", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 5, marginRight: 6 }}>Delete</button>
                     <button onClick={function() { setEditingIdx(null); }} title="Done editing" style={{ border: "1px solid #059669", background: "#059669", color: "#fff", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 5 }}>Done</button>
                   </td>
                 </tr>;
@@ -2491,7 +2493,7 @@ function HillsMasterTool(props) {
                 <td style={cellTxt}>{it.description || "—"}</td>
                 <td style={Object.assign({}, cellTxt, { textAlign: "right", fontFamily: "monospace" })}>{it.unitsPerPallet}</td>
                 <td style={Object.assign({}, cellTxt, { textAlign: "right", fontFamily: "monospace" })}>{it.palletWeight}</td>
-                <td style={Object.assign({}, cellTxt, { textAlign: "right" })}><button onClick={function() { setEditingIdx(idx); }} title="Edit row" style={{ border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", cursor: "pointer", fontSize: 13, padding: "3px 9px", borderRadius: 5 }}>✎</button></td>
+                <td style={Object.assign({}, cellTxt, { textAlign: "right" })}><button onClick={function() { setEditingIdx(idx); }} title="Edit row" style={{ border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#fff)", color: "var(--text-muted,#6B7280)", cursor: "pointer", fontSize: 13, padding: "3px 9px", borderRadius: 5 }}>✎</button></td>
               </tr>;
             })}
           </tbody>
@@ -3337,22 +3339,22 @@ function CycleCountTool(props) {
   }
 
   return <div>
-    <p style={{ color: "#6B7280", fontSize: 14, marginBottom: 20 }}>Generate cycle count adjustment CSVs from Pharm Admin data and Stock Items.</p>
+    <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 14, marginBottom: 20 }}>Generate cycle count adjustment CSVs from Pharm Admin data and Stock Items.</p>
 
     <div style={S.card}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
         <div>
-          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 8 }}>1. Paste NDC List</div>
-          <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>Copy the NDC column from your Google Sheet and paste below</div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8 }}>1. Paste NDC List</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Copy the NDC column from your Google Sheet and paste below</div>
           <textarea value={ndcText} onChange={function(e) { setNdcText(e.target.value); sSet("cc-ndc-text", e.target.value); }} placeholder={"68462-0128-01\n68462-0129-01\n43547-0336-10\n..."} rows={8} style={Object.assign({}, S.inp, { resize: "vertical", fontFamily: "monospace", fontSize: 12 })} />
           {ndcText.trim() && (function() { var lines = ndcText.trim().split("\n").filter(function(l) { return l.trim(); }); var u = {}; lines.forEach(function(l) { u[l.trim()] = 1; }); var total = lines.length, unique = Object.keys(u).length; return <p style={{ color: "#059669", fontSize: 12, marginTop: 6 }}>{"✓"} {unique} NDCs pasted{total > unique ? " (" + (total - unique) + " duplicate" + (total - unique > 1 ? "s" : "") + " removed)" : ""}</p>; })()}
         </div>
         <div>
-          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 8 }}>2. Warehouse Code</div>
-          <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>Type the warehouse code for the output (e.g. TP-NY, TP-OH)</div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8 }}>2. Warehouse Code</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Type the warehouse code for the output (e.g. TP-NY, TP-OH)</div>
           <input value={warehouse} onChange={function(e) { setWarehouse(e.target.value); sSet("cc-warehouse", e.target.value); }} placeholder="TP-NY" style={Object.assign({}, S.inp, { maxWidth: 200 })} />
 
-          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             3. Vendor Inventory
             <button onClick={async function() {
               if (vendorRefreshing) return;
@@ -3365,7 +3367,7 @@ function CycleCountTool(props) {
               } finally { setVendorRefreshing(false); }
             }} disabled={vendorRefreshing} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: vendorRefreshing ? "rgba(20,184,166,0.08)" : "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: vendorRefreshing ? "wait" : "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 6, opacity: vendorRefreshing ? 0.85 : 1 }}>{vendorRefreshing ? <><Spinner color={TOOL_COLOR} size={11} /> Rebuilding…</> : <>{"↻"} Refresh (rebuild)</>}</button>
             {(function() {
-              if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "#9CA3AF" }}>not refreshed yet today</span>;
+              if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>not refreshed yet today</span>;
               var d = new Date(vendorFetchedAt);
               var isToday = d.toDateString() === new Date().toDateString();
               var when = isToday
@@ -3376,34 +3378,34 @@ function CycleCountTool(props) {
           </div>
           {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
             <span>{"✓"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded{vendorFetchedAt && new Date(vendorFetchedAt).toDateString() === new Date().toDateString() ? " · refreshed today" : ""}</span>
-          </div> : <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(107,114,128,0.06)", border: "1px solid rgba(107,114,128,0.2)", borderRadius: 10, fontSize: 12.5, color: "#6B7280", marginBottom: 8 }}>
+          </div> : <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(107,114,128,0.06)", border: "1px solid rgba(107,114,128,0.2)", borderRadius: 10, fontSize: 12.5, color: "var(--text-muted,#6B7280)", marginBottom: 8 }}>
             <span>No Vendor Inventory loaded yet. Hit <strong>Refresh (rebuild)</strong> above — or it'll refresh automatically when you Generate.</span>
           </div>}
-          <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>Select warehouse:</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 4 }}>Select warehouse:</div>
           <select className="morph-select" value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("cc-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
             <option value="">{csvWarehouses.length ? "— Select —" : "Loading…"}</option>
             {csvWarehouses.filter(function(w) { return String(w).toUpperCase().indexOf("EXP_") !== 0; }).map(function(w) { return <option key={w} value={w}>{w} ({(csvWhCounts[w] || 0).toLocaleString()} rows)</option>; })}
           </select>
 
           {isSftp && <div>
-            <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 8, marginTop: 20 }}>4. SFTP BOH Report CSV</div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>Upload the Fuze SFTP BOH report. Reported Qty = Initial Sales Qty On Hand − Sales Qty On Hold</div>
+            <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8, marginTop: 20 }}>4. SFTP BOH Report CSV</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Upload the Fuze SFTP BOH report. Reported Qty = Initial Sales Qty On Hand − Sales Qty On Hold</div>
             {sftpFile && sftpRows ? <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10 }}>
                 <span style={{ color: "#059669", fontSize: 13 }}>{"✓"} {sftpFile.name} — {sftpRows.length.toLocaleString()} items</span>
-                <button onClick={function() { setSftpFile(null); setSftpRows(null); }} style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
+                <button onClick={function() { setSftpFile(null); setSftpRows(null); }} style={{ background: "transparent", border: "none", color: "var(--text-faint,#9CA3AF)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
               </div>
             </div> : <DropZone accept=".csv" label="SFTP BOH Report" sublabel="Drop CSV or click to browse" icon="spreadsheet" color={TOOL_COLOR} onFiles={function(files) { handleSftpUpload(files[0]); }} />}
           </div>}
 
-          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 8, marginTop: 20, display: "flex", alignItems: "center", gap: 6 }}>{isSftp ? "5" : "4"}. TP-DOH Netstock File <span style={{ fontSize: 11, fontWeight: 400, color: "#9CA3AF" }}>(optional, resets daily)</span></div>
-          <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>Provides Daily Run Rate (Final FC units ÷ days in current month) for a second export. Reupload each day.</div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8, marginTop: 20, display: "flex", alignItems: "center", gap: 6 }}>{isSftp ? "5" : "4"}. TP-DOH Netstock File <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>(optional, resets daily)</span></div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Provides Daily Run Rate (Final FC units ÷ days in current month) for a second export. Reupload each day.</div>
           {dohRows && dohMeta ? <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(20,184,166,0.08)", border: "1px solid rgba(20,184,166,0.25)", borderRadius: 10 }}>
               <span style={{ color: TOOL_COLOR, fontSize: 13 }}>{"✓"} {dohMeta.name} — {dohMeta.count.toLocaleString()} items (loaded {dohMeta.date})</span>
-              <button onClick={function() { setDohRows(null); setDohMeta(null); try { localStorage.removeItem("tpdoh-cache-v2"); } catch (e) {} }} style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px", marginLeft: "auto" }}>{"×"}</button>
+              <button onClick={function() { setDohRows(null); setDohMeta(null); try { localStorage.removeItem("tpdoh-cache-v2"); } catch (e) {} }} style={{ background: "transparent", border: "none", color: "var(--text-faint,#9CA3AF)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px", marginLeft: "auto" }}>{"×"}</button>
             </div>
-            <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 6, paddingLeft: 4 }}>
+            <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 6, paddingLeft: 4 }}>
               UOM conversions: {
                 uomMapStatus === "idle" ? "not loaded (set Acumatica creds)" :
                 uomMapStatus === "loading" ? "loading..." :
@@ -3421,9 +3423,9 @@ function CycleCountTool(props) {
             {dohLoading && <p style={{ color: TOOL_COLOR, fontSize: 12, marginTop: 6 }}>Parsing...</p>}
           </div>}
 
-          <div style={{ fontSize: 14, color: "#374151", fontWeight: 600, marginBottom: 8, marginTop: 20, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8, marginTop: 20, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {isSftp ? "6" : "5"}. Stock Items <span style={{ fontSize: 11, fontWeight: 500, color: "#059669", background: "rgba(5,150,105,0.1)", padding: "2px 8px", borderRadius: 10 }}>auto-fetched</span>
-            {stockMeta && <span style={{ fontSize: 12, fontWeight: 400, color: "#6B7280" }}>{"— " + stockMeta.count.toLocaleString() + " items, last fetched " + stockMeta.date}</span>}
+            {stockMeta && <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted,#6B7280)" }}>{"— " + stockMeta.count.toLocaleString() + " items, last fetched " + stockMeta.date}</span>}
           </div>
         </div>
       </div>
@@ -3435,7 +3437,7 @@ function CycleCountTool(props) {
         {results.length > 0 && <button onClick={openAdjustmentConfirm} title="Create the adjustment directly in Acumatica, on hold (not released) for your review" style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "10px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>→ Create adjustment in Acumatica</button>}
         {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
         {results.length > 0 && dohRows && dohRows.length > 0 && getCheckRows().length > 0 && <button onClick={downloadDrrCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC check ({getCheckRows().length})</button>}
-        {results.length > 0 && <span style={{ fontSize: 12, color: "#6B7280" }}>{results.length} items</span>}
+        {results.length > 0 && <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{results.length} items</span>}
         {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { clearAll(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
       </div>
     </div>
@@ -3487,9 +3489,9 @@ function CycleCountTool(props) {
         setApprovals(u);
       }
       return <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 300px)" })}>
-        {hasDoh && flaggedCount > 0 && <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "rgba(220,38,38,0.04)", borderBottom: "1px solid rgba(220,38,38,0.15)", fontSize: 12, color: "#6B7280" }}>
+        {hasDoh && flaggedCount > 0 && <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "rgba(220,38,38,0.04)", borderBottom: "1px solid rgba(220,38,38,0.15)", fontSize: 12, color: "var(--text-muted,#6B7280)" }}>
           <span style={{ color: "#DC2626", fontWeight: 600 }}>{"⚠"} {flaggedCount} flagged ({"|"}DoS{"|"} {">"} 14 days or unknown DRR)</span>
-          <span style={{ color: "#9CA3AF" }}>{"·"}</span>
+          <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"·"}</span>
           <span>Check to approve for CC upload; leave unchecked to route to CC check.</span>
         </div>}
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
@@ -3519,16 +3521,16 @@ function CycleCountTool(props) {
             var dosDisplay = r.daysOfSupply == null ? "—" : (r.daysOfSupply > 0 ? "+" : "") + r.daysOfSupply.toFixed(1);
             var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "#374151");
             return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft }}>
-              {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "#D1D5DB" }}>{"—"}</span>}</td>}
+              {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
               <td style={Object.assign({}, S.td, { color: r.inventoryId.startsWith("GEN-") ? "#059669" : r.inventoryId.startsWith("UNV-") ? "#2563EB" : "#374151" })}>{r.inventoryId}</td>
               <td style={S.td}>{r.warehouse}</td>
               <td style={S.td}>{r.location}</td>
               <td style={S.td}>{r.uom}</td>
-              <td style={Object.assign({}, S.td, { color: "#6B7280" })}>{r.ndc}</td>
-              <td style={Object.assign({}, S.td, { color: "#6B7280" })}>{r.reportedQty.toFixed(1)}</td>
-              <td style={Object.assign({}, S.td, { color: "#6B7280" })}>{r.stockQty.toFixed(1)}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)" })}>{r.ndc}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)" })}>{r.reportedQty.toFixed(1)}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)" })}>{r.stockQty.toFixed(1)}</td>
               <td style={Object.assign({}, S.td, { color: r.quantity < 0 ? "#DC2626" : "#374151" })}>{r.quantity.toFixed(1)}</td>
-              {hasDoh && <td style={Object.assign({}, S.td, { color: "#6B7280", fontSize: 12 })}>{r.convertedDailyRunRate != null ? r.convertedDailyRunRate : "—"}</td>}
+              {hasDoh && <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)", fontSize: 12 })}>{r.convertedDailyRunRate != null ? r.convertedDailyRunRate : "—"}</td>}
               {hasDoh && <td style={Object.assign({}, S.td, { color: dosColor, fontWeight: r.isFlagged ? 600 : 400, fontSize: 12 })}>{dosDisplay}{r.flagReason === "no DRR" ? " (no DRR)" : ""}</td>}
             </tr>;
           })}</tbody>
@@ -3537,36 +3539,36 @@ function CycleCountTool(props) {
     })()}
 
     {adjConfirm && <div onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
-        <div style={{ fontSize: 17, fontWeight: 700, color: "#1F2937", marginBottom: 4 }}>Create inventory adjustment in Acumatica</div>
-        <div style={{ fontSize: 13, color: "#6B7280", marginBottom: 16 }}>This creates one adjustment <strong>on hold</strong> — saved in Acumatica but <strong>not released</strong>. Review and release it yourself.</div>
-        <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "12px 14px", fontSize: 13, color: "#374151", marginBottom: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Warehouse</span><span style={{ fontWeight: 600 }}>{adjConfirm.warehouse || "—"}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Description</span><span style={{ fontWeight: 600 }}>{adjConfirm.description}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Lines</span><span style={{ fontWeight: 600 }}>{adjConfirm.rows.length} ({adjConfirm.adds} add, {adjConfirm.removes} remove)</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Net qty change</span><span style={{ fontWeight: 600, color: adjConfirm.totalQty < 0 ? "#DC2626" : "#059669" }}>{adjConfirm.totalQty > 0 ? "+" : ""}{adjConfirm.totalQty}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "#6B7280" }}>Status on create</span><span style={{ fontWeight: 600, color: "#D97706" }}>On Hold (not released)</span></div>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 4 }}>Create inventory adjustment in Acumatica</div>
+        <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>This creates one adjustment <strong>on hold</strong> — saved in Acumatica but <strong>not released</strong>. Review and release it yourself.</div>
+        <div style={{ background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "12px 14px", fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Warehouse</span><span style={{ fontWeight: 600 }}>{adjConfirm.warehouse || "—"}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Description</span><span style={{ fontWeight: 600 }}>{adjConfirm.description}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Lines</span><span style={{ fontWeight: 600 }}>{adjConfirm.rows.length} ({adjConfirm.adds} add, {adjConfirm.removes} remove)</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Net qty change</span><span style={{ fontWeight: 600, color: adjConfirm.totalQty < 0 ? "#DC2626" : "#059669" }}>{adjConfirm.totalQty > 0 ? "+" : ""}{adjConfirm.totalQty}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Status on create</span><span style={{ fontWeight: 600, color: "#D97706" }}>On Hold (not released)</span></div>
         </div>
         {adjConfirm.warehouses && adjConfirm.warehouses.length > 1 && <div style={{ background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#B91C1C", marginBottom: 14 }}>{"⚠"} These rows span {adjConfirm.warehouses.length} warehouses ({adjConfirm.warehouses.join(", ")}). An adjustment is single-warehouse — all lines will post under <strong>{adjConfirm.warehouse}</strong>. Fix the data if that's wrong.</div>}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <button onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} disabled={adjSubmitting} style={{ background: "transparent", color: "#6B7280", border: "1px solid #E5E7EB", padding: "9px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>Cancel</button>
+          <button onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} disabled={adjSubmitting} style={{ background: "transparent", color: "var(--text-muted,#6B7280)", border: "1px solid var(--border,#E5E7EB)", padding: "9px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>Cancel</button>
           <button onClick={submitAdjustment} disabled={adjSubmitting} style={{ background: adjSubmitting ? "#9CA3AF" : "#047857", color: "#FFFFFF", border: "none", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>{adjSubmitting ? "Creating…" : "Create on hold"}</button>
         </div>
       </div>
     </div>}
 
     {adjResult && <div onClick={function() { setAdjResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
         {adjResult.ok ? <>
           <div style={{ fontSize: 17, fontWeight: 700, color: "#047857", marginBottom: 8 }}>✓ Adjustment created</div>
-          <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.7 }}>
+          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.7 }}>
             <div><strong>{adjResult.adjustment && adjResult.adjustment.refNbr ? adjResult.adjustment.refNbr : "(reference pending)"}</strong> — {adjResult.adjustment && adjResult.adjustment.description}</div>
             <div>{adjResult.adjustment && adjResult.adjustment.lineCount} lines, net qty {adjResult.adjustment && adjResult.adjustment.totalQty}</div>
             <div style={{ color: "#D97706", fontWeight: 600 }}>Status: On Hold — open it in Acumatica (Adjustments, IN303000) to review and release.</div>
           </div>
         </> : <>
           <div style={{ fontSize: 17, fontWeight: 700, color: "#DC2626", marginBottom: 8 }}>⚠ Adjustment failed</div>
-          <div style={{ fontSize: 13, color: "#374151", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. Nothing was created.</div>
+          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. Nothing was created.</div>
           {adjResult.errorDetails && adjResult.errorDetails.length > 0 && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.errorDetails.join("\n")}</div>}
           {!adjResult.errorDetails && (adjResult.error || adjResult.rawBody) && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.error || adjResult.rawBody}</div>}
         </>}
@@ -3621,8 +3623,8 @@ function POImportTool(props) {
     var steps = createProgress.steps || [];
     var allDone = steps.every(function(s) { return s.status === "done" || s.status === "skipped" || s.status === "failed"; });
     var anyFailed = steps.some(function(s) { return s.status === "failed"; });
-    return <div style={{ marginBottom: 16, border: "1px solid #E5E7EB", borderRadius: 8, padding: "14px 16px", background: "#FbFcFd" }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: "#1F2937", marginBottom: 10 }}>{allDone ? (anyFailed ? "Finished with issues" : "All steps complete") : "Working…"}</div>
+    return <div style={{ marginBottom: 16, border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "14px 16px", background: "#FbFcFd" }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 10 }}>{allDone ? (anyFailed ? "Finished with issues" : "All steps complete") : "Working…"}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
         {steps.map(function(s) {
           var icon, iconColor;
@@ -3630,7 +3632,7 @@ function POImportTool(props) {
           else if (s.status === "failed") { icon = "✕"; iconColor = "#DC2626"; }
           else if (s.status === "skipped") { icon = "–"; iconColor = "#9CA3AF"; }
           else if (s.status === "active") { icon = "spin"; iconColor = TOOL_COLOR; }
-          else { icon = "○"; iconColor = "#D1D5DB"; }
+          else { icon = "○"; iconColor = "var(--text-faint,#D1D5DB)"; }
           return <div key={s.id} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
             <div style={{ width: 18, height: 18, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 1 }}>
               {icon === "spin"
@@ -5177,20 +5179,20 @@ function POImportTool(props) {
   return (
     <div>
       <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-        {[["translator", "PO Translator"], ["check", "Price Check/Message"], ["netnew", "Net New" + ((netNewList && netNewList.length) ? " (" + netNewList.length + ")" : "")]].map(function(t) { var on = subTab === t[0]; return <button key={t[0]} onClick={function() { setSubTab(t[0]); }} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "#E5E7EB"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{t[1]}</button>; })}
+        {[["translator", "PO Translator"], ["check", "Price Check/Message"], ["netnew", "Net New" + ((netNewList && netNewList.length) ? " (" + netNewList.length + ")" : "")]].map(function(t) { var on = subTab === t[0]; return <button key={t[0]} onClick={function() { setSubTab(t[0]); }} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{t[1]}</button>; })}
       </div>
 
       {subTab === "check" && <div>
-        <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 20 }}>Look up a single generic by NDC or Mfr No (GEN- Inventory ID), see our average cost, and compare a quoted price per unit.</p>
+        <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 20 }}>Look up a single generic by NDC or Mfr No (GEN- Inventory ID), see our average cost, and compare a quoted price per unit.</p>
         <div style={S.card}>
-          <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 6 }}>Compare against</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, marginBottom: 6 }}>Compare against</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
             {[["default", "Company-wide (default)"], ["tp", "TP"], ["ggm", "GGM"], ["ct", "CareTria"]].map(function(s) {
               var on = pcSource === s[0];
-              return <button key={s[0]} onClick={function() { setPcSource(s[0]); if (pcResult && pcQuery.trim()) pcLookup(); }} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "#E5E7EB"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{s[1]}</button>;
+              return <button key={s[0]} onClick={function() { setPcSource(s[0]); if (pcResult && pcQuery.trim()) pcLookup(); }} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{s[1]}</button>;
             })}
           </div>
-          <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 8 }}>Search by NDC or Mfr No (GEN- Inventory ID)</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, marginBottom: 8 }}>Search by NDC or Mfr No (GEN- Inventory ID)</div>
           <div style={{ display: "flex", gap: 10 }}>
             <input value={pcQuery} onChange={function(e) { setPcQuery(e.target.value); }} onKeyDown={function(e) { if (e.key === "Enter") pcLookup(); }} placeholder="e.g. 27808-0266-01 or GEN-10192" style={Object.assign({}, S.inp, { flex: "1 1 320px", maxWidth: 420, padding: "10px 12px" })} />
             <button onClick={pcLookup} disabled={pcBusy} style={Object.assign({}, S.btn(), { padding: "10px 20px", opacity: pcBusy ? 0.7 : 1 })}>{pcBusy ? "Looking up…" : "Look up"}</button>
@@ -5209,21 +5211,21 @@ function POImportTool(props) {
                 return <span style={{ fontSize: 10.5, padding: "2px 8px", borderRadius: 10, background: fb ? "#FFFBEB" : "#EFF6FF", color: fb ? "#B45309" : "#2563EB", border: "1px solid " + (fb ? "#FCD34D" : "#DBEAFE"), fontWeight: 700 }}>{lbl}</span>;
               })()}
             </div>
-            <div style={{ fontSize: 14, color: "#1F2937", marginTop: 2 }}>{pcResult.description || "—"}</div>
-            <div style={{ fontSize: 12, color: "#9CA3AF", marginTop: 2 }}>{"NDC " + pcResult.ndc + "  ·  UOM " + (pcResult.uom || "—") + (pcResult.convFactor ? "  ·  " + pcResult.convFactor + " per pkg" : "")}</div>
+            <div style={{ fontSize: 14, color: "var(--text,#1F2937)", marginTop: 2 }}>{pcResult.description || "—"}</div>
+            <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)", marginTop: 2 }}>{"NDC " + pcResult.ndc + "  ·  UOM " + (pcResult.uom || "—") + (pcResult.convFactor ? "  ·  " + pcResult.convFactor + " per pkg" : "")}</div>
           </div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-            <div style={{ flex: 1, minWidth: 180, background: "#F8F9FB", borderRadius: 8, padding: "12px 16px" }}>
-              <div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Our avg cost / unit</div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{pcResult.avgCost != null ? "$" + pcResult.avgCost.toFixed(4) : "—"}</div>
+            <div style={{ flex: 1, minWidth: 180, background: "var(--panel-2,#F8F9FB)", borderRadius: 8, padding: "12px 16px" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Our avg cost / unit</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{pcResult.avgCost != null ? "$" + pcResult.avgCost.toFixed(4) : "—"}</div>
             </div>
-            {pcResult.avgCost != null && pcResult.convFactor && <div style={{ flex: 1, minWidth: 180, background: "#F8F9FB", borderRadius: 8, padding: "12px 16px" }}>
-              <div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>{"Our avg cost / " + (pcResult.uom || "pkg")}</div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{"$" + (pcResult.avgCost * pcResult.convFactor).toFixed(2)}</div>
+            {pcResult.avgCost != null && pcResult.convFactor && <div style={{ flex: 1, minWidth: 180, background: "var(--panel-2,#F8F9FB)", borderRadius: 8, padding: "12px 16px" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>{"Our avg cost / " + (pcResult.uom || "pkg")}</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{"$" + (pcResult.avgCost * pcResult.convFactor).toFixed(2)}</div>
             </div>}
           </div>
-          <div style={{ borderTop: "1px solid #F3F4F6", paddingTop: 16 }}>
-            <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 6 }}>Your price per unit (tablet)</div>
+          <div style={{ borderTop: "1px solid var(--border-soft,#F3F4F6)", paddingTop: 16 }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, marginBottom: 6 }}>Your price per unit (tablet)</div>
             <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
               <input type="number" step="0.0001" value={pcPrice} onChange={function(e) { setPcPrice(e.target.value); }} placeholder="0.0000" style={Object.assign({}, S.inp, { width: 160, padding: "10px 12px" })} />
               {(function() {
@@ -5234,7 +5236,7 @@ function POImportTool(props) {
                 var same = Math.abs(pct) < 0.05;
                 var color = same ? "#6B7280" : (pct > 0 ? "#DC2626" : "#059669");
                 var label = same ? "same as our cost" : (pct > 0 ? "more expensive" : "cheaper");
-                return <div style={{ fontSize: 14, color: color, fontWeight: 600 }}>{(pct > 0 ? "+" : "") + pct.toFixed(1) + "% " + label}<span style={{ color: "#9CA3AF", fontWeight: 400 }}>{"  (" + (diff >= 0 ? "+" : "") + "$" + diff.toFixed(4) + "/unit)"}</span></div>;
+                return <div style={{ fontSize: 14, color: color, fontWeight: 600 }}>{(pct > 0 ? "+" : "") + pct.toFixed(1) + "% " + label}<span style={{ color: "var(--text-faint,#9CA3AF)", fontWeight: 400 }}>{"  (" + (diff >= 0 ? "+" : "") + "$" + diff.toFixed(4) + "/unit)"}</span></div>;
               })()}
             </div>
           </div>
@@ -5242,14 +5244,14 @@ function POImportTool(props) {
 
         {/* Parsed-PO copy message: Inventory ID / NDC / Description / % Unit Cost */}
         <div style={{ marginTop: 24 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#1F2937", marginBottom: 6 }}>Parsed PO message</div>
-          <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 16 }}>Auto-compiled from parsed POs — only items <strong>at or above the Δ% Unit Cost Threshold</strong>. Copy the whole message, paste it where you need it, then click <strong>Done</strong> on each row once it's handled.</p>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 6 }}>Parsed PO message</div>
+          <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 16 }}>Auto-compiled from parsed POs — only items <strong>at or above the Δ% Unit Cost Threshold</strong>. Copy the whole message, paste it where you need it, then click <strong>Done</strong> on each row once it's handled.</p>
           {(!pcMsgList || pcMsgList.length === 0) ? (
-            <div style={{ padding: "32px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No parsed items yet. Parse a PO in the PO Translator and the lines show up here.</div>
+            <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No parsed items yet. Parse a PO in the PO Translator and the lines show up here.</div>
           ) : (function() {
             function fmtPct(d) { return d == null ? "" : (d > 0 ? "+" : "") + d + "%"; }
-            var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid #E5E7EB", whiteSpace: "nowrap" };
-            var td = { padding: "10px 14px", fontSize: 13, color: "#1F2937", borderBottom: "1px solid #F3F4F6", verticalAlign: "top" };
+            var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
+            var td = { padding: "10px 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
             // Group the message items by warehouse.
             var groups = {};
             pcMsgList.forEach(function(it) { var w = (it.warehouse || "Unspecified").trim() || "Unspecified"; if (!groups[w]) groups[w] = []; groups[w].push(it); });
@@ -5267,9 +5269,9 @@ function POImportTool(props) {
                     <span style={{ fontSize: 14, color: "#0C4A6E", fontWeight: 700 }}>{wh} <span style={{ fontWeight: 500, fontSize: 12 }}>· {items.length} item{items.length === 1 ? "" : "s"}</span></span>
                     <button onClick={function() { if (navigator.clipboard) { navigator.clipboard.writeText(combinedMsg).then(function() { toast("Copied " + wh + " message", "success"); }).catch(function() { toast("Copy failed", "error"); }); } }} style={{ padding: "8px 20px", borderRadius: 6, border: "1px solid " + TOOL_COLOR, background: TOOL_COLOR, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Copy message</button>
                   </div>
-                  <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, overflow: "hidden" }}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
-                      <thead><tr style={{ background: "#F9FAFB" }}>
+                  <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "hidden" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
+                      <thead><tr style={{ background: "var(--panel-2,#F9FAFB)" }}>
                         <th style={th}>Inventory ID</th>
                         <th style={th}>PO #</th>
                         <th style={th}>NDC</th>
@@ -5301,7 +5303,7 @@ function POImportTool(props) {
                 </div>;
               })}
               <div style={{ textAlign: "right" }}>
-                <button onClick={function() { savePcMsg([]); toast("Cleared all", "success"); }} style={{ padding: "8px 14px", borderRadius: 6, border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Clear all</button>
+                <button onClick={function() { savePcMsg([]); toast("Cleared all", "success"); }} style={{ padding: "8px 14px", borderRadius: 6, border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#fff)", color: "var(--text-muted,#6B7280)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Clear all</button>
               </div>
             </div>;
           })()}
@@ -5309,9 +5311,9 @@ function POImportTool(props) {
       </div>}
 
       {subTab === "netnew" && <div>
-        <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 16 }}>GEN- items found on the Acumatica <strong>Net New Item List</strong> when you parsed a PO. Copy the whole message, send it in Slack, then click <strong>Done</strong> on each row once it's handled.</p>
+        <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 16 }}>GEN- items found on the Acumatica <strong>Net New Item List</strong> when you parsed a PO. Copy the whole message, send it in Slack, then click <strong>Done</strong> on each row once it's handled.</p>
         {(!netNewList || netNewList.length === 0) ? (
-          <div style={{ padding: "32px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No net-new items flagged. Parse a PO with a brand-new GEN- item and it'll show up here.</div>
+          <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No net-new items flagged. Parse a PO with a brand-new GEN- item and it'll show up here.</div>
         ) : (() => {
           var sorted = netNewList.slice().sort(function(a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
           // Tab-separated rows (a header row + one row per item). Slack detects
@@ -5320,16 +5322,16 @@ function POImportTool(props) {
           var combinedMsg = ["Inventory ID\tNDC\tDescription"].concat(sorted.map(function(it) {
             return it.inventoryId + "\t" + (it.ndc || "") + "\t" + (it.description || "");
           })).join("\n");
-          var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid #E5E7EB", whiteSpace: "nowrap" };
-          var td = { padding: "10px 14px", fontSize: 13, color: "#1F2937", borderBottom: "1px solid #F3F4F6", verticalAlign: "top" };
+          var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
+          var td = { padding: "10px 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
           return <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, padding: "10px 14px", background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 10 }}>
               <span style={{ fontSize: 13, color: "#0C4A6E", fontWeight: 600 }}>{sorted.length} item{sorted.length === 1 ? "" : "s"} in this message</span>
               <button onClick={function() { if (navigator.clipboard) { navigator.clipboard.writeText(combinedMsg).then(function() { toast("Message copied — paste into Slack", "success"); }).catch(function() { toast("Copy failed", "error"); }); } }} style={{ padding: "8px 20px", borderRadius: 6, border: "1px solid " + TOOL_COLOR, background: TOOL_COLOR, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Copy message</button>
             </div>
-            <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, overflow: "hidden" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
-                <thead><tr style={{ background: "#F9FAFB" }}>
+            <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "hidden" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
+                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)" }}>
                   <th style={th}>Inventory ID</th>
                   <th style={th}>NDC</th>
                   <th style={th}>Description</th>
@@ -5354,55 +5356,55 @@ function POImportTool(props) {
       </div>}
 
       {subTab === "translator" && <>
-      <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 20 }}>Upload vendor PO PDFs to extract NDCs, then validate against Acumatica <strong>Generic Current NDCs</strong> OData to find GEN- Inventory IDs.</p>
+      <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 20 }}>Upload vendor PO PDFs to extract NDCs, then validate against Acumatica <strong>Generic Current NDCs</strong> OData to find GEN- Inventory IDs.</p>
 
       <div style={S.card}>
         <div style={{ marginBottom: 16 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500 }}>Vendor Type</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "#6B7280" }}>
-              <button onClick={function() { Promise.all([fetchNdcMap(true), fetchUomConversionMap(true), fetchPackSizeRefMap(true)]).then(function(r) { if (r && r[0]) toast("NDC + UOM + Pack Size maps refreshed from Acumatica"); }); }} disabled={ndcLoading} title="Force re-fetch the Generic NDCs, UOM conversion, and Pack Size Reference maps from Acumatica, bypassing cache. Use this after you've just added or changed a generic or its pack sizes in Acumatica." style={{ background: "transparent", border: "1px solid #E5E7EB", borderRadius: 6, padding: "5px 10px", fontSize: 11, color: TOOL_COLOR, cursor: ndcLoading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 5 }}>{ndcLoading ? "Refreshing…" : "↻ Refresh NDC map"}</button>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500 }}>Vendor Type</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "var(--text-muted,#6B7280)" }}>
+              <button onClick={function() { Promise.all([fetchNdcMap(true), fetchUomConversionMap(true), fetchPackSizeRefMap(true)]).then(function(r) { if (r && r[0]) toast("NDC + UOM + Pack Size maps refreshed from Acumatica"); }); }} disabled={ndcLoading} title="Force re-fetch the Generic NDCs, UOM conversion, and Pack Size Reference maps from Acumatica, bypassing cache. Use this after you've just added or changed a generic or its pack sizes in Acumatica." style={{ background: "transparent", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, padding: "5px 10px", fontSize: 11, color: TOOL_COLOR, cursor: ndcLoading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 5 }}>{ndcLoading ? "Refreshing…" : "↻ Refresh NDC map"}</button>
               <span style={{ fontWeight: 500 }}>{"Δ% Unit Cost Threshold"}</span>
-              <input type="number" min="1" step="1" value={flagThreshold} onChange={function(e) { updateFlagThreshold(e.target.value); }} style={{ width: 64, padding: "5px 8px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12, color: "#374151", outline: "none", textAlign: "center", fontFamily: "'Varela Round', sans-serif", background: "#F9FAFB" }} />
+              <input type="number" min="1" step="1" value={flagThreshold} onChange={function(e) { updateFlagThreshold(e.target.value); }} style={{ width: 64, padding: "5px 8px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, fontSize: 12, color: "var(--text-2,#374151)", outline: "none", textAlign: "center", fontFamily: "'Varela Round', sans-serif", background: "var(--panel-2,#F9FAFB)" }} />
               <span>%</span>
             </div>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
             {[["other", "Keysource / Anda / Bloodworth / TopRX"], ["mckesson", "McKesson"], ["ggm-crossovers", "GoGoMeds Crossovers"], ["caretria", "Caretria"]].map(function(v) {
               return <button key={v[0]} onClick={function() { switchVendor(v[0]); }}
-                style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (vendor === v[0] ? TOOL_COLOR : "#E5E7EB"), background: vendor === v[0] ? TOOL_COLOR + "20" : "transparent", color: vendor === v[0] ? TOOL_COLOR : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{v[1]}</button>;
+                style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (vendor === v[0] ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: vendor === v[0] ? TOOL_COLOR + "20" : "transparent", color: vendor === v[0] ? TOOL_COLOR : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{v[1]}</button>;
             })}
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: vendor === "mckesson" ? "1fr 1fr" : "1fr", gap: 16 }}>
           <div>
-            <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 6 }}>{vendor === "mckesson" ? "PO PDF" : "PO PDF(s)"}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, marginBottom: 6 }}>{vendor === "mckesson" ? "PO PDF" : "PO PDF(s)"}</div>
             {pdfs.length > 0 ? <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10 }}>
                 <span style={{ color: "#059669", fontSize: 12 }}>{"✓"} {pdfs.length} PDF{pdfs.length > 1 ? "s" : ""}: {pdfs.map(function(p) { return p.name; }).join(", ")}</span>
-                <button onClick={function() { setPdfs([]); }} style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
+                <button onClick={function() { setPdfs([]); }} style={{ background: "transparent", border: "none", color: "var(--text-faint,#9CA3AF)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
               </div>
             </div> : vendor === "mckesson" ? <DropZone accept=".pdf" label="PO PDF" sublabel="Drop 1 PDF" icon="pdf" color={TOOL_COLOR} onFiles={function(files) { handlePdfChange([files[0]]); }} /> : <DropZone accept=".pdf" multiple label="PO PDF(s)" sublabel="Drop PDFs or click to browse" icon="pdf" color={TOOL_COLOR} onFiles={handlePdfChange} />}
           </div>
           {vendor === "mckesson" && <div>
-            <div style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, marginBottom: 6 }}>McKesson Export CSV <InfoTip text="Have the WM download the order from the McKesson portal as CSV. Key columns: FilledNdcUpc, OrderQty, Est. Net Price." /></div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, marginBottom: 6 }}>McKesson Export CSV <InfoTip text="Have the WM download the order from the McKesson portal as CSV. Key columns: FilledNdcUpc, OrderQty, Est. Net Price." /></div>
             {mckFile && mckParsed ? <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10 }}>
                 <span style={{ color: "#059669", fontSize: 12 }}>{"✓"} {mckFile.name} — {mckParsed.length} items, {Object.keys(mckPortalPrices).length} prices</span>
-                <button onClick={function() { setMckFile(null); setMckParsed(null); setMckPortalPrices({}); }} style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
+                <button onClick={function() { setMckFile(null); setMckParsed(null); setMckPortalPrices({}); }} style={{ background: "transparent", border: "none", color: "var(--text-faint,#9CA3AF)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
               </div>
             </div> : <DropZone accept=".csv" label="McKesson Export CSV" sublabel="Drop CSV from McKesson portal" icon="spreadsheet" color={TOOL_COLOR} disabled={mckFileLoading} onFiles={handleMckFileUpload} />}
             {mckFileLoading && <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}><Spinner color={TOOL_COLOR} size={14} /><span style={{ fontSize: 12, color: TOOL_COLOR }}>Parsing CSV...</span></div>}
-            <div style={{ marginTop: 10, fontSize: 11, color: "#9CA3AF" }}>Or paste NDCs manually (one per line):</div>
+            <div style={{ marginTop: 10, fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>Or paste NDCs manually (one per line):</div>
             <textarea value={mckPaste} onChange={handleMckManualPaste} placeholder={"67877019710\n29300041001\n53746075101\n..."} rows={3} style={Object.assign({}, S.inp, { resize: "vertical", fontFamily: "monospace", fontSize: 12, marginTop: 4 })} />
           </div>}
         </div>
 
-        {vendor === "mckesson" && mckParsed && mckParsed.length > 0 && <div style={{ marginTop: 16, background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "10px 14px" }}>
-          <div style={{ fontSize: 11, color: "#6B7280", fontWeight: 600, textTransform: "uppercase", marginBottom: 6 }}>McKesson Items ({mckParsed.length}){Object.keys(mckPortalPrices).length > 0 && <span style={{ color: "#059669", fontWeight: 600, marginLeft: 8 }}>{"✓"} {Object.keys(mckPortalPrices).length} prices loaded</span>}</div>
-          <div style={{ maxHeight: 100, overflow: "auto", fontSize: 12, fontFamily: "monospace", color: "#6B7280" }}>
-            {mckParsed.map(function(pi, idx) { return <div key={idx} style={{ display: "flex", gap: 16 }}><span>{pi.ndc}</span>{mckPortalPrices[pi.ndc] != null && <span style={{ color: "#059669" }}>{"$" + mckPortalPrices[pi.ndc].toFixed(2)}</span>}{pi.qty && <span style={{ color: "#9CA3AF" }}>qty: {pi.qty}</span>}</div>; })}
+        {vendor === "mckesson" && mckParsed && mckParsed.length > 0 && <div style={{ marginTop: 16, background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "10px 14px" }}>
+          <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 600, textTransform: "uppercase", marginBottom: 6 }}>McKesson Items ({mckParsed.length}){Object.keys(mckPortalPrices).length > 0 && <span style={{ color: "#059669", fontWeight: 600, marginLeft: 8 }}>{"✓"} {Object.keys(mckPortalPrices).length} prices loaded</span>}</div>
+          <div style={{ maxHeight: 100, overflow: "auto", fontSize: 12, fontFamily: "monospace", color: "var(--text-muted,#6B7280)" }}>
+            {mckParsed.map(function(pi, idx) { return <div key={idx} style={{ display: "flex", gap: 16 }}><span>{pi.ndc}</span>{mckPortalPrices[pi.ndc] != null && <span style={{ color: "#059669" }}>{"$" + mckPortalPrices[pi.ndc].toFixed(2)}</span>}{pi.qty && <span style={{ color: "var(--text-faint,#9CA3AF)" }}>qty: {pi.qty}</span>}</div>; })}
           </div>
         </div>}
 
@@ -5434,17 +5436,17 @@ function POImportTool(props) {
 
       {results.length > 0 && <div>
         {/* File tabs for "other" vendor with multiple files */}
-        {perFileTabs && fileList.length > 1 && <div style={{ display: "flex", gap: 4, marginBottom: 16, background: "#FFFFFF", borderRadius: 10, padding: 3, border: "0.5px solid #E5E7EB", overflowX: "auto" }}>
+        {perFileTabs && fileList.length > 1 && <div style={{ display: "flex", gap: 4, marginBottom: 16, background: "var(--panel,#FFFFFF)", borderRadius: 10, padding: 3, border: "0.5px solid var(--border,#E5E7EB)", overflowX: "auto" }}>
           {fileList.map(function(f) { var isActive = activeFileTab === f.name; return <button key={f.name} onClick={function() { setActiveFileTab(f.name); }} style={{ padding: "8px 16px", borderRadius: 8, fontSize: 12, fontWeight: 500, border: "none", cursor: "pointer", transition: "all 0.15s", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6, background: isActive ? TOOL_COLOR : "transparent", color: isActive ? "#fff" : "#6B7280" }}>{f.name.replace(".pdf", "")}<span style={{ fontSize: 10, background: isActive ? "rgba(255,255,255,0.25)" : "rgba(100,116,139,0.15)", padding: "1px 6px", borderRadius: 4 }}>{f.count}</span></button>; })}
         </div>}
         <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
-          {(function() { var pos = {}; var vendors = {}; var whs = {}; activeResults.forEach(function(r) { if (r.poNumber) pos[r.poNumber] = 1; if (r.vendorSource) vendors[r.vendorSource] = 1; if (r.warehouse) whs[r.warehouse] = 1; }); var poList = Object.keys(pos); var vendorList = Object.keys(vendors); var whList = Object.keys(whs); function copyVal(val) { navigator.clipboard.writeText(val).then(function() { toast("Copied: " + val); }).catch(function() {}); } return <>{poList.length > 0 && <div onClick={function() { copyVal(poList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>PO #</div><div style={{ fontSize: 20, fontWeight: 700, color: TOOL_COLOR, marginTop: 4 }}>{poList.join(", ")}</div></div>}{vendorList.length > 0 && <div onClick={function() { copyVal(vendorList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Vendor</div><div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{vendorList.join(", ")}</div></div>}{whList.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Warehouse</div><div style={{ fontSize: 20, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{whList.join(", ")}</div></div>}</>; })()}
-          {(function() { var totalExt = 0; activeResults.forEach(function(r) { var eq = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty; var ep = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice; if (eq && ep) totalExt += Math.round(eq * ep * 100) / 100; else if (r.totalPrice) totalExt += r.totalPrice; }); var activeStated = null; if ((vendor === "other" || vendor === "caretria") && activeFileTab && statedAmounts[activeFileTab] != null) { var currentFiles = {}; results.forEach(function(r) { if (r.sourceFile) currentFiles[r.sourceFile] = 1; }); if (currentFiles[activeFileTab]) { activeStated = statedAmounts[activeFileTab]; } } var matches = activeStated != null ? Math.abs(totalExt - activeStated) < 0.02 : null; return <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Total Price</div><div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}><span style={{ fontSize: 20, fontWeight: 700, color: "#1F2937" }}>{"$" + totalExt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{matches === true && <span style={{ color: "#059669", fontSize: 16 }}>{"✓"}</span>}{matches === false && <span style={{ color: "#DC2626", fontSize: 11, fontWeight: 500 }}>{"✗ off $" + Math.abs(totalExt - activeStated).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}</div></div>; })()}
-          <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Total Items</div><div style={{ fontSize: 24, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{activeResults.length}</div></div>
-          <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>In OData</div><div style={{ fontSize: 24, fontWeight: 700, color: "#059669", marginTop: 4 }}>{foundCount}</div></div>
-          <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Not in OData</div><div style={{ fontSize: 24, fontWeight: 700, color: notFoundCount > 0 ? "#DC2626" : "#059669", marginTop: 4 }}>{notFoundCount}</div></div>
-          {vendor === "mckesson" && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Qty Edited</div><div style={{ fontSize: 24, fontWeight: 700, color: qtyMismatchCount > 0 ? "#D97706" : "#059669", marginTop: 4 }}>{qtyMismatchCount}</div></div>}
-          {mckWarnings.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>MCK Warnings</div><div style={{ fontSize: 24, fontWeight: 700, color: "#D97706", marginTop: 4 }}>{mckWarnings.length}</div></div>}
+          {(function() { var pos = {}; var vendors = {}; var whs = {}; activeResults.forEach(function(r) { if (r.poNumber) pos[r.poNumber] = 1; if (r.vendorSource) vendors[r.vendorSource] = 1; if (r.warehouse) whs[r.warehouse] = 1; }); var poList = Object.keys(pos); var vendorList = Object.keys(vendors); var whList = Object.keys(whs); function copyVal(val) { navigator.clipboard.writeText(val).then(function() { toast("Copied: " + val); }).catch(function() {}); } return <>{poList.length > 0 && <div onClick={function() { copyVal(poList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>PO #</div><div style={{ fontSize: 20, fontWeight: 700, color: TOOL_COLOR, marginTop: 4 }}>{poList.join(", ")}</div></div>}{vendorList.length > 0 && <div onClick={function() { copyVal(vendorList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Vendor</div><div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{vendorList.join(", ")}</div></div>}{whList.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Warehouse</div><div style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{whList.join(", ")}</div></div>}</>; })()}
+          {(function() { var totalExt = 0; activeResults.forEach(function(r) { var eq = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty; var ep = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice; if (eq && ep) totalExt += Math.round(eq * ep * 100) / 100; else if (r.totalPrice) totalExt += r.totalPrice; }); var activeStated = null; if ((vendor === "other" || vendor === "caretria") && activeFileTab && statedAmounts[activeFileTab] != null) { var currentFiles = {}; results.forEach(function(r) { if (r.sourceFile) currentFiles[r.sourceFile] = 1; }); if (currentFiles[activeFileTab]) { activeStated = statedAmounts[activeFileTab]; } } var matches = activeStated != null ? Math.abs(totalExt - activeStated) < 0.02 : null; return <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Total Price</div><div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}><span style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)" }}>{"$" + totalExt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{matches === true && <span style={{ color: "#059669", fontSize: 16 }}>{"✓"}</span>}{matches === false && <span style={{ color: "#DC2626", fontSize: 11, fontWeight: 500 }}>{"✗ off $" + Math.abs(totalExt - activeStated).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}</div></div>; })()}
+          <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Total Items</div><div style={{ fontSize: 24, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{activeResults.length}</div></div>
+          <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>In OData</div><div style={{ fontSize: 24, fontWeight: 700, color: "#059669", marginTop: 4 }}>{foundCount}</div></div>
+          <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Not in OData</div><div style={{ fontSize: 24, fontWeight: 700, color: notFoundCount > 0 ? "#DC2626" : "#059669", marginTop: 4 }}>{notFoundCount}</div></div>
+          {vendor === "mckesson" && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Qty Edited</div><div style={{ fontSize: 24, fontWeight: 700, color: qtyMismatchCount > 0 ? "#D97706" : "#059669", marginTop: 4 }}>{qtyMismatchCount}</div></div>}
+          {mckWarnings.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>MCK Warnings</div><div style={{ fontSize: 24, fontWeight: 700, color: "#D97706", marginTop: 4 }}>{mckWarnings.length}</div></div>}
         </div>
 
         {trackerAdded && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, padding: "10px 16px", marginBottom: 16 }}>
@@ -5452,7 +5454,7 @@ function POImportTool(props) {
           <button onClick={function() { setTrackerAdded(null); }} style={{ background: "transparent", border: "none", color: "#047857", fontSize: 16, cursor: "pointer", lineHeight: 1 }}>{"×"}</button>
         </div>}
         {(poStatusBusy || poStatus) && (function() {
-          if (poStatusBusy) return <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "10px 16px", marginBottom: 16, fontSize: 13, color: "#6B7280" }}><Spinner size={14} /> Checking tracker and Acumatica…</div>;
+          if (poStatusBusy) return <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "10px 16px", marginBottom: 16, fontSize: 13, color: "var(--text-muted,#6B7280)" }}><Spinner size={14} /> Checking tracker and Acumatica…</div>;
           var ov = poStatus.overall;
           var meta = {
             "new":          { bg: "#EFF6FF", bd: "#BFDBFE", fg: "#1D4ED8", icon: "✅", text: "New — not in Acumatica or on the tracker. Ready to create." },
@@ -5460,7 +5462,7 @@ function POImportTool(props) {
             "tracker-only": { bg: "#FFFBEB", bd: "#FDE68A", fg: "#B45309", icon: "📁", text: "On the tracker, not in Acumatica. Create in Acumatica only — tracker add is skipped." },
             "synced":       { bg: "#ECFDF5", bd: "#A7F3D0", fg: "#047857", icon: "✔️", text: "Fully synced — already in Acumatica and on the tracker. Nothing to do." },
             "mixed":        { bg: "#FFFBEB", bd: "#FDE68A", fg: "#B45309", icon: "⚠", text: "Mixed — these POs are in different states. See per-PO detail below; use Advanced to act selectively." }
-          }[ov] || { bg: "#F9FAFB", bd: "#E5E7EB", fg: "#374151", icon: "", text: "" };
+          }[ov] || { bg: "#F9FAFB", bd: "var(--border,#E5E7EB)", fg: "#374151", icon: "", text: "" };
           return <div style={{ background: meta.bg, border: "1px solid " + meta.bd, borderRadius: 8, padding: "10px 16px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: meta.fg }}>{meta.icon + " " + meta.text}</span>
@@ -5477,8 +5479,8 @@ function POImportTool(props) {
         })()}
 
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: "1px solid #E5E7EB" }}>
-            <span style={{ fontSize: 14, fontWeight: 600, color: "#1F2937" }}>Translation Results</span>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: "1px solid var(--border,#E5E7EB)" }}>
+            <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text,#1F2937)" }}>Translation Results</span>
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={reset} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}><IconTrash /> Clear</button>
               {perFileTabs && fileList.length > 1 && <button onClick={function() { downloadCSV(activeResults); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}><IconCSV /> Download Tab</button>}
@@ -5522,12 +5524,12 @@ function POImportTool(props) {
                 }
                 var lockCreate = didCreate; // for the Advanced "create only" item
                 return <>
-                  <button onClick={primary.fn} disabled={primary.disabled} title={primary.title || ""} style={{ background: primary.disabled ? "#D1D5DB" : "#047857", color: "#FFFFFF", border: "none", padding: "6px 14px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: primary.disabled ? "not-allowed" : "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>{primary.spin ? <><Spinner /> {primary.label}</> : primary.label}</button>
+                  <button onClick={primary.fn} disabled={primary.disabled} title={primary.title || ""} style={{ background: primary.disabled ? "var(--text-faint,#D1D5DB)" : "#047857", color: "#FFFFFF", border: "none", padding: "6px 14px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: primary.disabled ? "not-allowed" : "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>{primary.spin ? <><Spinner /> {primary.label}</> : primary.label}</button>
                   <div style={{ position: "relative", display: "inline-block" }}>
-                    <button onClick={function() { setShowAdvanced(!showAdvanced); }} title="Individual actions" style={{ background: "transparent", color: "#6B7280", border: "1px solid #E5E7EB", padding: "6px 10px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Advanced {showAdvanced ? "▴" : "▾"}</button>
-                    {showAdvanced && <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.12)", padding: 6, zIndex: 50, minWidth: 220 }}>
-                      <button onClick={function() { setShowAdvanced(false); openTrackerPreview(); }} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "8px 10px", fontSize: 12, color: "#374151", cursor: "pointer", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>Add to tracker (preview first)</button>
-                      <button onClick={function() { setShowAdvanced(false); addToTracker(allowRefsFromState()); }} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "8px 10px", fontSize: 12, color: "#374151", cursor: "pointer", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>Add to tracker (skip duplicates)</button>
+                    <button onClick={function() { setShowAdvanced(!showAdvanced); }} title="Individual actions" style={{ background: "transparent", color: "var(--text-muted,#6B7280)", border: "1px solid var(--border,#E5E7EB)", padding: "6px 10px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Advanced {showAdvanced ? "▴" : "▾"}</button>
+                    {showAdvanced && <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.12)", padding: 6, zIndex: 50, minWidth: 220 }}>
+                      <button onClick={function() { setShowAdvanced(false); openTrackerPreview(); }} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "8px 10px", fontSize: 12, color: "var(--text-2,#374151)", cursor: "pointer", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>Add to tracker (preview first)</button>
+                      <button onClick={function() { setShowAdvanced(false); addToTracker(allowRefsFromState()); }} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "8px 10px", fontSize: 12, color: "var(--text-2,#374151)", cursor: "pointer", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>Add to tracker (skip duplicates)</button>
                       <button onClick={function() { if (lockCreate) return; setShowAdvanced(false); onCreatePOsClick(); }} disabled={!ok || lockCreate} title={lockCreate ? "Already created this batch" : ""} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "8px 10px", fontSize: 12, color: (ok && !lockCreate) ? "#374151" : "#9CA3AF", cursor: (ok && !lockCreate) ? "pointer" : "not-allowed", borderRadius: 6, fontFamily: "'Varela Round', sans-serif" }}>Create in Acumatica only</button>
                     </div>}
                   </div>
@@ -5588,7 +5590,7 @@ function POImportTool(props) {
                     <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap", color: hasAvg ? "#374151" : "#9CA3AF" })}>{avgPerPkg != null ? "$" + avgPerPkg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : (noConv ? "—" : "—")}</td>
                     <td style={pctTdStyle}>
                       {noConv ? <span title="No UOM conversion in Acumatica for this item — add it so unit cost can be compared" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#FEF3C7", color: "#92400E", padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.2, border: "1px solid #FCD34D" }}>{"⚠ No UOM conv"}</span>
-                        : pct == null ? <span style={{ color: "#9CA3AF" }}>{"—"}</span>
+                        : pct == null ? <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"—"}</span>
                         : isFlag ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#DC2626", color: "#FFFFFF", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, letterSpacing: 0.3, boxShadow: "0 1px 2px rgba(220,38,38,0.3)" }}>{"⚠ +" + pct.toFixed(1) + "%"}</span>
                         : <span style={{ color: pctColor, fontWeight: pct >= 20 ? 600 : 400 }}>{(pct > 0 ? "+" : "") + pct.toFixed(1) + "%"}</span>}
                     </td>
@@ -5606,36 +5608,36 @@ function POImportTool(props) {
         var blockedList = acuCreateConfirm.blocked || [];
         var grandTotal = posList.reduce(function(s, p) { return s + (p.orderTotal || 0); }, 0);
         return <div onClick={function() { setAcuCreateConfirm(null); }} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 8, padding: 24, width: "min(720px, 92vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginBottom: 8 }}>Create {posList.length} PO{posList.length === 1 ? "" : "s"} in Acumatica?</div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 16 }}>One PO per PDF will be created with Hold:false (Open) and the values shown below. Stops on first failure.</div>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 8, padding: 24, width: "min(720px, 92vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 8 }}>Create {posList.length} PO{posList.length === 1 ? "" : "s"} in Acumatica?</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>One PO per PDF will be created with Hold:false (Open) and the values shown below. Stops on first failure.</div>
             {vendor === "ggm-crossovers" && <div style={{ fontSize: 12, color: "#6D28D9", background: "rgba(124,58,237,0.06)", border: "1px solid rgba(124,58,237,0.18)", borderRadius: 6, padding: "8px 10px", marginBottom: 16 }}>{"→"} After each Bloodworth PO is created, the matching dummy PO (Vetcove Generics {"·"} On Hold {"·"} same GGM warehouse) is found and deleted. If zero or more than one dummy matches, it's left untouched and flagged.</div>}
 
-            {posList.length > 0 && <div style={{ border: "1px solid #E5E7EB", borderRadius: 6, overflow: "hidden", marginBottom: blockedList.length > 0 ? 12 : 16 }}>
+            {posList.length > 0 && <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, overflow: "hidden", marginBottom: blockedList.length > 0 ? 12 : 16 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead><tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>File</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Vendor</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Description</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Vendor Ref</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Warehouse</th>
-                  <th style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "#6B7280" }}>Lines</th>
-                  <th style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "#6B7280" }}>Total</th>
+                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", borderBottom: "1px solid var(--border,#E5E7EB)" }}>
+                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>File</th>
+                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor</th>
+                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Description</th>
+                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor Ref</th>
+                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Warehouse</th>
+                  <th style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Lines</th>
+                  <th style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Total</th>
                 </tr></thead>
                 <tbody>{posList.map(function(p, i) {
                   return <tr key={i} style={{ borderBottom: i < posList.length - 1 ? "1px solid #F3F4F6" : "none" }}>
-                    <td style={{ padding: "8px 10px", color: "#374151", fontSize: 11 }}>{(p.file || "").split("/").pop()}</td>
-                    <td style={{ padding: "8px 10px", color: "#374151" }}>{p.vendorId}</td>
+                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", fontSize: 11 }}>{(p.file || "").split("/").pop()}</td>
+                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)" }}>{p.vendorId}</td>
                     <td style={{ padding: "8px 10px", color: p.description ? "#374151" : "#9CA3AF", fontStyle: p.description ? "normal" : "italic" }}>{p.description || "(blank)"}</td>
-                    <td style={{ padding: "8px 10px", color: "#374151", fontFamily: "monospace" }}>{p.vendorRef}</td>
-                    <td style={{ padding: "8px 10px", color: "#374151" }}>{p.location}</td>
-                    <td style={{ padding: "8px 10px", color: "#374151", textAlign: "right" }}>{p.lineCount}</td>
-                    <td style={{ padding: "8px 10px", color: "#374151", textAlign: "right" }}>${(p.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{p.vendorRef}</td>
+                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)" }}>{p.location}</td>
+                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{p.lineCount}</td>
+                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>${(p.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>;
                 })}</tbody>
-                <tfoot><tr style={{ background: "#F9FAFB", borderTop: "1px solid #E5E7EB" }}>
-                  <td colSpan={6} style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "#6B7280" }}>Grand total:</td>
-                  <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color: "#1F2937" }}>${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <tfoot><tr style={{ background: "var(--panel-2,#F9FAFB)", borderTop: "1px solid var(--border,#E5E7EB)" }}>
+                  <td colSpan={6} style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Grand total:</td>
+                  <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color: "var(--text,#1F2937)" }}>${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr></tfoot>
               </table>
             </div>}
@@ -5643,7 +5645,7 @@ function POImportTool(props) {
             {blockedList.length > 0 && <div style={{ background: "rgba(220,38,38,0.04)", border: "1px solid rgba(220,38,38,0.15)", borderRadius: 6, padding: 12, marginBottom: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: "#DC2626", marginBottom: 6 }}>{"⚠"} {blockedList.length} file{blockedList.length === 1 ? "" : "s"} blocked (will not be created):</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{blockedList.map(function(b, i) {
-                return <div key={i} style={{ fontSize: 11, color: "#6B7280" }}><span style={{ fontFamily: "monospace", color: "#374151" }}>{(b.file || "").split("/").pop()}</span>: {b.reason}</div>;
+                return <div key={i} style={{ fontSize: 11, color: "var(--text-muted,#6B7280)" }}><span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{(b.file || "").split("/").pop()}</span>: {b.reason}</div>;
               })}</div>
             </div>}
 
@@ -5669,21 +5671,21 @@ function POImportTool(props) {
         var notAttempted = failure ? requested.slice(failure.poIndex + 1) : [];
         var trackerOnly = data.trackerOnly === true;
         return <div onClick={function() { setAcuCreateResult(null); setDummyDelete(null); setCreateProgress(null); }} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 8, padding: 24, width: "min(720px, 92vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 8, padding: 24, width: "min(720px, 92vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: (allOk || trackerOnly) ? "#047857" : "#DC2626", marginBottom: 8 }}>{trackerOnly ? "✓ Tracker updated" : allOk ? "✓ All POs created" : alreadyExists ? "⚠ Already in Acumatica — nothing created" : "⚠ Stopped on failure"}</div>
-            {!alreadyExists && !trackerOnly && <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 16 }}>{succeeded.length} created, {failure ? "1 failed" : "0 failed"}{notAttempted.length > 0 ? ", " + notAttempted.length + " not attempted" : ""}</div>}
+            {!alreadyExists && !trackerOnly && <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>{succeeded.length} created, {failure ? "1 failed" : "0 failed"}{notAttempted.length > 0 ? ", " + notAttempted.length + " not attempted" : ""}</div>}
 
             {renderProgressSteps(TOOL_COLOR)}
 
             {alreadyExists && <div style={{ background: "rgba(180,83,9,0.06)", border: "1px solid rgba(180,83,9,0.25)", borderRadius: 6, padding: 12, marginBottom: 16 }}>
-              <div style={{ fontSize: 13, color: "#374151", marginBottom: 10 }}>These POs already exist in Acumatica, so nothing was created. You can still add them to the receiving tracker below (any already on the tracker are skipped).</div>
+              <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 10 }}>These POs already exist in Acumatica, so nothing was created. You can still add them to the receiving tracker below (any already on the tracker are skipped).</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {alreadyExists.map(function(e, i) {
-                  return <div key={i} style={{ fontSize: 12, background: "#FFFFFF", border: "1px solid #FED7AA", borderRadius: 6, padding: "8px 10px" }}>
-                    <span style={{ fontFamily: "monospace", fontWeight: 600, color: "#1F2937" }}>{e.vendorRef}</span>
-                    <span style={{ color: "#6B7280" }}>{" → exists as "}</span>
+                  return <div key={i} style={{ fontSize: 12, background: "var(--panel,#FFFFFF)", border: "1px solid #FED7AA", borderRadius: 6, padding: "8px 10px" }}>
+                    <span style={{ fontFamily: "monospace", fontWeight: 600, color: "var(--text,#1F2937)" }}>{e.vendorRef}</span>
+                    <span style={{ color: "var(--text-muted,#6B7280)" }}>{" → exists as "}</span>
                     <span style={{ fontFamily: "monospace", fontWeight: 600, color: "#B45309" }}>{e.orderNbr || "PO"}</span>
-                    {e.status ? <span style={{ color: "#6B7280" }}>{" (" + e.status + ")"}</span> : null}
+                    {e.status ? <span style={{ color: "var(--text-muted,#6B7280)" }}>{" (" + e.status + ")"}</span> : null}
                   </div>;
                 })}
               </div>
@@ -5691,22 +5693,22 @@ function POImportTool(props) {
 
             {succeeded.length > 0 && <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "#047857", marginBottom: 8 }}>Created in Acumatica:</div>
-              <div style={{ border: "1px solid #E5E7EB", borderRadius: 6, overflow: "hidden" }}>
+              <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, overflow: "hidden" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                  <thead><tr style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}>
-                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Order Nbr</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Vendor Ref</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Description</th>
-                    <th style={{ padding: "6px 10px", textAlign: "right", fontWeight: 600, color: "#6B7280" }}>Lines</th>
-                    <th style={{ padding: "6px 10px", textAlign: "right", fontWeight: 600, color: "#6B7280" }}>Total</th>
+                  <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", borderBottom: "1px solid var(--border,#E5E7EB)" }}>
+                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Order Nbr</th>
+                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor Ref</th>
+                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Description</th>
+                    <th style={{ padding: "6px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Lines</th>
+                    <th style={{ padding: "6px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Total</th>
                   </tr></thead>
                   <tbody>{succeeded.map(function(s, i) {
                     return <tr key={i} style={{ borderBottom: i < succeeded.length - 1 ? "1px solid #F3F4F6" : "none" }}>
-                      <td style={{ padding: "6px 10px", color: "#1F2937", fontWeight: 600, fontFamily: "monospace" }}>{s.orderNbr || "?"}</td>
-                      <td style={{ padding: "6px 10px", color: "#374151", fontFamily: "monospace" }}>{s.vendorRef}</td>
+                      <td style={{ padding: "6px 10px", color: "var(--text,#1F2937)", fontWeight: 600, fontFamily: "monospace" }}>{s.orderNbr || "?"}</td>
+                      <td style={{ padding: "6px 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{s.vendorRef}</td>
                       <td style={{ padding: "6px 10px", color: s.description ? "#374151" : "#9CA3AF", fontStyle: s.description ? "normal" : "italic" }}>{s.description || "(blank)"}</td>
-                      <td style={{ padding: "6px 10px", color: "#374151", textAlign: "right" }}>{s.lineCount}</td>
-                      <td style={{ padding: "6px 10px", color: "#374151", textAlign: "right" }}>${(s.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: "6px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{s.lineCount}</td>
+                      <td style={{ padding: "6px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>${(s.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     </tr>;
                   })}</tbody>
                 </table>
@@ -5714,32 +5716,32 @@ function POImportTool(props) {
             </div>}
 
             {dummyDelete && <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 8 }}>Dummy PO cleanup:</div>
-              {dummyDelete.loading ? <div style={{ fontSize: 12, color: "#6B7280", display: "flex", alignItems: "center", gap: 6 }}><Spinner /> Finding and deleting dummy PO(s)...</div> :
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 8 }}>Dummy PO cleanup:</div>
+              {dummyDelete.loading ? <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", display: "flex", alignItems: "center", gap: 6 }}><Spinner /> Finding and deleting dummy PO(s)...</div> :
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {(((dummyDelete.data || {}).results) || []).map(function(r, i) {
                     var good = r.deleted;
                     return <div key={i} style={{ fontSize: 12, border: "1px solid " + (good ? "rgba(4,120,87,0.25)" : "rgba(220,38,38,0.25)"), background: good ? "rgba(4,120,87,0.05)" : "rgba(220,38,38,0.04)", borderRadius: 6, padding: "8px 10px" }}>
-                      <div><span style={{ fontWeight: 600, color: good ? "#047857" : "#DC2626" }}>{good ? "✓ Deleted" : "⚠ Not deleted"}</span><span style={{ color: "#6B7280" }}>{" · "}{r.vendorId} {"·"} {r.warehouse}{r.orderNbr ? " · " : ""}</span>{r.orderNbr ? <span style={{ fontFamily: "monospace", color: "#1F2937", fontWeight: 600 }}>{r.orderNbr}</span> : null}</div>
-                      {r.error ? <div style={{ color: "#6B7280", marginTop: 3 }}>{r.error}</div> : null}
+                      <div><span style={{ fontWeight: 600, color: good ? "#047857" : "#DC2626" }}>{good ? "✓ Deleted" : "⚠ Not deleted"}</span><span style={{ color: "var(--text-muted,#6B7280)" }}>{" · "}{r.vendorId} {"·"} {r.warehouse}{r.orderNbr ? " · " : ""}</span>{r.orderNbr ? <span style={{ fontFamily: "monospace", color: "var(--text,#1F2937)", fontWeight: 600 }}>{r.orderNbr}</span> : null}</div>
+                      {r.error ? <div style={{ color: "var(--text-muted,#6B7280)", marginTop: 3 }}>{r.error}</div> : null}
                       {r.hint ? <div style={{ color: "#B45309", marginTop: 2 }}>{r.hint}</div> : null}
-                      {r.candidates ? <div style={{ color: "#6B7280", marginTop: 2 }}>Candidates: {r.candidates.map(function(c) { return c.orderNbr; }).join(", ")}</div> : null}
+                      {r.candidates ? <div style={{ color: "var(--text-muted,#6B7280)", marginTop: 2 }}>Candidates: {r.candidates.map(function(c) { return c.orderNbr; }).join(", ")}</div> : null}
                     </div>;
                   })}
-                  {(((dummyDelete.data || {}).results) || []).length === 0 && <div style={{ fontSize: 12, color: "#6B7280" }}>{(dummyDelete.data && dummyDelete.data.error) || "No dummy targets."}</div>}
+                  {(((dummyDelete.data || {}).results) || []).length === 0 && <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{(dummyDelete.data && dummyDelete.data.error) || "No dummy targets."}</div>}
                 </div>}
             </div>}
 
             {succeeded.length > 0 && <div style={{ marginBottom: 16 }}>
-              <button onClick={function() { setNdcSecOpen(!ndcSecOpen); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 8, fontFamily: "'Varela Round', sans-serif" }}>
+              <button onClick={function() { setNdcSecOpen(!ndcSecOpen); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 8, fontFamily: "'Varela Round', sans-serif" }}>
                 <span style={{ fontSize: 10, transform: ndcSecOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>{"▶"}</span>
                 Line NDCs (Alternate ID) as created
               </button>
               {ndcSecOpen && succeeded.map(function(s, si) {
                 var lr = s.lineResults || [];
-                return <div key={si} style={{ marginBottom: 10, border: "1px solid #E5E7EB", borderRadius: 6, overflow: "hidden" }}>
-                  <div style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB", padding: "6px 10px", fontSize: 11, color: "#6B7280" }}>
-                    <span style={{ fontFamily: "monospace", color: "#1F2937", fontWeight: 600 }}>{s.orderNbr}</span>
+                return <div key={si} style={{ marginBottom: 10, border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, overflow: "hidden" }}>
+                  <div style={{ background: "var(--panel-2,#F9FAFB)", borderBottom: "1px solid var(--border,#E5E7EB)", padding: "6px 10px", fontSize: 11, color: "var(--text-muted,#6B7280)" }}>
+                    <span style={{ fontFamily: "monospace", color: "var(--text,#1F2937)", fontWeight: 600 }}>{s.orderNbr}</span>
                     {" · keyed by "}<span style={{ color: s.method === "both" ? "#047857" : "#B45309", fontWeight: 600 }}>{s.method === "both" ? "Inventory ID + NDC" : "Inventory ID"}</span>
                     {s.createAltError ? <span style={{ color: "#B45309" }}>{" · NDC-in-create rejected, used Inventory ID only"}</span> : null}
                   </div>
@@ -5749,16 +5751,16 @@ function POImportTool(props) {
                       : (s.createAltError.rawBody || s.createAltError.reason || "")}
                   </div>}
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                    <thead><tr style={{ background: "#FFFFFF", borderBottom: "1px solid #F3F4F6" }}>
-                      <th style={{ padding: "4px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Inventory ID</th>
-                      <th style={{ padding: "4px 10px", textAlign: "left", fontWeight: 600, color: "#6B7280" }}>Alternate ID (NDC)</th>
-                      <th style={{ padding: "4px 10px", textAlign: "right", fontWeight: 600, color: "#6B7280" }}>Qty</th>
+                    <thead><tr style={{ background: "var(--panel,#FFFFFF)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
+                      <th style={{ padding: "4px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Inventory ID</th>
+                      <th style={{ padding: "4px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Alternate ID (NDC)</th>
+                      <th style={{ padding: "4px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Qty</th>
                     </tr></thead>
                     <tbody>{lr.map(function(l, li) {
                       return <tr key={li} style={{ borderBottom: li < lr.length - 1 ? "1px solid #F9FAFB" : "none" }}>
-                        <td style={{ padding: "4px 10px", color: "#374151", fontFamily: "monospace" }}>{l.inventoryID || "—"}</td>
-                        <td style={{ padding: "4px 10px", color: "#374151", fontFamily: "monospace" }}>{l.alternateID || "—"}</td>
-                        <td style={{ padding: "4px 10px", color: "#374151", textAlign: "right" }}>{l.orderQty}</td>
+                        <td style={{ padding: "4px 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{l.inventoryID || "—"}</td>
+                        <td style={{ padding: "4px 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{l.alternateID || "—"}</td>
+                        <td style={{ padding: "4px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{l.orderQty}</td>
                       </tr>;
                     })}</tbody>
                   </table>
@@ -5768,25 +5770,25 @@ function POImportTool(props) {
 
             {failure && <div style={{ background: "rgba(220,38,38,0.04)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 6, padding: 12, marginBottom: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "#DC2626", marginBottom: 6 }}>Failed PO #{failure.poIndex + 1}:</div>
-              <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 8 }}>
-                <div>Vendor Ref: <span style={{ fontFamily: "monospace", color: "#374151" }}>{failure.vendorRef}</span>{failureRequested ? <> {"·"} File: <span style={{ fontFamily: "monospace", color: "#374151" }}>{(failureRequested.file || "").split("/").pop()}</span></> : null}</div>
-                <div>Stage: <span style={{ color: "#374151" }}>{failure.stage}</span>{failure.status ? <> {"·"} HTTP {failure.status}</> : null}</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", marginBottom: 8 }}>
+                <div>Vendor Ref: <span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{failure.vendorRef}</span>{failureRequested ? <> {"·"} File: <span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{(failureRequested.file || "").split("/").pop()}</span></> : null}</div>
+                <div>Stage: <span style={{ color: "var(--text-2,#374151)" }}>{failure.stage}</span>{failure.status ? <> {"·"} HTTP {failure.status}</> : null}</div>
               </div>
-              {failure.errorDetails && failure.errorDetails.length > 0 && <div style={{ background: "#FFFFFF", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 11, color: "#7F1D1D" }}>
+              {failure.errorDetails && failure.errorDetails.length > 0 && <div style={{ background: "var(--panel,#FFFFFF)", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 11, color: "#7F1D1D" }}>
                 {failure.errorDetails.map(function(e, i) {
                   return <div key={i} style={{ marginBottom: i < failure.errorDetails.length - 1 ? 4 : 0 }}>{e.field ? <span style={{ fontFamily: "monospace", marginRight: 6 }}>{e.field}:</span> : null}{e.message}</div>;
                 })}
               </div>}
-              {(!failure.errorDetails || failure.errorDetails.length === 0) && failure.rawBody && <pre style={{ background: "#FFFFFF", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 10, color: "#7F1D1D", maxHeight: 200, overflow: "auto", margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{failure.rawBody}</pre>}
+              {(!failure.errorDetails || failure.errorDetails.length === 0) && failure.rawBody && <pre style={{ background: "var(--panel,#FFFFFF)", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 10, color: "#7F1D1D", maxHeight: 200, overflow: "auto", margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{failure.rawBody}</pre>}
             </div>}
 
-            {notAttempted.length > 0 && <div style={{ background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 6, padding: 12, marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Not attempted ({notAttempted.length}):</div>
-              <div style={{ fontSize: 11, color: "#6B7280" }}>{notAttempted.map(function(p, i) { return <span key={i} style={{ fontFamily: "monospace", marginRight: 12 }}>{p.vendorRef}</span>; })}</div>
+            {notAttempted.length > 0 && <div style={{ background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, padding: 12, marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Not attempted ({notAttempted.length}):</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)" }}>{notAttempted.map(function(p, i) { return <span key={i} style={{ fontFamily: "monospace", marginRight: 12 }}>{p.vendorRef}</span>; })}</div>
             </div>}
 
             {batchDone && batchDone.tracker && <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 8 }}>Tracker:</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 8 }}>Tracker:</div>
               {batchDone.tracker.ok
                 ? <div style={{ background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 6, padding: "8px 12px", fontSize: 12, color: "#047857" }}>
                     {batchDone.tracker.count > 0
@@ -5810,18 +5812,18 @@ function POImportTool(props) {
       })()}
 
       {trackerPreview && <div onClick={function() { if (!trackerBusy) setTrackerPreview(null); }} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100 }}>
-        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#FFFFFF", borderRadius: 8, padding: 24, width: "min(860px, 94vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginBottom: 4 }}>Add to tracker</div>
-          <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 16 }}>Review the rows, then confirm to append them to the bottom of each tab. Nothing existing is overwritten, and it lands correctly even if the sheet is filtered.{trackerPreview.unmapped ? "  ·  " + trackerPreview.unmapped + " line(s) skipped — warehouse not mapped to a tracker tab." : ""}</div>
+        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 8, padding: 24, width: "min(860px, 94vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 4 }}>Add to tracker</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>Review the rows, then confirm to append them to the bottom of each tab. Nothing existing is overwritten, and it lands correctly even if the sheet is filtered.{trackerPreview.unmapped ? "  ·  " + trackerPreview.unmapped + " line(s) skipped — warehouse not mapped to a tracker tab." : ""}</div>
           {trackerPreview.targets.map(function(t, ti) {
             return <div key={ti} style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 6 }}>{t.tab} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{"· " + t.rows.length + " row" + (t.rows.length === 1 ? "" : "s")}</span></div>
-              <div style={{ border: "1px solid #E5E7EB", borderRadius: 6, overflow: "auto", maxHeight: 240 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 6 }}>{t.tab} <span style={{ color: "var(--text-faint,#9CA3AF)", fontWeight: 400 }}>{"· " + t.rows.length + " row" + (t.rows.length === 1 ? "" : "s")}</span></div>
+              <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, overflow: "auto", maxHeight: 240 }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-                  <thead><tr style={{ background: "#F9FAFB" }}>{["Supplier", "NDC", "Product Description", "Pkg Size", "Pkg Qty", "Expected BOH", "PO No.", "Order Date"].map(function(h) { return <th key={h} style={{ padding: "5px 8px", textAlign: "left", color: "#6B7280", fontWeight: 600, whiteSpace: "nowrap", position: "sticky", top: 0, background: "#F9FAFB" }}>{h}</th>; })}</tr></thead>
+                  <thead><tr style={{ background: "var(--panel-2,#F9FAFB)" }}>{["Supplier", "NDC", "Product Description", "Pkg Size", "Pkg Qty", "Expected BOH", "PO No.", "Order Date"].map(function(h) { return <th key={h} style={{ padding: "5px 8px", textAlign: "left", color: "var(--text-muted,#6B7280)", fontWeight: 600, whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)" }}>{h}</th>; })}</tr></thead>
                   <tbody>{t.rows.map(function(row, ri) {
-                    return <tr key={ri} style={{ borderTop: "1px solid #F3F4F6" }}>{row.map(function(cell, ci) {
-                      return <td key={ci} style={{ padding: "5px 8px", color: "#374151", whiteSpace: "nowrap", maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", fontStyle: ci === 5 ? "italic" : "normal", color: ci === 5 ? "#9CA3AF" : "#374151" }}>{ci === 5 ? "= Pkg Size × Pkg Qty" : String(cell)}</td>;
+                    return <tr key={ri} style={{ borderTop: "1px solid var(--border-soft,#F3F4F6)" }}>{row.map(function(cell, ci) {
+                      return <td key={ci} style={{ padding: "5px 8px", color: "var(--text-2,#374151)", whiteSpace: "nowrap", maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", fontStyle: ci === 5 ? "italic" : "normal", color: ci === 5 ? "#9CA3AF" : "#374151" }}>{ci === 5 ? "= Pkg Size × Pkg Qty" : String(cell)}</td>;
                     })}</tr>;
                   })}</tbody>
                 </table>
@@ -6162,42 +6164,42 @@ function HillsTracker(props) {
 
   return <div>
     {hpConfirm && <div onClick={function() { setHpConfirm(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 14, maxWidth: 680, width: "100%", maxHeight: "85vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
-        <div style={{ padding: "18px 22px", borderBottom: "1px solid #F3F4F6", position: "sticky", top: 0, background: "#fff" }}>
-          <div style={{ fontSize: 17, fontWeight: 700, color: "#1F2937" }}>Confirm overdue-ETA emails</div>
-          <div style={{ fontSize: 12.5, color: "#6B7280", marginTop: 3 }}>{hpConfirm.length} draft{hpConfirm.length === 1 ? "" : "s"} will be created — one per warehouse. Check the recipients below before creating.</div>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#fff)", borderRadius: 14, maxWidth: 680, width: "100%", maxHeight: "85vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        <div style={{ padding: "18px 22px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", position: "sticky", top: 0, background: "var(--panel,#fff)" }}>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text,#1F2937)" }}>Confirm overdue-ETA emails</div>
+          <div style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)", marginTop: 3 }}>{hpConfirm.length} draft{hpConfirm.length === 1 ? "" : "s"} will be created — one per warehouse. Check the recipients below before creating.</div>
         </div>
         <div style={{ padding: "8px 22px 18px" }}>
           {hpConfirm.map(function(p) {
-            return <div key={p.wh} style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: "12px 14px", marginTop: 12 }}>
+            return <div key={p.wh} style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, padding: "12px 14px", marginTop: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#1F2937" }}>{p.short} {p.vendor}</span>
-                <span style={{ fontSize: 11, color: "#6B7280" }}>{p.label} · {p.poCount} PO{p.poCount === 1 ? "" : "s"}</span>
-                <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: p.usedOverride ? "#EFF6FF" : "#F3F4F6", color: p.usedOverride ? "#2563EB" : "#6B7280", fontWeight: 600 }}>{p.usedOverride ? "from Truckloader Email tab" : "default contacts"}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text,#1F2937)" }}>{p.short} {p.vendor}</span>
+                <span style={{ fontSize: 11, color: "var(--text-muted,#6B7280)" }}>{p.label} · {p.poCount} PO{p.poCount === 1 ? "" : "s"}</span>
+                <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: p.usedOverride ? "#EFF6FF" : "var(--border-soft,#F3F4F6)", color: p.usedOverride ? "#2563EB" : "#6B7280", fontWeight: 600 }}>{p.usedOverride ? "from Truckloader Email tab" : "default contacts"}</span>
               </div>
-              <div style={{ fontSize: 11.5, color: "#6B7280", fontWeight: 600, marginBottom: 3 }}>To ({p.toList.length}):</div>
+              <div style={{ fontSize: 11.5, color: "var(--text-muted,#6B7280)", fontWeight: 600, marginBottom: 3 }}>To ({p.toList.length}):</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: p.ccList.length ? 8 : 0 }}>
-                {p.toList.length ? p.toList.map(function(e, i) { return <span key={i} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 6, background: "#F3F4F6", color: "#374151", fontFamily: "monospace" }}>{e}</span>; }) : <span style={{ fontSize: 11.5, color: "#DC2626", fontWeight: 600 }}>⚠ No recipients — will not send</span>}
+                {p.toList.length ? p.toList.map(function(e, i) { return <span key={i} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 6, background: "var(--chip,#F3F4F6)", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{e}</span>; }) : <span style={{ fontSize: 11.5, color: "#DC2626", fontWeight: 600 }}>⚠ No recipients — will not send</span>}
               </div>
               {p.ccList.length > 0 && <>
-                <div style={{ fontSize: 11.5, color: "#6B7280", fontWeight: 600, marginBottom: 3 }}>Cc ({p.ccList.length}):</div>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted,#6B7280)", fontWeight: 600, marginBottom: 3 }}>Cc ({p.ccList.length}):</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {p.ccList.map(function(e, i) { return <span key={i} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 6, background: "#F9FAFB", color: "#6B7280", fontFamily: "monospace" }}>{e}</span>; })}
+                  {p.ccList.map(function(e, i) { return <span key={i} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 6, background: "var(--panel-2,#F9FAFB)", color: "var(--text-muted,#6B7280)", fontFamily: "monospace" }}>{e}</span>; })}
                 </div>
               </>}
             </div>;
           })}
         </div>
-        <div style={{ padding: "14px 22px", borderTop: "1px solid #F3F4F6", display: "flex", justifyContent: "flex-end", gap: 10, position: "sticky", bottom: 0, background: "#fff" }}>
-          <button onClick={function() { setHpConfirm(null); }} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid #E5E7EB", background: "#fff", color: "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-          <button onClick={confirmCreateDrafts} disabled={hpConfirm.some(function(p) { return p.toList.length === 0; })} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "#E5E7EB" : TOOL_COLOR, color: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "#9CA3AF" : "#fff", fontSize: 13, fontWeight: 700, cursor: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "default" : "pointer" }}>{"✉ Create " + hpConfirm.length + " draft" + (hpConfirm.length === 1 ? "" : "s")}</button>
+        <div style={{ padding: "14px 22px", borderTop: "1px solid var(--border-soft,#F3F4F6)", display: "flex", justifyContent: "flex-end", gap: 10, position: "sticky", bottom: 0, background: "var(--panel,#fff)" }}>
+          <button onClick={function() { setHpConfirm(null); }} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#fff)", color: "var(--text-2,#374151)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
+          <button onClick={confirmCreateDrafts} disabled={hpConfirm.some(function(p) { return p.toList.length === 0; })} style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "var(--border,#E5E7EB)" : TOOL_COLOR, color: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "#9CA3AF" : "#fff", fontSize: 13, fontWeight: 700, cursor: hpConfirm.some(function(p) { return p.toList.length === 0; }) ? "default" : "pointer" }}>{"✉ Create " + hpConfirm.length + " draft" + (hpConfirm.length === 1 ? "" : "s")}</button>
         </div>
       </div>
     </div>}
     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
       <Gate ok={ok} prompt={lp} style={Object.assign({}, S.btn(), { padding: "10px 20px" })} onClick={fetchData} disabled={loading}>{loading ? <><Spinner /> Fetching...</> : <><IconRefresh /> {data.length > 0 ? "Refresh" : "Load Data"}</>}</Gate>
-      {data.length > 0 && <span style={{ fontSize: 12, color: "#6B7280" }}>{data.length} open POs</span>}
-      {data.length > 0 && (function() { var cached = sGet("hills-pawtree-data"); if (cached && cached.fetchedAt) { var d = new Date(cached.fetchedAt); return <span style={{ fontSize: 11, color: "#9CA3AF" }}>Last refreshed: {d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>; } return null; })()}
+      {data.length > 0 && <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{data.length} open POs</span>}
+      {data.length > 0 && (function() { var cached = sGet("hills-pawtree-data"); if (cached && cached.fetchedAt) { var d = new Date(cached.fetchedAt); return <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>Last refreshed: {d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>; } return null; })()}
     </div>
 
     {data.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 20 }}>
@@ -6213,13 +6215,13 @@ function HillsTracker(props) {
       return <div style={Object.assign({}, S.card, { marginBottom: 20 })}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div style={{ flex: "1 1 320px" }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#1F2937" }}>Overdue ETA Email</div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>Creates one Gmail draft per warehouse with past-ETA POs (red ETA cells), each addressed to that warehouse's contacts from the Truckloader Email tab.</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text,#1F2937)" }}>Overdue ETA Email</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2 }}>Creates one Gmail draft per warehouse with past-ETA POs (red ETA cells), each addressed to that warehouse's contacts from the Truckloader Email tab.</div>
             {totalDrafts > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-              {whs.map(function(wh) { var g = overdueByWh[wh]; return <span key={wh} style={{ fontSize: 11, padding: "3px 10px", borderRadius: 12, background: "#F3F4F6", color: "#374151", fontWeight: 600 }}>{g.label + " (" + g.pos.length + ")"}</span>; })}
+              {whs.map(function(wh) { var g = overdueByWh[wh]; return <span key={wh} style={{ fontSize: 11, padding: "3px 10px", borderRadius: 12, background: "var(--chip,#F3F4F6)", color: "var(--text-2,#374151)", fontWeight: 600 }}>{g.label + " (" + g.pos.length + ")"}</span>; })}
             </div>}
           </div>
-          <button onClick={createAllOverdueDrafts} disabled={totalDrafts === 0} style={{ padding: "11px 18px", borderRadius: 8, border: "none", background: totalDrafts > 0 ? TOOL_COLOR : "#E5E7EB", color: totalDrafts > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 700, cursor: totalDrafts > 0 ? "pointer" : "default", whiteSpace: "nowrap" }}>{totalDrafts > 0 ? "✉ Create " + totalDrafts + " draft" + (totalDrafts === 1 ? "" : "s") : "No overdue ETAs"}</button>
+          <button onClick={createAllOverdueDrafts} disabled={totalDrafts === 0} style={{ padding: "11px 18px", borderRadius: 8, border: "none", background: totalDrafts > 0 ? TOOL_COLOR : "var(--border,#E5E7EB)", color: totalDrafts > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 700, cursor: totalDrafts > 0 ? "pointer" : "default", whiteSpace: "nowrap" }}>{totalDrafts > 0 ? "✉ Create " + totalDrafts + " draft" + (totalDrafts === 1 ? "" : "s") : "No overdue ETAs"}</button>
         </div>
         {hpDraftMsg && <div style={{ marginTop: 12, padding: "8px 14px", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, fontSize: 12, color: "#059669", fontWeight: 600 }}>{"✓ " + hpDraftMsg.count + " draft" + (hpDraftMsg.count === 1 ? "" : "s") + " created (" + (hpDraftMsg.whs || []).join(", ") + ") — check your Gmail drafts."}</div>}
       </div>;
@@ -6244,7 +6246,7 @@ function HillsTracker(props) {
           var etaPast = poMeta.eta && isDatePast(poMeta.eta);
 
           return <tr key={i}>
-            <td style={Object.assign({}, S.td, { fontWeight: 600, color: "#1F2937" })}>{po}</td>
+            <td style={Object.assign({}, S.td, { fontWeight: 600, color: "var(--text,#1F2937)" })}>{po}</td>
             <td style={S.td}><span style={Object.assign({}, S.badge(wh === "NJ" ? "blue" : wh === "FL" ? "danger" : wh === "TX" ? "success" : wh.indexOf("Pawtree") >= 0 ? "purple" : "default"))}>{wh}</span></td>
             <td style={Object.assign({}, S.td, { position: "relative" })}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -6253,7 +6255,7 @@ function HillsTracker(props) {
               </div>
             </td>
             <td style={S.td}>
-              <input type="text" data-navcol="eta" data-navrow={i} onKeyDown={function(e) { hpNav(e, "eta", i); }} value={poMeta.eta || ""} onChange={function(e) { updateMeta(po, "eta", e.target.value); }} onBlur={function(e) { var norm = normalizeEta(e.target.value, orderedDate); if (norm !== (poMeta.eta || "")) updateMeta(po, "eta", norm); }} placeholder="mm/dd/yyyy" style={Object.assign({}, S.inp, { padding: "6px 10px", background: etaPast ? "rgba(220,38,38,0.06)" : (poMeta.eta ? "#F9FAFB" : "#FBEADB"), borderColor: etaPast ? "rgba(220,38,38,0.3)" : (poMeta.eta ? "#E5E7EB" : "transparent"), color: etaPast ? "#DC2626" : "#374151" })} />
+              <input type="text" data-navcol="eta" data-navrow={i} onKeyDown={function(e) { hpNav(e, "eta", i); }} value={poMeta.eta || ""} onChange={function(e) { updateMeta(po, "eta", e.target.value); }} onBlur={function(e) { var norm = normalizeEta(e.target.value, orderedDate); if (norm !== (poMeta.eta || "")) updateMeta(po, "eta", norm); }} placeholder="mm/dd/yyyy" style={Object.assign({}, S.inp, { padding: "6px 10px", background: etaPast ? "rgba(220,38,38,0.06)" : (poMeta.eta ? "#F9FAFB" : "#FBEADB"), borderColor: etaPast ? "rgba(220,38,38,0.3)" : (poMeta.eta ? "var(--border,#E5E7EB)" : "transparent"), color: etaPast ? "#DC2626" : "#374151" })} />
               {etaPast && <div style={{ fontSize: 10, color: "#DC2626", marginTop: 2, fontWeight: 500 }}>Should be delivered</div>}
             </td>
             <td style={S.td}>
@@ -6262,7 +6264,7 @@ function HillsTracker(props) {
           </tr>;
         })}</tbody>
       </table>
-    </div> : !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}>Click <strong>Load Data</strong> to fetch open Hills & Pawtree POs from Acumatica.</div>}
+    </div> : !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}>Click <strong>Load Data</strong> to fetch open Hills & Pawtree POs from Acumatica.</div>}
   </div>;
 }
 
@@ -6383,7 +6385,7 @@ function FuzeTracker(props) {
 
   return <div>
     {/* Warehouse tabs */}
-    <div style={{ display: "flex", gap: 4, marginBottom: 20, background: "#FFFFFF", borderRadius: 10, padding: 3, width: "fit-content", border: "0.5px solid #E5E7EB" }}>
+    <div style={{ display: "flex", gap: 4, marginBottom: 20, background: "var(--panel,#FFFFFF)", borderRadius: 10, padding: 3, width: "fit-content", border: "0.5px solid var(--border,#E5E7EB)" }}>
       {whTabs.map(function(t) { return <button key={t.id} onClick={function() { setWhTab(t.id); setSearch(""); setVendorFilter("all"); setStatusFilter("all"); }} style={S.pill(whTab === t.id, TOOL_COLOR)}>{t.label}{whTab === t.id && data.length > 0 && <span style={{ fontSize: 10, background: "rgba(255,255,255,0.25)", padding: "1px 6px", borderRadius: 4, marginLeft: 4 }}>{data.length}</span>}</button>; })}
     </div>
 
@@ -6407,7 +6409,7 @@ function FuzeTracker(props) {
       </select>
       <div style={{ flex: 1 }} />
       <CacheStatus lastFetchedAt={lastFetched} cacheHit={false} refreshing={loading} color={TOOL_COLOR} onRefresh={function() { fetchSheet(whTab); }} />
-      <span style={{ fontSize: 12, color: "#6B7280" }}>{filtered.length}/{data.length}</span>
+      <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{filtered.length}/{data.length}</span>
     </div>
 
     {/* Table */}
@@ -6432,7 +6434,7 @@ function FuzeTracker(props) {
           var isLanded = r["Landed Onsite?"] === "TRUE" || r["Landed Onsite?"] === "true";
           var invId = invIdMap[normalizeNdc(r["NDC"])] || "";
           return <tr key={i}>
-            <td style={Object.assign({}, S.td, { color: "#1F2937", fontWeight: 500 })}>{r["Supplier"]}</td>
+            <td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", fontWeight: 500 })}>{r["Supplier"]}</td>
             <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, whiteSpace: "nowrap" })}>{r["NDC"]}</td>
             <td style={S.td}>{r["Product Description"]}</td>
             <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, color: invId ? "#D97706" : "#9CA3AF", fontWeight: 600 })}>{invId || "—"}</td>
@@ -6447,7 +6449,7 @@ function FuzeTracker(props) {
           </tr>;
         })}</tbody>
       </table>
-    </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}>{loading ? <Spinner color={TOOL_COLOR} size={20} /> : "No data loaded. Check that the sheet URLs are configured."}</div>}
+    </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}>{loading ? <Spinner color={TOOL_COLOR} size={20} /> : "No data loaded. Check that the sheet URLs are configured."}</div>}
   </div>;
 }
 
@@ -6569,7 +6571,7 @@ function GGMTracker(props) {
 
   return <div>
     {/* Warehouse tabs */}
-    <div style={{ display: "flex", gap: 4, marginBottom: 20, background: "#FFFFFF", borderRadius: 10, padding: 3, width: "fit-content", border: "0.5px solid #E5E7EB" }}>
+    <div style={{ display: "flex", gap: 4, marginBottom: 20, background: "var(--panel,#FFFFFF)", borderRadius: 10, padding: 3, width: "fit-content", border: "0.5px solid var(--border,#E5E7EB)" }}>
       {whTabs.map(function(t) { return <button key={t.id} onClick={function() { setWhTab(t.id); setSearch(""); setVendorFilter("all"); setStatusFilter("all"); }} style={S.pill(whTab === t.id, TOOL_COLOR)}>{t.label}{whTab === t.id && data.length > 0 && <span style={{ fontSize: 10, background: "rgba(255,255,255,0.25)", padding: "1px 6px", borderRadius: 4, marginLeft: 4 }}>{data.length}</span>}</button>; })}
     </div>
 
@@ -6591,7 +6593,7 @@ function GGMTracker(props) {
       </select>
       <div style={{ flex: 1 }} />
       <CacheStatus lastFetchedAt={lastFetched} cacheHit={false} refreshing={loading} color={TOOL_COLOR} onRefresh={function() { fetchSheet(whTab); }} />
-      <span style={{ fontSize: 12, color: "#6B7280" }}>{filtered.length}/{data.length}</span>
+      <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{filtered.length}/{data.length}</span>
     </div>
 
     {/* Table */}
@@ -6614,7 +6616,7 @@ function GGMTracker(props) {
           var isReceived = r["Received?"] === "TRUE" || r["Received?"] === "true";
           var invId = invIdMap[normalizeNdc(r["NDC"])] || r["Inventory ID"] || "";
           return <tr key={i}>
-            <td style={Object.assign({}, S.td, { color: "#1F2937", fontWeight: 500 })}>{r["Manufacturer"]}</td>
+            <td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", fontWeight: 500 })}>{r["Manufacturer"]}</td>
             <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, whiteSpace: "nowrap" })}>{r["NDC"]}</td>
             <td style={S.td}>{r["Product Description"]}</td>
             <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, color: invId ? "#7C3AED" : "#9CA3AF", fontWeight: 600 })}>{invId || "—"}</td>
@@ -6628,7 +6630,7 @@ function GGMTracker(props) {
           </tr>;
         })}</tbody>
       </table>
-    </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}>{loading ? <Spinner color={TOOL_COLOR} size={20} /> : "No data loaded. Check that the sheet URLs are configured."}</div>}
+    </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}>{loading ? <Spinner color={TOOL_COLOR} size={20} /> : "No data loaded. Check that the sheet URLs are configured."}</div>}
   </div>;
 }
 
@@ -6646,11 +6648,10 @@ function SettingsPage(props) {
   var prefs = props.prefs, updatePrefs = props.updatePrefs;
 
   var TABS = [
-    { id: "connections", label: "Connections" },
+    { id: "prefs", label: "Hub Preferences" },
     { id: "vendor", label: "Vendor Settings" },
     { id: "porecon", label: "PO Reconciliation" },
     { id: "architecture", label: "Hub Architecture" },
-    { id: "prefs", label: "Hub Preferences" },
   ];
 
   function tabBtn(t) {
@@ -6720,17 +6721,22 @@ function SettingsPage(props) {
       </div>
       <button onClick={function() { updatePrefs(key, !on); }} role="switch" aria-checked={on} style={{
         flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
-        background: on ? "#6366F1" : "#D1D5DB", transition: "background 0.22s ease", padding: 0,
+        background: on ? "#6366F1" : "var(--text-faint,#D1D5DB)", transition: "background 0.22s ease", padding: 0,
       }}>
-        <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: on ? "translateX(18px)" : "translateX(0)" }} />
+        <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "var(--panel,#fff)", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: on ? "translateX(18px)" : "translateX(0)" }} />
       </button>
     </div>;
   }
+  function sectionHeading(t) { return <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-faint,#9CA3AF)", margin: "4px 0 10px" }}>{t}</div>; }
   function prefsPane() {
     var landing = (prefs && prefs.landingPage) || "last";
     var dark = !!(prefs && prefs.darkMode);
-    return <div style={{ maxWidth: 680 }}>
-      <div style={{ background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+    return <div style={{ maxWidth: 840 }}>
+      {/* Logins / connections first */}
+      {sectionHeading("Logins")}
+      <div style={{ marginBottom: 24 }}>{connectionsPane()}</div>
+      {sectionHeading("Preferences")}
+      <div style={{ maxWidth: 680, background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
         {/* Dark mode — toggled via the main app's handler so it can run the wipe */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" }}>
           <div style={{ maxWidth: 480 }}>
@@ -6739,9 +6745,9 @@ function SettingsPage(props) {
           </div>
           <button onClick={function(e) { props.toggleDark && props.toggleDark(e, !dark); }} role="switch" aria-checked={dark} style={{
             flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
-            background: dark ? "#6366F1" : "#D1D5DB", transition: "background 0.22s ease", padding: 0,
+            background: dark ? "#6366F1" : "var(--text-faint,#D1D5DB)", transition: "background 0.22s ease", padding: 0,
           }}>
-            <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
+            <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "var(--panel,#fff)", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
           </button>
         </div>
         {prefRow("collapseSections", "Start with sidebar sections collapsed", "Open the hub with the sidebar groups folded up, so the nav stays short until you expand a group.")}
@@ -6766,11 +6772,10 @@ function SettingsPage(props) {
   return <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{TABS.map(tabBtn)}</div>
     <div>
-      {sub === "connections" && connectionsPane()}
+      {sub === "prefs" && prefsPane()}
       {sub === "vendor" && <VendorSettingsPage contacts={props.contacts} updateContacts={props.updateContacts} channels={props.channels} updateChannels={props.updateChannels} shipRules={props.shipRules} updateShipRules={props.updateShipRules} toast={props.toast} />}
       {sub === "porecon" && <PoReconPage cred={props.cred} ok={props.ok} lp={props.promptLogin} toast={props.toast} />}
       {sub === "architecture" && <HubArchitecture />}
-      {sub === "prefs" && prefsPane()}
     </div>
   </div>;
 }
@@ -7157,6 +7162,7 @@ function HubArchitecture(props) {
     return "rgb(" + r + "," + g + "," + b + ")";
   }
   function drawLabel(ctx, nd, dim) {
+    var isDarkTheme = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
     var fontSize = nd.isTool ? Math.max(10, Math.min(13, nd.rNow * 0.28)) : 10;
     ctx.font = "600 " + fontSize + "px -apple-system, system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -7174,8 +7180,8 @@ function HubArchitecture(props) {
       var ly = startY + L * fontSize * 1.15;
       if (inside) { ctx.fillStyle = "rgba(255,255,255,0.97)"; ctx.fillText(lines[L], nd.x, ly); }
       else {
-        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.strokeText(lines[L], nd.x, ly);
-        ctx.fillStyle = dim ? "#C7CDD6" : "#374151"; ctx.fillText(lines[L], nd.x, ly);
+        ctx.lineWidth = 3; ctx.strokeStyle = isDarkTheme ? "rgba(26,29,41,0.85)" : "rgba(255,255,255,0.85)"; ctx.strokeText(lines[L], nd.x, ly);
+        ctx.fillStyle = isDarkTheme ? (dim ? "#8B91A0" : "#D5D9E2") : (dim ? "#C7CDD6" : "#374151"); ctx.fillText(lines[L], nd.x, ly);
       }
     }
   }
@@ -7187,32 +7193,32 @@ function HubArchitecture(props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
-        <p style={{ color: "#6B7280", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tabs you click</b> sit in the center, and everything that supports and feeds them — data stores, Google Sheets, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to nudge them; hover one to light up what it connects to; click to pin it and read how it works. <b>Thicker links with two moving dots</b> are writes / pushes (a tab sending data out), not just reads.</p>
+        <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tabs you click</b> sit in the center, and everything that supports and feeds them — data stores, Google Sheets, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to nudge them; hover one to light up what it connects to; click to pin it and read how it works. <b>Thicker links with two moving dots</b> are writes / pushes (a tab sending data out), not just reads.</p>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search bubbles…" style={{ padding: "7px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, width: 220 }} />
-          {sel && <button onClick={function() { setSel(null); setExpanded(false); }} style={{ padding: "7px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 12, background: "#fff", cursor: "pointer" }}>✕ Unpin</button>}
+          <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search bubbles…" style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, width: 220 }} />
+          {sel && <button onClick={function() { setSel(null); setExpanded(false); }} style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 12, background: "var(--panel,#fff)", cursor: "pointer" }}>✕ Unpin</button>}
           <div style={{ display: "flex", gap: 12, marginLeft: "auto", flexWrap: "wrap" }}>
             {HUB_ARCH_ORDER.map(function(k) {
-              return <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#6B7280" }}><span style={{ width: 11, height: 11, borderRadius: 11, background: HUB_ARCH_LC[k].fill, display: "inline-block" }} />{HUB_ARCH_LC[k].label}</div>;
+              return <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-muted,#6B7280)" }}><span style={{ width: 11, height: 11, borderRadius: 11, background: HUB_ARCH_LC[k].fill, display: "inline-block" }} />{HUB_ARCH_LC[k].label}</div>;
             })}
           </div>
         </div>
       </div>
       <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-        <div ref={wrapRef} style={{ flex: 1, minWidth: 0, border: "1px solid #EEF0F3", borderRadius: 16, background: "radial-gradient(1200px 500px at 50% 30%, #FBFCFE, #EEF2F8)", overflow: "hidden", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6)" }}>
+        <div ref={wrapRef} style={{ flex: 1, minWidth: 0, border: "1px solid var(--border,#EEF0F3)", borderRadius: 16, background: "var(--arch-bg, radial-gradient(1200px 500px at 50% 30%, #FBFCFE, #EEF2F8))", overflow: "hidden", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6)" }}>
           <canvas ref={canvasRef} style={{ display: "block", width: "100%" }} />
         </div>
         <div style={{ width: 300, flexShrink: 0 }}>
           {!selNode
-            ? <div style={{ padding: 18, border: "1px dashed #E5E7EB", borderRadius: 14, color: "#9CA3AF", fontSize: 13, textAlign: "center" }}>Hover a bubble to light up its connections. Click one to pin it here and read how it works, why it exists, and its gotchas.</div>
-            : <div style={{ padding: 16, border: "1px solid #EEF0F3", borderRadius: 14, background: "#fff", boxShadow: "0 4px 16px rgba(0,0,0,0.06)" }}>
+            ? <div style={{ padding: 18, border: "1px dashed #E5E7EB", borderRadius: 14, color: "var(--text-faint,#9CA3AF)", fontSize: 13, textAlign: "center" }}>Hover a bubble to light up its connections. Click one to pin it here and read how it works, why it exists, and its gotchas.</div>
+            : <div style={{ padding: 16, border: "1px solid #EEF0F3", borderRadius: 14, background: "var(--panel,#fff)", boxShadow: "0 4px 16px rgba(0,0,0,0.06)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                   <span style={{ width: 13, height: 13, borderRadius: 13, background: selMeta.fill, display: "inline-block", flexShrink: 0, boxShadow: "0 0 0 4px " + selMeta.glow }} />
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "#111827" }}>{selNode.label}</span>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text,#111827)" }}>{selNode.label}</span>
                 </div>
-                <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.5, color: "#9CA3AF", marginBottom: 8, fontWeight: 600 }}>{selMeta.label}</div>
-                <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5, margin: "0 0 12px" }}>{selNode.summary}</p>
-                <div style={{ fontSize: 11, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Connects to <span style={{ fontWeight: 400, color: "#9CA3AF" }}>(↑ = writes / pushes)</span></div>
+                <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-faint,#9CA3AF)", marginBottom: 8, fontWeight: 600 }}>{selMeta.label}</div>
+                <p style={{ fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.5, margin: "0 0 12px" }}>{selNode.summary}</p>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Connects to <span style={{ fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>(↑ = writes / pushes)</span></div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
                   {connIds.map(function(id) {
                     var nn = nodeById[id]; if (!nn) return null;
@@ -7225,20 +7231,20 @@ function HubArchitecture(props) {
                   var notes = connIds.map(function(id) { return edgeInfo.note[sel] && edgeInfo.note[sel][id] ? { id: id, text: edgeInfo.note[sel][id] } : null; }).filter(Boolean);
                   if (!notes.length) return null;
                   return <div style={{ marginBottom: 12 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Interactions</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Interactions</div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       {notes.map(function(n, i) {
                         var nn = nodeById[n.id];
-                        return <div key={i} style={{ fontSize: 11.5, color: "#4B5563", lineHeight: 1.45, paddingLeft: 10, borderLeft: "2px solid " + (nn ? HUB_ARCH_LC[nn.layer].fill : "#E5E7EB") }}>{n.text}</div>;
+                        return <div key={i} style={{ fontSize: 11.5, color: "var(--text-2,#4B5563)", lineHeight: 1.45, paddingLeft: 10, borderLeft: "2px solid " + (nn ? HUB_ARCH_LC[nn.layer].fill : "var(--border,#E5E7EB)") }}>{n.text}</div>;
                       })}
                     </div>
                   </div>;
                 })()}
-                {(selNode.how || selNode.why || selNode.gotcha) && <button onClick={function() { setExpanded(!expanded); }} style={{ fontSize: 12, padding: "7px 10px", borderRadius: 8, border: "1px solid #E5E7EB", background: expanded ? "#F3F4F6" : "#fff", cursor: "pointer", width: "100%", fontWeight: 600, color: "#374151" }}>{expanded ? "− Hide the details" : "+ How it works / why / gotchas"}</button>}
+                {(selNode.how || selNode.why || selNode.gotcha) && <button onClick={function() { setExpanded(!expanded); }} style={{ fontSize: 12, padding: "7px 10px", borderRadius: 8, border: "1px solid var(--border,#E5E7EB)", background: expanded ? "var(--border-soft,#F3F4F6)" : "#fff", cursor: "pointer", width: "100%", fontWeight: 600, color: "var(--text-2,#374151)" }}>{expanded ? "− Hide the details" : "+ How it works / why / gotchas"}</button>}
                 {expanded && <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 10 }}>
-                  {selNode.how && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#2563EB", marginBottom: 2 }}>HOW IT WORKS</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.how}</div></div>}
-                  {selNode.why && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#059669", marginBottom: 2 }}>WHY</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.why}</div></div>}
-                  {selNode.gotcha && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#D97706", marginBottom: 2 }}>GOTCHAS</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.gotcha}</div></div>}
+                  {selNode.how && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#2563EB", marginBottom: 2 }}>HOW IT WORKS</div><div style={{ fontSize: 12, color: "var(--text-2,#4B5563)", lineHeight: 1.5 }}>{selNode.how}</div></div>}
+                  {selNode.why && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#059669", marginBottom: 2 }}>WHY</div><div style={{ fontSize: 12, color: "var(--text-2,#4B5563)", lineHeight: 1.5 }}>{selNode.why}</div></div>}
+                  {selNode.gotcha && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#D97706", marginBottom: 2 }}>GOTCHAS</div><div style={{ fontSize: 12, color: "var(--text-2,#4B5563)", lineHeight: 1.5 }}>{selNode.gotcha}</div></div>}
                 </div>}
               </div>}
         </div>
@@ -8104,17 +8110,17 @@ function TruckloaderTool(props) {
     {/* HEADER CARD - Warehouse selector + Hills Master */}
     <div style={Object.assign({}, S.card, { display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" })}>
       <div style={{ flex: 1, minWidth: 200 }}>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Warehouse</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Warehouse</div>
         <select value={warehouse} onChange={function(e) { setWarehouse(e.target.value); setOrderItems([]); setTruckGroups(null); setFillSuggestions(null); setFillAdded([]); setFillPals({}); setHillsDraftSent(false); setCpDraftSent(false); setEditingEmail(null); setStep("order"); }} style={Object.assign({}, S.sel, { width: "100%", maxWidth: 280 })}>
           {Object.keys(WH_META).map(function(code) { return <option key={code} value={code}>{code} ({WH_META[code].label})</option>; })}
         </select>
       </div>
       <div style={{ flex: 1, minWidth: 260 }}>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Hills Master</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Hills Master</div>
         {hmLoading ? <Spinner color={TOOL_COLOR} size={16} /> : hillsMaster ? <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={S.badge("success")}><IconCheck /> {hillsMaster.items.length} items loaded</span>
-          <span style={{ fontSize: 11, color: "#9CA3AF" }}>{hillsMaster.fileName || ""}</span>
-          <button onClick={function() { fileRef.current && fileRef.current.click(); }} style={{ background: "transparent", border: "1px solid #E5E7EB", borderRadius: 6, padding: "4px 10px", fontSize: 11, cursor: "pointer", color: "#6B7280" }}>Replace</button>
+          <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>{hillsMaster.fileName || ""}</span>
+          <button onClick={function() { fileRef.current && fileRef.current.click(); }} style={{ background: "transparent", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, padding: "4px 10px", fontSize: 11, cursor: "pointer", color: "var(--text-muted,#6B7280)" }}>Replace</button>
         </div> : <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={function() { fileRef.current && fileRef.current.click(); }} style={S.btn("ghost")}><IconUpload /> Upload Hills Master XLSX</button>
           <span style={{ fontSize: 11, color: "#DC2626" }}>Required</span>
@@ -8122,26 +8128,26 @@ function TruckloaderTool(props) {
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleHillsUpload} style={{ display: "none" }} />
       </div>
       <div style={{ flex: 1, minWidth: 240 }}>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Netstock DOH</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Netstock DOH</div>
         <div
           onDragOver={function(e) { e.preventDefault(); if (!nsDragOver) setNsDragOver(true); }}
           onDragLeave={function(e) { e.preventDefault(); setNsDragOver(false); }}
           onDrop={function(e) { e.preventDefault(); setNsDragOver(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) parseNetstockFile(f); }}
-          style={{ border: (netstockDoh && !nsDragOver) ? "1.5px dashed transparent" : ("1.5px dashed " + (nsDragOver ? "#D97706" : "#E5E7EB")), background: nsDragOver ? "#FFFBEB" : "transparent", borderRadius: 8, padding: (netstockDoh && !nsDragOver) ? 0 : "10px 12px", transition: "border-color .12s, background .12s" }}
+          style={{ border: (netstockDoh && !nsDragOver) ? "1.5px dashed transparent" : ("1.5px dashed " + (nsDragOver ? "#D97706" : "var(--border,#E5E7EB)")), background: nsDragOver ? "#FFFBEB" : "transparent", borderRadius: 8, padding: (netstockDoh && !nsDragOver) ? 0 : "10px 12px", transition: "border-color .12s, background .12s" }}
         >
         {netstockDoh ? <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={S.badge("success")}><IconCheck /> {netstockDoh.items.length} items</span>
-          <span style={{ fontSize: 11, color: "#9CA3AF" }}>{netstockDoh.fileName || ""}</span>
-          <button onClick={function() { nsFileRef.current && nsFileRef.current.click(); }} style={{ background: "transparent", border: "1px solid #E5E7EB", borderRadius: 6, padding: "4px 10px", fontSize: 11, cursor: "pointer", color: "#6B7280" }}>Replace</button>
+          <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>{netstockDoh.fileName || ""}</span>
+          <button onClick={function() { nsFileRef.current && nsFileRef.current.click(); }} style={{ background: "transparent", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, padding: "4px 10px", fontSize: 11, cursor: "pointer", color: "var(--text-muted,#6B7280)" }}>Replace</button>
         </div> : <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={function() { nsFileRef.current && nsFileRef.current.click(); }} style={S.btn("ghost")}><IconUpload /> Upload DOH XLSX</button>
-          <span style={{ fontSize: 11, color: "#9CA3AF" }}>{nsDragOver ? "Drop file to upload" : "or drag & drop · Optional"}</span>
+          <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>{nsDragOver ? "Drop file to upload" : "or drag & drop · Optional"}</span>
         </div>}
         <input ref={nsFileRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleNetstockUpload} style={{ display: "none" }} />
         </div>
       </div>
       <div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>{" "}</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>{" "}</div>
         <button onClick={fetchReplen} disabled={replenLoading || !hillsMaster} style={Object.assign({}, S.btn(), { opacity: replenLoading || !hillsMaster ? 0.6 : 1 })}>
           {replenLoading ? <><Spinner color="#fff" size={14} /> Fetching...</> : <><IconRefresh /> Fetch Replenishment</>}
         </button>
@@ -8152,23 +8158,23 @@ function TruckloaderTool(props) {
     {orderItems.length > 0 && <div style={{ display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
       <div style={Object.assign({}, S.statCard, { background: TOOL_COLOR + "12", border: "1px solid " + TOOL_COLOR + "30" })}>
         <div style={{ fontSize: 22, fontWeight: 700, color: TOOL_COLOR }}>{orderItems.length}</div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500 }}>Items</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500 }}>Items</div>
       </div>
       <div style={Object.assign({}, S.statCard, { background: "#3B82F612", border: "1px solid #3B82F630" })}>
         <div style={{ fontSize: 22, fontWeight: 700, color: "#3B82F6" }}>{totalPallets}</div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500 }}>Total Pallets</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500 }}>Total Pallets</div>
       </div>
       <div style={Object.assign({}, S.statCard, { background: "#05966912", border: "1px solid #05966930" })}>
         <div style={{ fontSize: 22, fontWeight: 700, color: "#059669" }}>{totalWeight.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500 }}>Total Weight</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500 }}>Total Weight</div>
       </div>
       <div style={Object.assign({}, S.statCard, { background: "#7C3AED12", border: "1px solid #7C3AED30" })}>
         <div style={{ fontSize: 22, fontWeight: 700, color: "#7C3AED" }}>{Math.ceil(totalWeight / TARGET)}</div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500 }}>Est. Trucks</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500 }}>Est. Trucks</div>
       </div>
       {missingHM > 0 && <div style={Object.assign({}, S.statCard, { background: "#DC262612", border: "1px solid #DC262630" })}>
         <div style={{ fontSize: 22, fontWeight: 700, color: "#DC2626" }}>{missingHM}</div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500 }}>Missing from Hills Master</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500 }}>Missing from Hills Master</div>
       </div>}
     </div>}
 
@@ -8183,10 +8189,10 @@ function TruckloaderTool(props) {
     {/* ORDER TABLE */}
     {step === "order" && orderItems.length > 0 && <div style={S.card}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <span style={{ fontWeight: 600, color: "#374151" }}>Order Table — {warehouse}</span>
+        <span style={{ fontWeight: 600, color: "var(--text-2,#374151)" }}>Order Table — {warehouse}</span>
         <button onClick={optimizeTrucks} style={S.btn()}><IconBox /> Optimize Trucks</button>
       </div>
-      <div style={{ overflow: "auto", borderRadius: 10, border: "1px solid #E5E7EB" }}>
+      <div style={{ overflow: "auto", borderRadius: 10, border: "1px solid var(--border,#E5E7EB)" }}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, minWidth: 900 }}>
           <thead><tr>
             {["Inventory ID", "Description", "Order Qty", "Case Need", "Pallets", "Total Lbs", "Lbs/Pallet", "Cases/Pallet", ""].map(function(h) {
@@ -8211,12 +8217,12 @@ function TruckloaderTool(props) {
               <td style={Object.assign({}, S.td, { background: rowBg, maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })} title={it.description}>{it.description}</td>
               <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", fontSize: 15, fontWeight: 700, color: "#059669" })}>{it.orderQty}</td>
               <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", width: 90 })}>
-                <input type="number" min="0" value={it.caseNeed} onChange={function(e) { updateCaseNeed(origIdx, e.target.value); }} style={Object.assign({}, S.inp, { width: 70, textAlign: "right", padding: "4px 8px", color: "#9CA3AF" })} />
+                <input type="number" min="0" value={it.caseNeed} onChange={function(e) { updateCaseNeed(origIdx, e.target.value); }} style={Object.assign({}, S.inp, { width: 70, textAlign: "right", padding: "4px 8px", color: "var(--text-faint,#9CA3AF)" })} />
               </td>
               <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", fontWeight: 600 })}><input type="number" min="0" value={it.roundedPallets} onChange={function(e) { updatePallets(origIdx, e.target.value); }} style={{ width: 52, padding: "4px 6px", textAlign: "center", border: "1px solid #D1D5DB", borderRadius: 5, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }} /></td>
               <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", fontWeight: 600, color: it.totalLbs > TARGET ? "#DC2626" : "#374151" })}>{it.totalLbs ? it.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"}</td>
-              <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", color: "#9CA3AF" })}>{it.lbsPerPallet ? it.lbsPerPallet.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"}</td>
-              <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", color: "#9CA3AF" })}>{it.casesPerPallet || "—"}</td>
+              <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", color: "var(--text-faint,#9CA3AF)" })}>{it.lbsPerPallet ? it.lbsPerPallet.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"}</td>
+              <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", color: "var(--text-faint,#9CA3AF)" })}>{it.casesPerPallet || "—"}</td>
               <td style={Object.assign({}, S.td, { background: rowBg, width: 40 })}>
                 <button onClick={function() { removeItem(origIdx); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 14 }}>{"✕"}</button>
               </td>
@@ -8230,7 +8236,7 @@ function TruckloaderTool(props) {
     {step === "trucks" && truckGroups && <div>
       <div style={Object.assign({}, S.card, { display: "flex", justifyContent: "space-between", alignItems: "center" })}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span style={{ fontWeight: 600, color: "#374151" }}>Truck Assignments</span>
+          <span style={{ fontWeight: 600, color: "var(--text-2,#374151)" }}>Truck Assignments</span>
           <select value={highlightTruck} onChange={function(e) { setHighlightTruck(e.target.value); }} style={Object.assign({}, S.sel, { padding: "6px 12px", fontSize: 12 })}>
             <option value="all">Show All</option>
             {truckGroups.filter(function(t) { return !t.isError; }).map(function(t) { return <option key={t.label} value={t.label}>{t.label}</option>; })}
@@ -8247,12 +8253,12 @@ function TruckloaderTool(props) {
 
       {/* ─── Acumatica confirmation modal ─── */}
       {acuConfirm && <div onClick={function() { setAcuConfirm(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 12, padding: 24, maxWidth: 480, width: "90%", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
-          <div style={{ fontSize: 18, fontWeight: 600, color: "#1F2937", marginBottom: 12 }}>Create POs in Acumatica?</div>
-          <div style={{ fontSize: 14, color: "#4B5563", marginBottom: 8 }}>
+        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#fff)", borderRadius: 12, padding: 24, maxWidth: 480, width: "90%", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
+          <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 12 }}>Create POs in Acumatica?</div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#4B5563)", marginBottom: 8 }}>
             This will create <b>{truckGroups ? truckGroups.filter(function(t) { return !t.isError; }).length : 0} purchase order(s)</b> in Acumatica for vendor <b>Hill's (VID0024)</b> at warehouse <b>{warehouse}</b>.
           </div>
-          <div style={{ fontSize: 13, color: "#6B7280", background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 8, padding: "10px 12px", marginBottom: 16 }}>
+          <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 8, padding: "10px 12px", marginBottom: 16 }}>
             All POs will be created with status <b>On Hold</b>. They will not release, print, or email Hill's until you manually click <b>Remove Hold</b> in Acumatica.
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -8264,12 +8270,12 @@ function TruckloaderTool(props) {
 
       {/* ─── Acumatica results modal ─── */}
       {acuResult && <div onClick={function() { setAcuResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 12, padding: 24, maxWidth: 600, width: "90%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
+        <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#fff)", borderRadius: 12, padding: 24, maxWidth: 600, width: "90%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
           <div style={{ fontSize: 18, fontWeight: 600, color: acuResult.ok ? "#059669" : "#DC2626", marginBottom: 12 }}>
             {acuResult.ok ? "All POs created" : "Stopped on failure"}
           </div>
           {acuResult.succeeded && acuResult.succeeded.length > 0 && <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 13, color: "#374151", fontWeight: 600, marginBottom: 8 }}>Created in Acumatica ({acuResult.succeeded.length}):</div>
+            <div style={{ fontSize: 13, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8 }}>Created in Acumatica ({acuResult.succeeded.length}):</div>
             <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 13 }}>
               <thead><tr>
                 <th style={Object.assign({}, S.th, { textAlign: "left" })}>Truck</th>
@@ -8286,7 +8292,7 @@ function TruckloaderTool(props) {
                 </tr>;
               })}</tbody>
             </table>
-            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 8 }}>All POs are <b>On Hold</b>. Review in Acumatica before removing hold.</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 8 }}>All POs are <b>On Hold</b>. Review in Acumatica before removing hold.</div>
           </div>}
           {acuResult.failure && <div style={{ background: "#FEE2E2", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12, marginBottom: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: "#991B1B", marginBottom: 4 }}>
@@ -8307,14 +8313,14 @@ function TruckloaderTool(props) {
                   label = "Acumatica";
                 }
                 return <div key={ei} style={{ background: "#FFF", borderLeft: "3px solid " + (e.scope === "header" ? "#B91C1C" : e.scope === "line" ? "#D97706" : "#6B7280"), padding: "6px 10px", marginBottom: 4, borderRadius: 4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: "#374151", marginBottom: 2 }}>{label}</div>
-                  <div style={{ fontSize: 12, color: "#1F2937" }}>{e.message}</div>
-                  {e.value !== undefined && e.value !== null && e.value !== "" && <div style={{ fontSize: 10, fontFamily: "monospace", color: "#6B7280", marginTop: 2 }}>value sent: {String(e.value)}</div>}
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 2 }}>{label}</div>
+                  <div style={{ fontSize: 12, color: "var(--text,#1F2937)" }}>{e.message}</div>
+                  {e.value !== undefined && e.value !== null && e.value !== "" && <div style={{ fontSize: 10, fontFamily: "monospace", color: "var(--text-muted,#6B7280)", marginTop: 2 }}>value sent: {String(e.value)}</div>}
                 </div>;
               })}
             </div>}
             {acuResult.failure.rawBody && <details style={{ fontSize: 11, marginTop: 8 }}>
-              <summary style={{ cursor: "pointer", color: "#6B7280" }}>Show technical details</summary>
+              <summary style={{ cursor: "pointer", color: "var(--text-muted,#6B7280)" }}>Show technical details</summary>
               <pre style={{ background: "#FFF", padding: 8, borderRadius: 4, overflow: "auto", maxHeight: 200, marginTop: 4 }}>{acuResult.failure.rawBody}</pre>
             </details>}
           </div>}
@@ -8331,7 +8337,7 @@ function TruckloaderTool(props) {
 
       {/* TRUCK SUMMARY TABLE */}
       <div style={Object.assign({}, S.card, { marginTop: 0 })}>
-        <div style={{ overflow: "auto", borderRadius: 10, border: "1px solid #E5E7EB" }}>
+        <div style={{ overflow: "auto", borderRadius: 10, border: "1px solid var(--border,#E5E7EB)" }}>
           <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
             <thead><tr>
               <th style={Object.assign({}, S.th, { background: "#374151", color: "#fff" })}>Truck #</th>
@@ -8357,10 +8363,10 @@ function TruckloaderTool(props) {
       {truckGroups.filter(function(t) { return !t.isError && (highlightTruck === "all" || highlightTruck === t.label); }).map(function(t) {
         return <div key={t.label} style={Object.assign({}, S.card, { borderLeft: "4px solid " + t.color })}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <span style={{ fontWeight: 600, color: "#374151" }}>{t.label} — {t.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 1 })} lbs</span>
+            <span style={{ fontWeight: 600, color: "var(--text-2,#374151)" }}>{t.label} — {t.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 1 })} lbs</span>
             {t.needsFill && <span style={S.badge("warning")}>Needs Fill</span>}
           </div>
-          <div style={{ overflow: "auto", borderRadius: 8, border: "1px solid #E5E7EB" }}>
+          <div style={{ overflow: "auto", borderRadius: 8, border: "1px solid var(--border,#E5E7EB)" }}>
             <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
               <thead><tr>
                 <th style={S.th}>Inventory ID</th>
@@ -8376,10 +8382,10 @@ function TruckloaderTool(props) {
                   <td style={Object.assign({}, S.td, { maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })} title={a.description}>{a.description}{a.isSplit ? <span style={Object.assign({}, S.badge("purple"), { marginLeft: 6, fontSize: 10 })}>SPLIT</span> : ""}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "right" })}>{a.orderQty}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "right" })}>
-                    <input type="number" min="0" value={a.pallets} onChange={function(e) { setAssignmentPallets(t.label, a.inventoryID, e.target.value); }} style={{ width: 54, padding: "4px 6px", textAlign: "right", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 13, fontFamily: "inherit" }} />
+                    <input type="number" min="0" value={a.pallets} onChange={function(e) { setAssignmentPallets(t.label, a.inventoryID, e.target.value); }} style={{ width: 54, padding: "4px 6px", textAlign: "right", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, fontSize: 13, fontFamily: "inherit" }} />
                   </td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontWeight: 600 })}>{a.lbs ? a.lbs.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " lbs" : "—"}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var id = a.inventoryID; var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); setConfirmRemove(null); } }); return; } setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#D1D5DB", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var id = a.inventoryID; var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); setConfirmRemove(null); } }); return; } setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
                 </tr>;
               })}</tbody>
             </table>
@@ -8391,7 +8397,7 @@ function TruckloaderTool(props) {
     {/* FILL SUGGESTIONS - SPLIT LAYOUT */}
     {step === "fill" && <div>
       <div style={Object.assign({}, S.card, { display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" })}>
-        <span style={{ fontWeight: 600, color: "#374151" }}>Fill Suggestions — {warehouse}</span>
+        <span style={{ fontWeight: 600, color: "var(--text-2,#374151)" }}>Fill Suggestions — {warehouse}</span>
         {netstockDoh ? <span style={S.badge("success")}><IconCheck /> {netstockDoh.items.length} items ({netstockDoh.fileName})</span> : <span style={{ fontSize: 12, color: "#DC2626" }}>Upload Netstock DOH above to build suggestions</span>}
         {netstockDoh && <button onClick={buildFillSuggestions} disabled={fillLoading} style={Object.assign({}, S.btn(), { opacity: fillLoading ? 0.6 : 1 })}>{fillLoading ? <><Spinner color="#fff" size={14} /> Loading...</> : <><IconFilter /> Build Suggestions</>}</button>}
       </div>
@@ -8400,9 +8406,9 @@ function TruckloaderTool(props) {
         <div style={Object.assign({}, S.card, { marginTop: 0, flex: 1, minWidth: 0 })}>
           {fillSuggestions.length > 0 ? <>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
-            <div style={{ fontSize: 12, color: "#9CA3AF" }}>{fillSuggestions.length} items {fillSort ? "• sorted by " + fillSort.col + (fillSort.dir === "desc" ? " ▾" : " ▴") : "sorted by DOH+DOO"}</div>
+            <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{fillSuggestions.length} items {fillSort ? "• sorted by " + fillSort.col + (fillSort.dir === "desc" ? " ▾" : " ▴") : "sorted by DOH+DOO"}</div>
           </div>
-          <div style={{ overflow: "auto", borderRadius: 10, border: "1px solid #E5E7EB", maxHeight: 600 }}>
+          <div style={{ overflow: "auto", borderRadius: 10, border: "1px solid var(--border,#E5E7EB)", maxHeight: 600 }}>
             <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
               <thead><tr>
                 {["Inv ID", "Description", "R", "On Hand", "Days/Pal", "DOH+DOO", "+Days", "= New DOH", "Pallets", "Order Qty", "Total Lbs", ""].map(function(h) {
@@ -8428,7 +8434,7 @@ function TruckloaderTool(props) {
                   <td style={Object.assign({}, S.td, { maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "6px 6px", fontSize: 11 })} title={f.description}>{f.description}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, padding: "6px 6px", fontSize: 11 })}>{f.replenClass}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11 })}>{f.onHand}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11, color: "#9CA3AF" })}>{(dailySales > 0 && f.unitsPerPallet > 0) ? Math.round(f.unitsPerPallet / dailySales) : "—"}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11, color: "var(--text-faint,#9CA3AF)" })}>{(dailySales > 0 && f.unitsPerPallet > 0) ? Math.round(f.unitsPerPallet / dailySales) : "—"}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, color: urgCol, padding: "6px 6px", fontSize: 11 })}>{f.combined}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 600, color: "#A78BFA" })}>{addDays == null ? "—" : "+" + addDays}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 700, color: "#7C3AED", background: "#F5F3FF" })}>{newDoh == null ? "—" : newDoh}</td>
@@ -8440,7 +8446,7 @@ function TruckloaderTool(props) {
               })}</tbody>
             </table>
           </div>
-          </> : <div style={{ padding: "48px 24px", textAlign: "center", color: "#9CA3AF", fontSize: 13 }}>All suggestions added {"—"} review or remove items in the panel on the right.</div>}
+          </> : <div style={{ padding: "48px 24px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 13 }}>All suggestions added {"—"} review or remove items in the panel on the right.</div>}
         </div>
 
         {/* RIGHT - Sticky order panel */}
@@ -8467,14 +8473,14 @@ function TruckloaderTool(props) {
             var barColor = remaining > 7500 ? "#F59E0B" : remaining > 0 ? "#059669" : "#DC2626";
             return <div style={Object.assign({}, S.card, { marginTop: 0, marginBottom: 12 })}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "#374151" }}>{currentTruck.label}</div>
-                <div style={{ fontSize: 11, color: "#9CA3AF" }}>{trucks.length} truck{trucks.length > 1 ? "s" : ""} total</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-2,#374151)" }}>{currentTruck.label}</div>
+                <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>{trucks.length} truck{trucks.length > 1 ? "s" : ""} total</div>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#374151", marginBottom: 4 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-2,#374151)", marginBottom: 4 }}>
                 <span style={{ fontWeight: 500 }}>{liveLbs.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</span>
-                <span style={{ color: "#9CA3AF" }}>/ {TARGET.toLocaleString()} lbs</span>
+                <span style={{ color: "var(--text-faint,#9CA3AF)" }}>/ {TARGET.toLocaleString()} lbs</span>
               </div>
-              <div style={{ height: 10, background: "#F3F4F6", borderRadius: 5, overflow: "hidden", marginBottom: 6 }}><div style={{ height: "100%", width: pct + "%", background: barColor, borderRadius: 5, transition: "width 0.3s" }} /></div>
+              <div style={{ height: 10, background: "var(--chip,#F3F4F6)", borderRadius: 5, overflow: "hidden", marginBottom: 6 }}><div style={{ height: "100%", width: pct + "%", background: barColor, borderRadius: 5, transition: "width 0.3s" }} /></div>
               {remaining > 0 && <div style={{ fontSize: 11, color: remaining > 7500 ? "#D97706" : "#059669", fontWeight: 500 }}>{remaining.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs remaining</div>}
               {remaining <= 0 && <div style={{ fontSize: 11, color: "#DC2626", fontWeight: 500 }}>{Math.abs(remaining).toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs over capacity</div>}
               <button onClick={function() { if (fillAdded.length > 0) { addFillToTrucks(); } else { optimizeTrucks(); } }} title={fillAdded.length > 0 ? "Adds your chosen fill items into the current trucks (fills leftover space first, opens a new truck only if needed) — existing assignments stay put" : "Rebuilds all trucks from scratch using the optimizer"} style={Object.assign({}, S.btn(), { width: "100%", justifyContent: "center", marginTop: 8, fontSize: 12, padding: "8px 12px" })}><IconBox /> {fillAdded.length > 0 ? "Add fill to trucks" : "Re-optimize"}</button>
@@ -8482,36 +8488,36 @@ function TruckloaderTool(props) {
           }()}
 
           {!truckGroups && <div style={Object.assign({}, S.card, { marginTop: 0, marginBottom: 12, textAlign: "center", padding: 16 })}>
-            <div style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 8 }}>{orderItems.length} items, {totalWeight.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs total</div>
+            <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)", marginBottom: 8 }}>{orderItems.length} items, {totalWeight.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs total</div>
             <button onClick={optimizeTrucks} style={Object.assign({}, S.btn(), { width: "100%", justifyContent: "center", fontSize: 12, padding: "8px 12px" })}><IconBox /> Optimize Trucks</button>
           </div>}
 
           {/* Fill items added */}
           <div style={Object.assign({}, S.card, { marginTop: 0 })}>
-            <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Added from Fill ({fillAdded.length})</div>
-            {fillAdded.length === 0 && <div style={{ fontSize: 12, color: "#D1D5DB", textAlign: "center", padding: "12px 0" }}>No fill items added yet</div>}
+            <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Added from Fill ({fillAdded.length})</div>
+            {fillAdded.length === 0 && <div style={{ fontSize: 12, color: "var(--text-faint,#D1D5DB)", textAlign: "center", padding: "12px 0" }}>No fill items added yet</div>}
             {fillAdded.map(function(a) {
-              return <div key={a.productCode} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderBottom: "1px solid #F3F4F6" }}>
+              return <div key={a.productCode} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>{a.productCode}</div>
-                  <div style={{ fontSize: 10, color: "#9CA3AF" }}>{a.orderQty} qty {"·"} {a.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2,#374151)" }}>{a.productCode}</div>
+                  <div style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)" }}>{a.orderQty} qty {"·"} {a.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
-                  <button onClick={function() { updateFillPallets(a.productCode, a.pallets - 1); }} disabled={a.pallets <= 1} style={{ background: "#F3F4F6", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: a.pallets <= 1 ? "default" : "pointer", color: a.pallets <= 1 ? "#D1D5DB" : "#374151", display: "flex", alignItems: "center", justifyContent: "center" }}>{"−"}</button>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#374151", minWidth: 18, textAlign: "center" }}>{a.pallets}</span>
-                  <button onClick={function() { updateFillPallets(a.productCode, a.pallets + 1); }} style={{ background: "#F3F4F6", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: "pointer", color: "#374151", display: "flex", alignItems: "center", justifyContent: "center" }}>+</button>
+                  <button onClick={function() { updateFillPallets(a.productCode, a.pallets - 1); }} disabled={a.pallets <= 1} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: a.pallets <= 1 ? "default" : "pointer", color: a.pallets <= 1 ? "var(--text-faint,#D1D5DB)" : "#374151", display: "flex", alignItems: "center", justifyContent: "center" }}>{"−"}</button>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2,#374151)", minWidth: 18, textAlign: "center" }}>{a.pallets}</span>
+                  <button onClick={function() { updateFillPallets(a.productCode, a.pallets + 1); }} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: "pointer", color: "var(--text-2,#374151)", display: "flex", alignItems: "center", justifyContent: "center" }}>+</button>
                   <button onClick={function() { removeFillItem(a.productCode); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 13, padding: "2px 4px", marginLeft: 4 }}>{"✕"}</button>
                 </div>
               </div>;
             })}
-            {fillAdded.length > 0 && <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #E5E7EB", display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 600 }}>
-              <span style={{ color: "#6B7280" }}>Fill weight:</span>
+            {fillAdded.length > 0 && <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--border,#E5E7EB)", display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 600 }}>
+              <span style={{ color: "var(--text-muted,#6B7280)" }}>Fill weight:</span>
               <span style={{ color: "#059669" }}>+{fillAdded.reduce(function(s, a) { return s + a.totalLbs; }, 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</span>
             </div>}
           </div>
         </div>
       </div>}
-      {fillSuggestions && fillSuggestions.length === 0 && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 40, color: "#9CA3AF" })}>No fill candidates found for {warehouse}.</div>}
+      {fillSuggestions && fillSuggestions.length === 0 && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 40, color: "var(--text-faint,#9CA3AF)" })}>No fill candidates found for {warehouse}.</div>}
     </div>}
 
     {/* EMAIL DRAFTS */}
@@ -8564,54 +8570,54 @@ function TruckloaderTool(props) {
 
         return <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={Object.assign({}, S.card, { borderLeft: "4px solid " + TOOL_COLOR })}>
-            <div style={{ fontSize: 11, color: "#9CA3AF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 12 }}>{warehouse}</div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}><strong>Subject:</strong> {subject}</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 12 }}>{warehouse}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 4 }}><strong>Subject:</strong> {subject}</div>
           </div>
 
           {/* Hill's Draft */}
           <div style={S.card}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 8 }}>Hill{"'"}s Pet Nutrition</div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 8 }}>Hill{"'"}s Pet Nutrition</div>
 
                 {/* To row */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 11, color: "#6B7280", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>To:</span>
+                  <span style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>To:</span>
                   <div style={{ flex: 1, minWidth: 0 }}>{editingEmail === "hills" ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="recipient1@example.com, recipient2@example.com" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
+                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="recipient1@example.com, recipient2@example.com" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
                     <div style={{ display: "flex", gap: 6 }}>
                       <button onClick={function() { saveEmailOverride("hillsTo", emailEditValue); setEditingEmail(null); }} style={Object.assign({}, S.btn(), { padding: "5px 14px", fontSize: 11 })}>Save</button>
                       <button onClick={function() { setEditingEmail(null); }} style={Object.assign({}, S.btn("ghost"), { padding: "5px 14px", fontSize: 11 })}>Cancel</button>
                     </div>
-                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ fontSize: 11, color: "#9CA3AF", wordBreak: "break-all", flex: 1 }}>{hillsTo}</span><button onClick={function() { setEmailEditValue(hillsTo); setEditingEmail("hills"); }} title="Edit To recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
+                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", wordBreak: "break-all", flex: 1 }}>{hillsTo}</span><button onClick={function() { setEmailEditValue(hillsTo); setEditingEmail("hills"); }} title="Edit To recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
                 </div>
 
                 {/* Cc row */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                  <span style={{ fontSize: 11, color: "#6B7280", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>Cc:</span>
+                  <span style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>Cc:</span>
                   <div style={{ flex: 1, minWidth: 0 }}>{editingEmail === "hills-cc" ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="cc1@example.com, cc2@example.com (optional)" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
+                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="cc1@example.com, cc2@example.com (optional)" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
                     <div style={{ display: "flex", gap: 6 }}>
                       <button onClick={function() { saveEmailOverride("hillsCc", emailEditValue); setEditingEmail(null); }} style={Object.assign({}, S.btn(), { padding: "5px 14px", fontSize: 11 })}>Save</button>
                       <button onClick={function() { setEditingEmail(null); }} style={Object.assign({}, S.btn("ghost"), { padding: "5px 14px", fontSize: 11 })}>Cancel</button>
                     </div>
-                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}>{hillsCc ? <span style={{ fontSize: 11, color: "#9CA3AF", wordBreak: "break-all", flex: 1 }}>{hillsCc}</span> : <span style={{ fontSize: 11, color: "#9CA3AF", fontStyle: "italic", flex: 1 }}>no CC set</span>}<button onClick={function() { setEmailEditValue(hillsCc); setEditingEmail("hills-cc"); }} title="Edit Cc recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
+                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}>{hillsCc ? <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", wordBreak: "break-all", flex: 1 }}>{hillsCc}</span> : <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic", flex: 1 }}>no CC set</span>}<button onClick={function() { setEmailEditValue(hillsCc); setEditingEmail("hills-cc"); }} title="Edit Cc recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
                 </div>
               </div>
               {hillsDraftSent && <span style={{ fontSize: 11, color: "#059669", fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}><IconCheck /> Sent</span>}
             </div>
             {editingEmail === "hills-body" ?
               <div style={{ marginBottom: 12 }}>
-                <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus rows={8} style={Object.assign({}, S.inp, { padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
+                <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus rows={8} style={Object.assign({}, S.inp, { padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
                 <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
                   <button onClick={function() { saveEmailOverride("hillsBody", emailEditValue); setEditingEmail(null); }} style={Object.assign({}, S.btn(), { padding: "5px 14px", fontSize: 11 })}>Save</button>
                   <button onClick={function() { setEditingEmail(null); }} style={Object.assign({}, S.btn("ghost"), { padding: "5px 14px", fontSize: 11 })}>Cancel</button>
                 </div>
               </div> :
-              <div style={{ background: "#F9FAFB", borderRadius: 8, padding: "14px 16px", fontSize: 13, color: "#374151", lineHeight: 1.7, marginBottom: 12, position: "relative" }}>
-                <button onClick={function() { setEmailEditValue(hillsBodyText); setEditingEmail("hills-body"); }} title="Edit message" style={{ position: "absolute", top: 8, right: 8, background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 13, padding: 2 }}>{"✎"}</button>
+              <div style={{ background: "var(--panel-2,#F9FAFB)", borderRadius: 8, padding: "14px 16px", fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.7, marginBottom: 12, position: "relative" }}>
+                <button onClick={function() { setEmailEditValue(hillsBodyText); setEditingEmail("hills-body"); }} title="Edit message" style={{ position: "absolute", top: 8, right: 8, background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 13, padding: 2 }}>{"✎"}</button>
                 <div dangerouslySetInnerHTML={{ __html: textToHtml(hillsBodyText) }} />
-                <span style={{ color: "#9CA3AF", fontSize: 11, fontStyle: "italic" }}>Your Vetcove Gmail signature will be appended automatically</span>
+                <span style={{ color: "var(--text-faint,#9CA3AF)", fontSize: 11, fontStyle: "italic" }}>Your Vetcove Gmail signature will be appended automatically</span>
               </div>
             }
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -8624,9 +8630,9 @@ function TruckloaderTool(props) {
 
             {/* Send to EDI — confirmation modal */}
             {ediConfirm && <div onClick={function() { setEdiConfirm(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-              <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 12, padding: 24, maxWidth: 440, width: "90%", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: "#1F2937", marginBottom: 8 }}>Send POs to EDI?</div>
-                <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.6, marginBottom: 16 }}>
+              <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#fff)", borderRadius: 12, padding: 24, maxWidth: 440, width: "90%", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
+                <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 8 }}>Send POs to EDI?</div>
+                <div style={{ fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.6, marginBottom: 16 }}>
                   About to send <strong>{createdPOs.length} Hill{"’"}s PO(s)</strong> to TrueCommerce EDI (same action as Process All POs in PO Tools). This transmits the orders to the vendor and <strong>can{"’"}t be undone</strong>. Vendor Ref will be each PO{"’"}s Order Nbr.
                 </div>
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
@@ -8638,7 +8644,7 @@ function TruckloaderTool(props) {
 
             {/* Send to EDI — results modal */}
             {ediResult && <div onClick={function() { setEdiResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-              <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 12, padding: 24, maxWidth: 520, width: "90%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
+              <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#fff)", borderRadius: 12, padding: 24, maxWidth: 520, width: "90%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
                 <div style={{ fontSize: 18, fontWeight: 700, color: (ediResult.resp && ediResult.resp.ok) ? "#059669" : "#DC2626", marginBottom: 12 }}>{(ediResult.resp && ediResult.resp.ok) ? "Sent to EDI" : "EDI send finished with issues"}</div>
                 {ediResult.resp && Array.isArray(ediResult.resp.results) ? <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 13 }}>
                   <thead><tr><th style={Object.assign({}, S.th, { textAlign: "left" })}>PO Number</th><th style={Object.assign({}, S.th, { textAlign: "left" })}>Result</th></tr></thead>
@@ -8659,46 +8665,46 @@ function TruckloaderTool(props) {
           <div style={S.card}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 8 }}>{cpVendorLabel}</div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 8 }}>{cpVendorLabel}</div>
 
                 {/* To row */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 11, color: "#6B7280", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>To:</span>
+                  <span style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>To:</span>
                   <div style={{ flex: 1, minWidth: 0 }}>{editingEmail === "cp" ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="recipient1@example.com, recipient2@example.com" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
+                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="recipient1@example.com, recipient2@example.com" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
                     <div style={{ display: "flex", gap: 6 }}>
                       <button onClick={function() { saveEmailOverride("cpTo", emailEditValue); setEditingEmail(null); }} style={Object.assign({}, S.btn(), { padding: "5px 14px", fontSize: 11 })}>Save</button>
                       <button onClick={function() { setEditingEmail(null); }} style={Object.assign({}, S.btn("ghost"), { padding: "5px 14px", fontSize: 11 })}>Cancel</button>
                     </div>
-                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ fontSize: 11, color: "#9CA3AF", wordBreak: "break-all", flex: 1 }}>{cpTo}</span><button onClick={function() { setEmailEditValue(cpTo); setEditingEmail("cp"); }} title="Edit To recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
+                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", wordBreak: "break-all", flex: 1 }}>{cpTo}</span><button onClick={function() { setEmailEditValue(cpTo); setEditingEmail("cp"); }} title="Edit To recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
                 </div>
 
                 {/* Cc row */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                  <span style={{ fontSize: 11, color: "#6B7280", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>Cc:</span>
+                  <span style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 600, minWidth: 26, paddingTop: 1 }}>Cc:</span>
                   <div style={{ flex: 1, minWidth: 0 }}>{editingEmail === "cp-cc" ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="cc1@example.com, cc2@example.com (optional)" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
+                    <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus onKeyDown={function(e) { if (e.key === "Escape") setEditingEmail(null); }} placeholder="cc1@example.com, cc2@example.com (optional)" rows={2} style={Object.assign({}, S.inp, { padding: "8px 12px", fontSize: 13, lineHeight: 1.5, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
                     <div style={{ display: "flex", gap: 6 }}>
                       <button onClick={function() { saveEmailOverride("cpCc", emailEditValue); setEditingEmail(null); }} style={Object.assign({}, S.btn(), { padding: "5px 14px", fontSize: 11 })}>Save</button>
                       <button onClick={function() { setEditingEmail(null); }} style={Object.assign({}, S.btn("ghost"), { padding: "5px 14px", fontSize: 11 })}>Cancel</button>
                     </div>
-                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}>{cpCc ? <span style={{ fontSize: 11, color: "#9CA3AF", wordBreak: "break-all", flex: 1 }}>{cpCc}</span> : <span style={{ fontSize: 11, color: "#9CA3AF", fontStyle: "italic", flex: 1 }}>no CC set</span>}<button onClick={function() { setEmailEditValue(cpCc); setEditingEmail("cp-cc"); }} title="Edit Cc recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
+                  </div> : <div style={{ display: "flex", alignItems: "center", gap: 6 }}>{cpCc ? <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", wordBreak: "break-all", flex: 1 }}>{cpCc}</span> : <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic", flex: 1 }}>no CC set</span>}<button onClick={function() { setEmailEditValue(cpCc); setEditingEmail("cp-cc"); }} title="Edit Cc recipients" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 12, padding: 2, flexShrink: 0 }}>{"✎"}</button></div>}</div>
                 </div>
               </div>
               {cpDraftSent && <span style={{ fontSize: 11, color: "#059669", fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}><IconCheck /> Sent</span>}
             </div>
             {editingEmail === "cp-body" ?
               <div style={{ marginBottom: 12 }}>
-                <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus rows={8} style={Object.assign({}, S.inp, { padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: "#374151", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
+                <textarea value={emailEditValue} onChange={function(e) { setEmailEditValue(e.target.value); }} autoFocus rows={8} style={Object.assign({}, S.inp, { padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: "var(--text-2,#374151)", width: "100%", resize: "vertical", fontFamily: "'Varela Round', sans-serif" })} />
                 <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
                   <button onClick={function() { saveEmailOverride("cpBody", emailEditValue); setEditingEmail(null); }} style={Object.assign({}, S.btn(), { padding: "5px 14px", fontSize: 11 })}>Save</button>
                   <button onClick={function() { setEditingEmail(null); }} style={Object.assign({}, S.btn("ghost"), { padding: "5px 14px", fontSize: 11 })}>Cancel</button>
                 </div>
               </div> :
-              <div style={{ background: "#F9FAFB", borderRadius: 8, padding: "14px 16px", fontSize: 13, color: "#374151", lineHeight: 1.7, marginBottom: 12, position: "relative" }}>
-                <button onClick={function() { setEmailEditValue(cpBodyText); setEditingEmail("cp-body"); }} title="Edit message" style={{ position: "absolute", top: 8, right: 8, background: "transparent", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 13, padding: 2 }}>{"✎"}</button>
+              <div style={{ background: "var(--panel-2,#F9FAFB)", borderRadius: 8, padding: "14px 16px", fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.7, marginBottom: 12, position: "relative" }}>
+                <button onClick={function() { setEmailEditValue(cpBodyText); setEditingEmail("cp-body"); }} title="Edit message" style={{ position: "absolute", top: 8, right: 8, background: "transparent", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 13, padding: 2 }}>{"✎"}</button>
                 <div dangerouslySetInnerHTML={{ __html: textToHtml(cpBodyText) }} />
-                <span style={{ color: "#9CA3AF", fontSize: 11, fontStyle: "italic" }}>Your Vetcove Gmail signature will be appended automatically</span>
+                <span style={{ color: "var(--text-faint,#9CA3AF)", fontSize: 11, fontStyle: "italic" }}>Your Vetcove Gmail signature will be appended automatically</span>
               </div>
             }
             <button onClick={function() { createDraft("cp"); }} disabled={cpDraftSent} style={Object.assign({}, S.btn(), { background: "#2563EB", color: "#fff", opacity: cpDraftSent ? 0.5 : 1 })}><IconMail /> {cpDraftSent ? "Draft Created" : "Create Draft for " + cpVendorLabel}</button>
@@ -8708,21 +8714,21 @@ function TruckloaderTool(props) {
     </div>}
 
     {/* EMPTY STATE */}
-    {orderItems.length === 0 && !replenLoading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}>
+    {orderItems.length === 0 && !replenLoading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}>
       <IconBox /><br /><br />
       {hillsMaster ? "Select warehouse and click Fetch Replenishment to load items." : "Upload Hills Master XLSX to get started."}
     </div>}
 
     {/* Confirm Remove Modal */}
     {confirmRemove && <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }} onClick={function() { setConfirmRemove(null); }}>
-      <div style={{ background: "#FFFFFF", borderRadius: 16, padding: 32, width: 420, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", animation: "slideUp 0.2s ease" }} onClick={function(e) { e.stopPropagation(); }}>
+      <div style={{ background: "var(--panel,#FFFFFF)", borderRadius: 16, padding: 32, width: 420, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", animation: "slideUp 0.2s ease" }} onClick={function(e) { e.stopPropagation(); }}>
         <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(245,158,11,0.12)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         </div>
-        <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1F2937", textAlign: "center", margin: "0 0 8px" }}>Remove Replenishment Item</h3>
-        <p style={{ fontSize: 13, color: "#6B7280", textAlign: "center", margin: "0 0 24px", lineHeight: 1.6 }}>Item <strong style={{ color: "#D97706", fontFamily: "monospace" }}>{confirmRemove.id}</strong> came from Prepare Replenishment. Removing it means it won{"'"}t be included in the order or any truck assignments.</p>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text,#1F2937)", textAlign: "center", margin: "0 0 8px" }}>Remove Replenishment Item</h3>
+        <p style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", textAlign: "center", margin: "0 0 24px", lineHeight: 1.6 }}>Item <strong style={{ color: "#D97706", fontFamily: "monospace" }}>{confirmRemove.id}</strong> came from Prepare Replenishment. Removing it means it won{"'"}t be included in the order or any truck assignments.</p>
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={function() { setConfirmRemove(null); }} style={{ flex: 1, padding: "10px 16px", borderRadius: 10, border: "1px solid #E5E7EB", background: "#FFFFFF", color: "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
+          <button onClick={function() { setConfirmRemove(null); }} style={{ flex: 1, padding: "10px 16px", borderRadius: 10, border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#FFFFFF)", color: "var(--text-2,#374151)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
           <button onClick={function() { confirmRemove.action(); }} style={{ flex: 1, padding: "10px 16px", borderRadius: 10, border: "none", background: "#DC2626", color: "#FFFFFF", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Remove Item</button>
         </div>
       </div>
@@ -8757,12 +8763,12 @@ function DownloadMenu(props) {
     XLSX.writeFile(wb, filename + ".xlsx");
     setOpen(false);
   }
-  var item = { padding: "8px 14px", fontSize: 12, color: "#374151", cursor: "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8 };
+  var item = { padding: "8px 14px", fontSize: 12, color: "var(--text-2,#374151)", cursor: "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8 };
   return <div style={{ position: "relative", display: "inline-block" }} onMouseEnter={function() { setOpen(true); }} onMouseLeave={function() { setOpen(false); }}>
     <button style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: "none", color: color, fontSize: 12, fontWeight: 500, cursor: "pointer", padding: "4px 6px" }}>{rows.length} rows <IconDL /></button>
-    {open && <div style={{ position: "absolute", right: 0, top: "100%", background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 50, overflow: "hidden", minWidth: 190 }}>
-      <div onClick={downloadCSV} onMouseEnter={function(e) { e.currentTarget.style.background = "#F3F4F6"; }} onMouseLeave={function(e) { e.currentTarget.style.background = "transparent"; }} style={item}><IconDL /> Download as CSV</div>
-      <div onClick={downloadXLSX} onMouseEnter={function(e) { e.currentTarget.style.background = "#F3F4F6"; }} onMouseLeave={function(e) { e.currentTarget.style.background = "transparent"; }} style={item}><IconDL /> Download as XLSX</div>
+    {open && <div style={{ position: "absolute", right: 0, top: "100%", background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 50, overflow: "hidden", minWidth: 190 }}>
+      <div onClick={downloadCSV} onMouseEnter={function(e) { e.currentTarget.style.background = "var(--border-soft,#F3F4F6)"; }} onMouseLeave={function(e) { e.currentTarget.style.background = "transparent"; }} style={item}><IconDL /> Download as CSV</div>
+      <div onClick={downloadXLSX} onMouseEnter={function(e) { e.currentTarget.style.background = "var(--border-soft,#F3F4F6)"; }} onMouseLeave={function(e) { e.currentTarget.style.background = "transparent"; }} style={item}><IconDL /> Download as XLSX</div>
     </div>}
   </div>;
 }
@@ -8876,8 +8882,8 @@ function VendorInventoryTool(props) {
   });
 
   function arrow(col) { if (sortState.col !== col) return ""; return sortState.dir === "asc" ? " ▲" : " ▼"; }
-  var th = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid #E5E7EB", whiteSpace: "nowrap", position: "sticky", top: 0, background: "#F9FAFB", cursor: "pointer", userSelect: "none" };
-  var td = { padding: "7px 10px", fontSize: 12.5, color: "#1F2937", borderBottom: "1px solid #F3F4F6", whiteSpace: "nowrap" };
+  var th = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)", cursor: "pointer", userSelect: "none" };
+  var td = { padding: "7px 10px", fontSize: 12.5, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", whiteSpace: "nowrap" };
   var thR = Object.assign({}, th, { textAlign: "right" });
   var tdR = Object.assign({}, td, { textAlign: "right" });
   function num(v) { var n = parseFloat(v); return isNaN(n) ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 0 }); }
@@ -8918,7 +8924,7 @@ function VendorInventoryTool(props) {
   // A scrollable checkbox list for a multi-select facet. items: array of {value, label}.
   function CheckList(opts) {
     var items = opts.items, sel = opts.sel, setter = opts.setter, title = opts.title, count = opts.count, groups = opts.groups;
-    var rowStyle = { display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", cursor: "pointer", fontSize: 12.5, color: "#374151", borderRadius: 5 };
+    var rowStyle = { display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", cursor: "pointer", fontSize: 12.5, color: "var(--text-2,#374151)", borderRadius: 5 };
     function box(checked) { return <span style={{ width: 15, height: 15, flexShrink: 0, borderRadius: 4, border: checked ? "none" : "1.5px solid #CBD5E1", background: checked ? TOOL : "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>{checked ? <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : null}</span>; }
     function row(value, label) {
       var checked = !!sel[value];
@@ -8926,10 +8932,10 @@ function VendorInventoryTool(props) {
     }
     return <div style={{ minWidth: 200, flex: "1 1 200px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em" }}>{title}{count ? " (" + count + ")" : ""}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em" }}>{title}{count ? " (" + count + ")" : ""}</span>
         {count ? <button onClick={function() { setter({}); }} style={{ background: "transparent", border: "none", color: TOOL, fontSize: 10, cursor: "pointer", fontFamily: "'Varela Round', sans-serif" }}>clear</button> : null}
       </div>
-      <div style={{ border: "1px solid #E5E7EB", borderRadius: 8, background: "#fff", maxHeight: 190, overflowY: "auto", padding: 4 }}>
+      <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, background: "var(--panel,#fff)", maxHeight: 190, overflowY: "auto", padding: 4 }}>
         {groups
           ? (function() {
               var keys = Object.keys(groups);
@@ -8942,7 +8948,7 @@ function VendorInventoryTool(props) {
                 return ia - ib;           // both listed: by given order
               });
               return keys.map(function(g) { return <div key={g}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", padding: "4px 8px 2px" }}>{g}</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "var(--text-faint,#9CA3AF)", textTransform: "uppercase", padding: "4px 8px 2px" }}>{g}</div>
                 {groups[g].map(function(it) { return row(it.value, it.label); })}
               </div>; });
             })()
@@ -8952,14 +8958,14 @@ function VendorInventoryTool(props) {
   }
 
   // The vertical filter sidebar (right side), styled like a slide-out filter menu.
-  var sidebar = <div style={{ flex: "0 0 240px", width: 240, border: "1px solid #E5E7EB", borderRadius: 10, background: "#fff", padding: "14px 14px", alignSelf: "flex-start", position: "sticky", top: 12, maxHeight: "88vh", overflowY: "auto" }}>
+  var sidebar = <div style={{ flex: "0 0 240px", width: 240, border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, background: "var(--panel,#fff)", padding: "14px 14px", alignSelf: "flex-start", position: "sticky", top: 12, maxHeight: "88vh", overflowY: "auto" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-      <span style={{ fontSize: 13, fontWeight: 700, color: "#1F2937", textTransform: "uppercase", letterSpacing: "0.04em" }}>Filter</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text,#1F2937)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Filter</span>
       {(venSelCount || mfrSelCount || whSelCount || boFilter !== "all" || search) ? <button onClick={function() { setSearch(""); setBoFilter("all"); setWhSel({}); setMfrSel({}); setVenSel({}); }} style={{ background: "transparent", border: "none", color: TOOL, fontSize: 11, cursor: "pointer", fontFamily: "'Varela Round', sans-serif" }}>Clear all</button> : null}
     </div>
     <div style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: 6 }}>Backorder</div>
-      <div style={{ display: "flex", flexDirection: "column", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: 6 }}>Backorder</div>
+      <div style={{ display: "flex", flexDirection: "column", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, overflow: "hidden" }}>
         {[["all", "All"], ["yes", "Backordered"], ["no", "Not backordered"]].map(function(opt, i) {
           var on = boFilter === opt[0];
           return <button key={opt[0]} onClick={function() { setBoFilter(opt[0]); }} style={{ padding: "7px 12px", fontSize: 12.5, fontWeight: on ? 700 : 500, border: "none", borderTop: i === 0 ? "none" : "1px solid #E5E7EB", background: on ? TOOL : "#fff", color: on ? "#fff" : "#6B7280", cursor: "pointer", textAlign: "left", fontFamily: "'Varela Round', sans-serif" }}>{opt[1]}</button>;
@@ -8972,28 +8978,28 @@ function VendorInventoryTool(props) {
   </div>;
 
   return <div>
-    <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 16 }}>Vendor inventory from Snowflake — per-SKU stock, allocated, and reported quantities by warehouse, with backorder status and package size. Auto-refreshed 3×/day.</p>
+    <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 16 }}>Vendor inventory from Snowflake — per-SKU stock, allocated, and reported quantities by warehouse, with backorder status and package size. Auto-refreshed 3×/day.</p>
 
     <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
       {/* Left: search + actions row, counts, table */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
-          <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search name / SKU / mfr # (contains)…" style={{ flex: 1, minWidth: 220, padding: "9px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, fontFamily: "'Varela Round', sans-serif" }} />
+          <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search name / SKU / mfr # (contains)…" style={{ flex: 1, minWidth: 220, padding: "9px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, fontFamily: "'Varela Round', sans-serif" }} />
           <button onClick={function() { downloadCSV(); }} disabled={!filtered.length} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid " + TOOL, background: TOOL, color: "#fff", fontSize: 13, fontWeight: 600, cursor: filtered.length ? "pointer" : "not-allowed", fontFamily: "'Varela Round', sans-serif" }}>{"↓"} Download CSV ({filtered.length.toLocaleString()})</button>
-          <button onClick={function() { load("refresh"); }} disabled={loading} title="Rebuilds Vendor Inventory from Snowflake (~30–40s) and refreshes the shared cache the Cycle Counting tool reads" style={{ padding: "9px 14px", borderRadius: 8, border: "1px solid " + TOOL, background: "#fff", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Rebuilding…" : "↻ Refresh (rebuild)"}</button>
+          <button onClick={function() { load("refresh"); }} disabled={loading} title="Rebuilds Vendor Inventory from Snowflake (~30–40s) and refreshes the shared cache the Cycle Counting tool reads" style={{ padding: "9px 14px", borderRadius: 8, border: "1px solid " + TOOL, background: "var(--panel,#fff)", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Rebuilding…" : "↻ Refresh (rebuild)"}</button>
         </div>
 
-        <div style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 8 }}>{filtered.length.toLocaleString()} of {(rows || []).length.toLocaleString()} rows{pulledAt ? " · data from " + new Date(pulledAt).toLocaleString() : ""} · <span style={{ color: (wasRefreshed || isLive) ? "#059669" : "#9CA3AF", fontWeight: 600 }}>{wasRefreshed ? "rebuilt live just now" : isLive ? "live from Snowflake" : "cached"}</span></div>
+        <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)", marginBottom: 8 }}>{filtered.length.toLocaleString()} of {(rows || []).length.toLocaleString()} rows{pulledAt ? " · data from " + new Date(pulledAt).toLocaleString() : ""} · <span style={{ color: (wasRefreshed || isLive) ? "#059669" : "#9CA3AF", fontWeight: 600 }}>{wasRefreshed ? "rebuilt live just now" : isLive ? "live from Snowflake" : "cached"}</span></div>
 
         {err && <div style={{ background: "rgba(220,38,38,0.05)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#DC2626", marginBottom: 12 }}>{err}</div>}
 
         {loading && !rows ? (
-          <div style={{ padding: "40px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14 }}><Spinner color={TOOL} size={20} /> Loading vendor inventory from Snowflake…</div>
+          <div style={{ padding: "40px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14 }}><Spinner color={TOOL} size={20} /> Loading vendor inventory from Snowflake…</div>
         ) : !rows || rows.length === 0 ? (
-          <div style={{ padding: "32px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No vendor inventory loaded.</div>
+          <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No vendor inventory loaded.</div>
         ) : (
-      <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, overflow: "auto", maxHeight: "72vh" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
+      <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "auto", maxHeight: "72vh" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
           <thead><tr>
             <th style={th} onClick={function() { toggleSort("IS_ACTIVE"); }}>Active{arrow("IS_ACTIVE")}</th>
             <th style={th} onClick={function() { toggleSort("VENDOR_INVENTORY_SKU"); }}>SKU{arrow("VENDOR_INVENTORY_SKU")}</th>
@@ -9014,7 +9020,7 @@ function VendorInventoryTool(props) {
               var active = String(r.IS_ACTIVE).toUpperCase() === "TRUE";
               var hasActive = r.IS_ACTIVE !== undefined && r.IS_ACTIVE !== null && String(r.IS_ACTIVE).trim() !== "";
               return <tr key={i} style={bo ? { background: "rgba(249,115,22,0.05)" } : null}>
-                <td style={td}>{!hasActive ? <span style={{ color: "#9CA3AF" }}>—</span> : active ? <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#DC2626", fontWeight: 600 }}>No</span>}</td>
+                <td style={td}>{!hasActive ? <span style={{ color: "var(--text-faint,#9CA3AF)" }}>—</span> : active ? <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#DC2626", fontWeight: 600 }}>No</span>}</td>
                 <td style={Object.assign({}, td, { fontFamily: "monospace", fontWeight: 600 })}>{r.VENDOR_INVENTORY_SKU || "—"}</td>
                 <td style={Object.assign({}, td, { fontFamily: "monospace" })}>{r.MANUFACTURER_NO || "—"}</td>
                 <td style={td}>{r.MANUFACTURER_NAME || "—"}</td>
@@ -9025,12 +9031,12 @@ function VendorInventoryTool(props) {
                 <td style={tdR}>{num(r.ALLOCATED_QUANTITY)}</td>
                 <td style={Object.assign({}, tdR, { fontWeight: 600 })}>{onHand(r).toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
                 <td style={tdR}>{num(r.PACKAGE_SIZE)}</td>
-                <td style={td}>{bo ? <span style={{ color: "#EA580C", fontWeight: 600 }}>Yes</span> : <span style={{ color: "#9CA3AF" }}>No</span>}</td>
+                <td style={td}>{bo ? <span style={{ color: "#EA580C", fontWeight: 600 }}>Yes</span> : <span style={{ color: "var(--text-faint,#9CA3AF)" }}>No</span>}</td>
               </tr>;
             })}
           </tbody>
         </table>
-        {filtered.length > 2000 && <div style={{ padding: "8px 12px", fontSize: 12, color: "#9CA3AF", textAlign: "center", borderTop: "1px solid #F3F4F6" }}>Showing first 2,000 of {filtered.length.toLocaleString()} — narrow with search or filters to see more.</div>}
+        {filtered.length > 2000 && <div style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-faint,#9CA3AF)", textAlign: "center", borderTop: "1px solid var(--border-soft,#F3F4F6)" }}>Showing first 2,000 of {filtered.length.toLocaleString()} — narrow with search or filters to see more.</div>}
       </div>
         )}
       </div>
@@ -9165,35 +9171,35 @@ function DiscontinuedTool(props) {
 
   function sortArrow(col) { if (sortState.col !== col) return ""; return sortState.dir === "asc" ? " ▲" : " ▼"; }
 
-  var th = { textAlign: "left", padding: "8px 12px", fontSize: 11, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid #E5E7EB", whiteSpace: "nowrap", position: "sticky", top: 0, background: "#F9FAFB", cursor: "pointer", userSelect: "none" };
-  var td = { padding: "8px 12px", fontSize: 12.5, color: "#1F2937", borderBottom: "1px solid #F3F4F6", verticalAlign: "top" };
+  var th = { textAlign: "left", padding: "8px 12px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)", cursor: "pointer", userSelect: "none" };
+  var td = { padding: "8px 12px", fontSize: 12.5, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
   var TOOL = "#DC2626";
 
   return <div>
-    <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 16 }}>Discontinued / supersession items per vendor, from Acumatica. Each item's <strong>Discontinued Date</strong> is set the first time it appears here and stays fixed. <strong>Replaced By</strong> comes from the End Item Supersessions list.</p>
+    <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 16 }}>Discontinued / supersession items per vendor, from Acumatica. Each item's <strong>Discontinued Date</strong> is set the first time it appears here and stays fixed. <strong>Replaced By</strong> comes from the End Item Supersessions list.</p>
 
     {/* Vendor sub-tabs */}
     <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-      {VENDOR_TABS.map(function(t) { var on = tab === t.id; return <button key={t.id} onClick={function() { setTab(t.id); }} style={{ padding: "8px 20px", borderRadius: 8, border: "1px solid " + (on ? TOOL : "#E5E7EB"), background: on ? TOOL : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'Varela Round', sans-serif" }}>{t.label}</button>; })}
+      {VENDOR_TABS.map(function(t) { var on = tab === t.id; return <button key={t.id} onClick={function() { setTab(t.id); }} style={{ padding: "8px 20px", borderRadius: 8, border: "1px solid " + (on ? TOOL : "var(--border,#E5E7EB)"), background: on ? TOOL : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'Varela Round', sans-serif" }}>{t.label}</button>; })}
     </div>
 
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
-      <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search ID, NDC, description…" style={{ flex: 1, minWidth: 220, padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, fontFamily: "'Varela Round', sans-serif" }} />
+      <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search ID, NDC, description…" style={{ flex: 1, minWidth: 220, padding: "8px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, fontFamily: "'Varela Round', sans-serif" }} />
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ fontSize: 12, color: "#9CA3AF" }}>{filtered.length} of {rows.length} item{rows.length === 1 ? "" : "s"}{lastPull[tab] ? " · pulled " + new Date(lastPull[tab]).toLocaleTimeString() : ""}</span>
-        <button onClick={function() { loadTab(tab, true); }} disabled={loading} style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid " + TOOL, background: "#fff", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Loading…" : "↻ Refresh"}</button>
+        <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{filtered.length} of {rows.length} item{rows.length === 1 ? "" : "s"}{lastPull[tab] ? " · pulled " + new Date(lastPull[tab]).toLocaleTimeString() : ""}</span>
+        <button onClick={function() { loadTab(tab, true); }} disabled={loading} style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid " + TOOL, background: "var(--panel,#fff)", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Loading…" : "↻ Refresh"}</button>
       </div>
     </div>
 
     {err && <div style={{ background: "rgba(220,38,38,0.05)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#DC2626", marginBottom: 12 }}>{err}</div>}
 
     {loading && rows.length === 0 ? (
-      <div style={{ padding: "40px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14 }}><Spinner color={TOOL} size={20} /> Loading discontinued items…</div>
+      <div style={{ padding: "40px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14 }}><Spinner color={TOOL} size={20} /> Loading discontinued items…</div>
     ) : rows.length === 0 ? (
-      <div style={{ padding: "32px 16px", textAlign: "center", color: "#9CA3AF", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No discontinued items for this vendor.</div>
+      <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No discontinued items for this vendor.</div>
     ) : (
-      <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, overflow: "auto", maxHeight: "70vh" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
+      <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "auto", maxHeight: "70vh" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
           <thead><tr>
             <th style={th} onClick={function() { toggleSort("inventoryId"); }}>Inventory ID{sortArrow("inventoryId")}</th>
             <th style={th} onClick={function() { toggleSort("ndc"); }}>NDC{sortArrow("ndc")}</th>
@@ -9216,7 +9222,7 @@ function DiscontinuedTool(props) {
                 <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{r.abcCode || "—"}</td>
                 <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{r.baseUOM || "—"}</td>
                 <td style={Object.assign({}, td, { whiteSpace: "nowrap", fontWeight: 600 })}>{fmtDate(discDates[dKey])}</td>
-                <td style={td}>{sup && sup.newId ? <span><span style={{ fontFamily: "monospace", fontWeight: 600, color: "#047857" }}>{sup.newId}</span>{sup.newDesc ? <span style={{ color: "#6B7280" }}>{" — " + sup.newDesc}</span> : null}</span> : <span style={{ color: "#9CA3AF" }}>{"—"}</span>}</td>
+                <td style={td}>{sup && sup.newId ? <span><span style={{ fontFamily: "monospace", fontWeight: 600, color: "#047857" }}>{sup.newId}</span>{sup.newDesc ? <span style={{ color: "var(--text-muted,#6B7280)" }}>{" — " + sup.newDesc}</span> : null}</span> : <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"—"}</span>}</td>
               </tr>;
             })}
           </tbody>
@@ -9658,7 +9664,7 @@ function OOSTracker(props) {
     return { fuze: fuze, ggm: ggm, cgp: cgp, ct: ct, ph: ph };
   }
   function whStyle(d) {
-    var bg = d === "Brooklyn" ? "#EFF6FF" : d === "Ohio" ? "#ECFDF5" : d === "Hayward" ? "#FFF7ED" : d === "Dallas" ? "#ECFEFF" : d === "Long Island" ? "#EEF2FF" : d === "San Diego" ? "#FFF7ED" : d === "Firebird" ? "#F5F3FF" : d === "Kentucky" ? "#F5F3FF" : d === "Arizona" ? "#FDF2F8" : d === "Hills CA" ? "#FEF9C3" : d === "Hills NJ" ? "#E0F2FE" : d === "Hills FL" ? "#FFE4E6" : d === "Hills TX" ? "#CCFBF1" : "#F3F4F6";
+    var bg = d === "Brooklyn" ? "#EFF6FF" : d === "Ohio" ? "#ECFDF5" : d === "Hayward" ? "#FFF7ED" : d === "Dallas" ? "#ECFEFF" : d === "Long Island" ? "#EEF2FF" : d === "San Diego" ? "#FFF7ED" : d === "Firebird" ? "#F5F3FF" : d === "Kentucky" ? "#F5F3FF" : d === "Arizona" ? "#FDF2F8" : d === "Hills CA" ? "#FEF9C3" : d === "Hills NJ" ? "#E0F2FE" : d === "Hills FL" ? "#FFE4E6" : d === "Hills TX" ? "#CCFBF1" : "var(--border-soft,#F3F4F6)";
     var color = d === "Brooklyn" ? "#2563EB" : d === "Ohio" ? "#059669" : d === "Hayward" ? "#D97706" : d === "Dallas" ? "#0891B2" : d === "Long Island" ? "#6366F1" : d === "San Diego" ? "#F97316" : d === "Firebird" ? "#7C3AED" : d === "Kentucky" ? "#7C3AED" : d === "Arizona" ? "#DB2777" : d === "Hills CA" ? "#A16207" : d === "Hills NJ" ? "#0369A1" : d === "Hills FL" ? "#BE123C" : d === "Hills TX" ? "#0F766E" : "#6B7280";
     return { bg: bg, color: color };
   }
@@ -9844,8 +9850,8 @@ function OOSTracker(props) {
     return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 40 })}>
       <div onDragOver={function(e) { e.preventDefault(); }} onDrop={function(e) { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }} style={{ border: "2px dashed #E5E7EB", borderRadius: 12, padding: 40, cursor: "pointer" }} onClick={function() { var inp = document.createElement("input"); inp.type = "file"; inp.accept = ".csv"; inp.onchange = function(e) { handleFile(e.target.files[0]); }; inp.click(); }}>
         <div style={{ fontSize: 32, marginBottom: 8 }}>{"📄"}</div>
-        <div style={{ fontSize: 14, fontWeight: 600, color: "#374151", marginBottom: 4 }}>Upload OOS CSV (all vendors)</div>
-        <div style={{ fontSize: 12, color: "#9CA3AF" }}>{"Drag and drop or click to browse · or Fetch from Snowflake above"}</div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 4 }}>Upload OOS CSV (all vendors)</div>
+        <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{"Drag and drop or click to browse · or Fetch from Snowflake above"}</div>
       </div>
     </div>;
   }
@@ -9899,7 +9905,7 @@ function OOSTracker(props) {
 
   function dataTable() {
     return <div>
-      <div style={{ fontSize: 16, fontWeight: 600, color: "#1F2937", marginBottom: 12 }}>Manufacturer Nos OOS in All Warehouses</div>
+      <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 12 }}>Manufacturer Nos OOS in All Warehouses</div>
       <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
         <div style={Object.assign({}, S.statCard, { background: "#FEF2F2" })}><div style={{ fontSize: 11, color: "#C47070", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total OOS</div><div style={{ fontSize: 28, fontWeight: 500, color: "#EF4444", marginTop: 6 }}>{data.length}</div></div>
         {(function() {
@@ -9907,13 +9913,13 @@ function OOSTracker(props) {
           var pct = total ? (data.length / total * 100) : null;
           return <div style={Object.assign({}, S.statCard, { background: "#FFF7ED" })}><div style={{ fontSize: 11, color: "#B45309", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>% Mfr Nos OOS</div><div style={{ fontSize: 28, fontWeight: 500, color: "#EA580C", marginTop: 6 }}>{pct == null ? "—" : pct.toFixed(1) + "%"}</div><div style={{ fontSize: 11, color: "#9A6B3F", marginTop: 2 }}>{total ? (data.length + " / " + total) : "no total"}</div></div>;
         })()}
-        {warehouses.map(function(wh) { var ct = data.filter(function(r) { return (r._whs || []).indexOf(wh) >= 0; }).length; return <div key={wh} style={Object.assign({}, S.statCard, { background: "#F9FAFB" })}><div style={{ fontSize: 11, color: "#6B7280", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{wh}</div><div style={{ fontSize: 28, fontWeight: 500, color: "#374151", marginTop: 6 }}>{ct}</div></div>; })}
+        {warehouses.map(function(wh) { var ct = data.filter(function(r) { return (r._whs || []).indexOf(wh) >= 0; }).length; return <div key={wh} style={Object.assign({}, S.statCard, { background: "var(--panel-2,#F9FAFB)" })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{wh}</div><div style={{ fontSize: 28, fontWeight: 500, color: "var(--text-2,#374151)", marginTop: 6 }}>{ct}</div></div>; })}
       </div>
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search..." style={Object.assign({}, S.inp, { padding: "8px 14px", width: 200 })} />
         <select value={whFilter} onChange={function(e) { setWhFilter(e.target.value); }} style={Object.assign({}, S.sel, { padding: "8px 30px 8px 12px" })}><option value="all">All Warehouses</option>{warehouses.map(function(w) { return <option key={w} value={w}>{w}</option>; })}</select>
         <div style={{ flex: 1 }} />
-        <span style={{ fontSize: 12, color: "#9CA3AF" }}>{filtered.length} of {data.length} items</span>
+        <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{filtered.length} of {data.length} items</span>
         <CacheStatus lastFetchedAt={orderMapLastFetched} cacheHit={orderMapCacheHit} refreshing={orderMapLoading} color={TOOL_COLOR} onRefresh={function() { loadOrderMap(true); }} />
         <button onClick={function() { setFuzeData([]); setFuzeName(null); setGgmData([]); setGgmName(null); setCgpData([]); setCgpName(null); setCtData([]); setCtName(null); setPhData([]); setPhName(null); saveDataToKV([], null, [], null, [], null, [], null, [], null); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 14px", fontSize: 12 })}><IconTrash /> Replace CSV</button>
       </div>
@@ -9944,9 +9950,9 @@ function OOSTracker(props) {
               <td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { updateNote(noteKey, "sd", !isSD); }} style={{ width: 20, height: 20, borderRadius: 4, border: isSD ? "2px solid #E879F9" : "2px solid #D1D5DB", background: isSD ? "#E879F9" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s" }}>{isSD && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td>
               <td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { updateNote(noteKey, "bo", !isBO); }} style={{ width: 20, height: 20, borderRadius: 4, border: isBO ? "2px solid #F97316" : "2px solid #D1D5DB", background: isBO ? "#F97316" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s" }}>{isBO && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td>
               <td style={Object.assign({}, S.td, { textAlign: "center" })}><span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 6, fontWeight: 600, background: isOld ? "#FFF7ED" : "#ECFDF5", color: isOld ? "#D97706" : "#059669" }}>{isOld ? "Old" : "New"}</span></td>
-              <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: "#374151" })}>{r.MANUFACTURER_NO}</td>
-              <td style={Object.assign({}, S.td, { color: "#374151" })}>{r.MANUFACTURER_NAME}</td>
-              <td style={Object.assign({}, S.td, { color: "#374151", maxWidth: 300 })}>{r.PRODUCT_LINE_NAME}</td>
+              <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NO}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NAME}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)", maxWidth: 300 })}>{r.PRODUCT_LINE_NAME}</td>
               <td style={S.td}><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(r._vendors || []).map(function(v, vi) { return <span key={vi} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "#FEF2F2", color: "#B91C1C" }}>{v}</span>; })}</div></td>
               <td style={S.td}><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(r._whs || []).map(function(w, wi) { var st = whStyle(w); return <span key={wi} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: st.bg, color: st.color }}>{w}</span>; })}</div></td>
               <td style={S.td}>{(function() {
@@ -9955,7 +9961,7 @@ function OOSTracker(props) {
                 var allowed = []; (r._whs || []).forEach(function(dn) { (OOS_TO_ACU[dn] || []).forEach(function(c) { if (allowed.indexOf(c) < 0) allowed.push(c); }); }); if (allowed.length === 0) allowed = null;
                 var allMatches = orderMap[String(r.MANUFACTURER_NO)] || [];
                 var matches = allowed ? allMatches.filter(function(m) { return allowed.indexOf((m.wh || "").trim().toUpperCase()) >= 0; }) : allMatches;
-                if (matches.length === 0) return <span style={{ color: "#D1D5DB", fontSize: 13 }}>{"—"}</span>;
+                if (matches.length === 0) return <span style={{ color: "var(--text-faint,#D1D5DB)", fontSize: 13 }}>{"—"}</span>;
                 function fmtDate(s) {
                   if (!s) return "";
                   var iso = String(s).split("T")[0];
@@ -9981,9 +9987,9 @@ function OOSTracker(props) {
                       var etaStr = m.expectedArrival ? fmtDate(m.expectedArrival) : "";
                       return <div key={mi} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                         <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: m.received ? "#9CA3AF" : "#1F2937", textDecoration: m.received ? "line-through" : "none" }}>{m.vendorRef || "—"}</span>
-                        {m.po && <span style={{ fontFamily: "monospace", fontSize: 10, fontWeight: 500, color: "#9CA3AF" }}>{m.po}</span>}
+                        {m.po && <span style={{ fontFamily: "monospace", fontSize: 10, fontWeight: 500, color: "var(--text-faint,#9CA3AF)" }}>{m.po}</span>}
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                          {ordStr && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#4B5563", background: m.received ? "#F9FAFB" : "#F3F4F6", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                          {ordStr && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#4B5563", background: m.received ? "#F9FAFB" : "var(--border-soft,#F3F4F6)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>
                             <span style={{ fontWeight: 600, opacity: 0.7 }}>Order Date</span>
                             <span style={{ fontWeight: 500 }}>{ordStr}</span>
                           </span>}
@@ -10002,7 +10008,7 @@ function OOSTracker(props) {
         </table>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-        <div style={{ fontSize: 11, color: "#9CA3AF" }}>{currentName ? "Source: " + currentName : ""}</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>{currentName ? "Source: " + currentName : ""}</div>
         <DownloadMenu rows={filtered} filename={"Manufacturer_Nos_OOS_All_Warehouses_" + tab} color={TOOL_COLOR} />
       </div>
     </div>;
@@ -10053,7 +10059,7 @@ function OOSTracker(props) {
         title="Click to sort">{label + caret}</th>;
     }
     return <div style={{ marginTop: 28 }}>
-      <div style={{ fontSize: 16, fontWeight: 600, color: "#1F2937", marginBottom: 12 }}>All Warehouse-Manufacturer Nos OOS</div>
+      <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 12 }}>All Warehouse-Manufacturer Nos OOS</div>
       <div style={{ marginBottom: 10 }}>
         <input value={allWhseSearch} onChange={function(e) { setAllWhseSearch(e.target.value); }} placeholder={"Search this table…"} style={Object.assign({}, S.inp, { maxWidth: 280 })} />
       </div>
@@ -10071,19 +10077,19 @@ function OOSTracker(props) {
           <tbody>{rows.map(function(r, i) {
             var st = whStyle(r._wh);
             return <tr key={i}>
-              <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: "#374151" })}>{r.MANUFACTURER_NO}</td>
-              <td style={Object.assign({}, S.td, { color: "#374151" })}>{r.MANUFACTURER_NAME}</td>
-              <td style={Object.assign({}, S.td, { color: "#374151", maxWidth: 300 })}>{r.PRODUCT_LINE_NAME}</td>
+              <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NO}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NAME}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)", maxWidth: 300 })}>{r.PRODUCT_LINE_NAME}</td>
               <td style={S.td}><span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "#FEF2F2", color: "#B91C1C" }}>{r._vendor}</span></td>
               <td style={S.td}><span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: st.bg, color: st.color }}>{r._wh}</span></td>
-              <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, color: "#6B7280" })}>{r.VENDOR_SUPPLY_IDS}</td>
+              <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, color: "var(--text-muted,#6B7280)" })}>{r.VENDOR_SUPPLY_IDS}</td>
               <td style={S.td}>{r.SUPPLY_STATUS}</td>
             </tr>;
           })}</tbody>
         </table>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-        <div style={{ fontSize: 11, color: "#9CA3AF" }}>{(allWhseName ? "Source: " + allWhseName : "") + (rows.length !== vendorRows.length ? "  ·  showing " + rows.length + " of " + vendorRows.length : "")}</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}>{(allWhseName ? "Source: " + allWhseName : "") + (rows.length !== vendorRows.length ? "  ·  showing " + rows.length + " of " + vendorRows.length : "")}</div>
         <DownloadMenu rows={rows} filename={"All_Warehouse_Manufacturer_Nos_OOS_" + tab} color={TOOL_COLOR} />
       </div>
     </div>;
@@ -10097,7 +10103,7 @@ function OOSTracker(props) {
       <button onClick={function() { setTab("phillips"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "phillips", "#F59E0B")}>Phillips{phData.length > 0 && <span style={{ fontSize: 10, background: tab === "phillips" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{phData.length}</span>}</button>
       <button onClick={function() { setTab("caretria"); setWhFilter("all"); setSearch(""); setAllWhseSearch(""); }} style={S.pill(tab === "caretria", "#0D9488")}>Caretria{ctData.length > 0 && <span style={{ fontSize: 10, background: tab === "caretria" ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4, marginLeft: 6 }}>{ctData.length}</span>}</button>
       <div style={{ flex: 1 }} />
-      {lastPull && lastPull.at && <div style={{ fontSize: 11, color: "#9CA3AF", alignSelf: "center", marginRight: 4, whiteSpace: "nowrap" }}>Last pull: {(function() { try { return new Date(lastPull.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } })()}{lastPull.by ? " by " + lastPull.by : ""}</div>}
+      {lastPull && lastPull.at && <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", alignSelf: "center", marginRight: 4, whiteSpace: "nowrap" }}>Last pull: {(function() { try { return new Date(lastPull.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } })()}{lastPull.by ? " by " + lastPull.by : ""}</div>}
       <button onClick={function() { loadFromSnowflake(); }} disabled={sfLoading} style={Object.assign({}, S.btn("ghost"), { background: "#EF4444", color: "#fff", border: "none", padding: "8px 14px", fontSize: 12, opacity: sfLoading ? 0.6 : 1, cursor: sfLoading ? "default" : "pointer" })}>{sfLoading ? "Fetching…" : "☁ Fetch from Snowflake"}</button>
     </div>
     {(fuzeData.length === 0 && ggmData.length === 0 && cgpData.length === 0 && ctData.length === 0 && phData.length === 0 && allWhseData.length === 0)
@@ -10106,9 +10112,9 @@ function OOSTracker(props) {
           {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0 || ctData.length > 0 || phData.length > 0) ? dataTable() : null}
           {allWhseData.length > 0 ? allWhseTable() : null}
         </div>}
-    {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0 || ctData.length > 0 || phData.length > 0 || allWhseData.length > 0) && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 14, marginTop: 28, paddingTop: 12, borderTop: "1px solid #F3F4F6" }}>
-      <a href="https://docs.google.com/spreadsheets/d/1HJu5kVC-kM59ZGuBtjOGc9MBpBGgZdsdvIfZ8MLNsJs/edit" target="_blank" rel="noopener noreferrer" title="Open the OOS History sheet" style={{ fontSize: 11, color: "#9CA3AF", textDecoration: "none" }}>history sheet {"↗"}</a>
-      <button onClick={function() { snapshotToHistory(); }} disabled={snapBusy} title="Save today's OOS snapshot (rows + notes) to the history sheet" style={{ border: "1px solid #E5E7EB", background: "#fff", color: "#9CA3AF", padding: "6px 12px", borderRadius: 8, fontSize: 11, fontWeight: 500, cursor: snapBusy ? "default" : "pointer", opacity: snapBusy ? 0.6 : 1 }}>{snapBusy ? "Saving…" : "⤓ Snapshot to history"}</button>
+    {(fuzeData.length > 0 || ggmData.length > 0 || cgpData.length > 0 || ctData.length > 0 || phData.length > 0 || allWhseData.length > 0) && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 14, marginTop: 28, paddingTop: 12, borderTop: "1px solid var(--border-soft,#F3F4F6)" }}>
+      <a href="https://docs.google.com/spreadsheets/d/1HJu5kVC-kM59ZGuBtjOGc9MBpBGgZdsdvIfZ8MLNsJs/edit" target="_blank" rel="noopener noreferrer" title="Open the OOS History sheet" style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", textDecoration: "none" }}>history sheet {"↗"}</a>
+      <button onClick={function() { snapshotToHistory(); }} disabled={snapBusy} title="Save today's OOS snapshot (rows + notes) to the history sheet" style={{ border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#fff)", color: "var(--text-faint,#9CA3AF)", padding: "6px 12px", borderRadius: 8, fontSize: 11, fontWeight: 500, cursor: snapBusy ? "default" : "pointer", opacity: snapBusy ? 0.6 : 1 }}>{snapBusy ? "Saving…" : "⤓ Snapshot to history"}</button>
     </div>}
   </div>;
 }
@@ -10220,7 +10226,7 @@ function BackorderResolver(props) {
   }
 
   function statusBadge(st) {
-    var map = { "review": { bg: "#FEF3C7", fg: "#A16207", label: "In Review" }, "ordered": { bg: "#DBEAFE", fg: "#1D4ED8", label: "Ordered" }, "ignored": { bg: "#F3F4F6", fg: "#6B7280", label: "Ignored" } };
+    var map = { "review": { bg: "#FEF3C7", fg: "#A16207", label: "In Review" }, "ordered": { bg: "#DBEAFE", fg: "#1D4ED8", label: "Ordered" }, "ignored": { bg: "var(--border-soft,#F3F4F6)", fg: "#6B7280", label: "Ignored" } };
     var m = map[st]; if (!m) return null;
     return <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, fontWeight: 600, background: m.bg, color: m.fg }}>{m.label}</span>;
   }
@@ -10237,7 +10243,7 @@ function BackorderResolver(props) {
       <input style={Object.assign({}, S.inp, { maxWidth: 260 })} placeholder="Search by ID, NDC, description, vendor..." value={search} onChange={function(e) { setSearch(e.target.value); }} />
       <select style={S.sel} value={vendorFilter} onChange={function(e) { setVendorFilter(e.target.value); }}><option value="all">All Vendors</option>{vendors.map(function(v) { return <option key={v} value={v}>{v}</option>; })}</select>
       <div style={{ flex: 1 }} />
-      <span style={{ fontSize: 12, color: "#6B7280" }}>{filtered.length}/{resolved.length}</span>
+      <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{filtered.length}/{resolved.length}</span>
       <CacheStatus lastFetchedAt={lastFetched} cacheHit={cacheHit} refreshing={loading} color={TOOL_COLOR} onRefresh={function() { fetchAll(true); }} />
     </div>
 
@@ -10258,15 +10264,15 @@ function BackorderResolver(props) {
           var id = r.InventoryID;
           return <tr key={id + ":" + i}>
             <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontWeight: 600, color: "#0D9488" })}>{id}</td>
-            <td style={Object.assign({}, S.td, { color: "#374151" })}>{r.Description}</td>
+            <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{r.Description}</td>
             <td style={S.td}>{r.VendorName}</td>
-            <td style={S.td}><span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "#F3F4F6", color: "#6B7280" }}>{r.MovementClass}</span></td>
+            <td style={S.td}><span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "var(--chip,#F3F4F6)", color: "var(--text-muted,#6B7280)" }}>{r.MovementClass}</span></td>
             <td style={Object.assign({}, S.td, { textAlign: "right" })}>{r.QtyOnHand}</td>
             <td style={S.td}><input value={notes[id] !== undefined ? notes[id] : ""} onChange={function(e) { updateNote(id, e.target.value); }} placeholder="Add notes..." style={Object.assign({}, S.inp, { padding: "5px 10px", fontSize: 12, width: "100%" })} /></td>
           </tr>;
         })}</tbody>
       </table>
-    </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "#9CA3AF" })}>{loading ? <Spinner color={TOOL_COLOR} size={20} /> : err ? err : "No resolved backorders found. Click Refresh to check."}</div>}
+    </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}>{loading ? <Spinner color={TOOL_COLOR} size={20} /> : err ? err : "No resolved backorders found. Click Refresh to check."}</div>}
   </div>;
 }
 
@@ -10371,7 +10377,7 @@ function VendorSettingsPage(props) {
     <div style={{ display: "flex", gap: 10, marginBottom: 16, alignItems: "center" }}>
       <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search vendors, emails, channels, or rules..." style={Object.assign({}, S.inp, { padding: "8px 14px", width: 360 })} />
       <div style={{ flex: 1 }} />
-      <span style={{ fontSize: 12, color: "#9CA3AF" }}>{sorted.length} vendors</span>
+      <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{sorted.length} vendors</span>
     </div>
     <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
       <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 13 }}>
@@ -10380,11 +10386,11 @@ function VendorSettingsPage(props) {
           var vendor = row.vendor, email = row.email, ch = row.channel, rule = row.rule;
           var isEditing = editing === vendor;
           return <tr key={vendor}>
-            <td style={Object.assign({}, S.td, { fontWeight: 500, color: "#374151" })}>{vendor}</td>
+            <td style={Object.assign({}, S.td, { fontWeight: 500, color: "var(--text-2,#374151)" })}>{vendor}</td>
 
-            <td style={S.td}>{isEditing ? <input value={editEmail} onChange={function(ev) { setEditEmail(ev.target.value); }} placeholder="email1@example.com (optional)" style={Object.assign({}, S.inp, { padding: "5px 10px", fontSize: 13, width: "100%" })} autoFocus onKeyDown={function(ev) { if (ev.key === "Enter") { saveEdit(vendor); } if (ev.key === "Escape") setEditing(null); }} /> : (email ? <span style={{ color: "#6B7280" }}>{email}</span> : <span style={{ color: "#9CA3AF", fontStyle: "italic", fontSize: 12 }}>no email set</span>)}</td>
+            <td style={S.td}>{isEditing ? <input value={editEmail} onChange={function(ev) { setEditEmail(ev.target.value); }} placeholder="email1@example.com (optional)" style={Object.assign({}, S.inp, { padding: "5px 10px", fontSize: 13, width: "100%" })} autoFocus onKeyDown={function(ev) { if (ev.key === "Enter") { saveEdit(vendor); } if (ev.key === "Escape") setEditing(null); }} /> : (email ? <span style={{ color: "var(--text-muted,#6B7280)" }}>{email}</span> : <span style={{ color: "var(--text-faint,#9CA3AF)", fontStyle: "italic", fontSize: 12 }}>no email set</span>)}</td>
 
-            <td style={S.td}>{isEditing ? <input value={editRule} onChange={function(ev) { setEditRule(ev.target.value); }} placeholder="e.g. min:5000; message:Free Shipping; else:Not Free Shipping" style={Object.assign({}, S.inp, { padding: "5px 10px", fontSize: 13, width: "100%" })} onKeyDown={function(ev) { if (ev.key === "Enter") { saveEdit(vendor); } if (ev.key === "Escape") setEditing(null); }} /> : (rule ? <span style={{ color: "#6B7280" }}>{rule}</span> : <span style={{ color: "#9CA3AF", fontStyle: "italic", fontSize: 12 }}>no rule set</span>)}</td>
+            <td style={S.td}>{isEditing ? <input value={editRule} onChange={function(ev) { setEditRule(ev.target.value); }} placeholder="e.g. min:5000; message:Free Shipping; else:Not Free Shipping" style={Object.assign({}, S.inp, { padding: "5px 10px", fontSize: 13, width: "100%" })} onKeyDown={function(ev) { if (ev.key === "Enter") { saveEdit(vendor); } if (ev.key === "Escape") setEditing(null); }} /> : (rule ? <span style={{ color: "var(--text-muted,#6B7280)" }}>{rule}</span> : <span style={{ color: "var(--text-faint,#9CA3AF)", fontStyle: "italic", fontSize: 12 }}>no rule set</span>)}</td>
 
             <td style={S.td}>{isEditing ? (
               <select value={editChannel} onChange={function(ev) { setEditChannel(ev.target.value); }} style={Object.assign({}, S.sel, { padding: "5px 8px", fontSize: 12, width: "100%" })}>
@@ -10394,21 +10400,21 @@ function VendorSettingsPage(props) {
                 <option value="Website Ordering">Website Ordering</option>
               </select>
             ) : (
-              ch ? <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 10, fontWeight: 600, background: ch === "Email" ? "#ECFDF5" : ch === "TrueCommerce EDI" ? "#EFF6FF" : "#FFF7ED", color: ch === "Email" ? "#059669" : ch === "TrueCommerce EDI" ? "#2563EB" : "#C2410C" }}>{ch}</span> : <span style={{ fontSize: 11, color: "#9CA3AF", fontStyle: "italic" }}>not set</span>
+              ch ? <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 10, fontWeight: 600, background: ch === "Email" ? "#ECFDF5" : ch === "TrueCommerce EDI" ? "#EFF6FF" : "#FFF7ED", color: ch === "Email" ? "#059669" : ch === "TrueCommerce EDI" ? "#2563EB" : "#C2410C" }}>{ch}</span> : <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic" }}>not set</span>
             )}</td>
 
             <td style={Object.assign({}, S.td, { textAlign: "center" })}>{isEditing ? <div style={{ display: "flex", gap: 4, justifyContent: "center", alignItems: "center" }}>
               <button onClick={function() { saveEdit(vendor); }} style={Object.assign({}, S.btn(), { padding: "4px 10px", fontSize: 11 })}>Save</button>
               <button onClick={function(e) { var msg = "Remove " + vendor + "?\n\nThis will delete its email, channel, and shipping rule."; if (!confirm(msg)) return; collapseThenRemove(e, function() { var uc = Object.assign({}, contacts); delete uc[vendor]; updateContacts(uc); if (updateChannels) { var uch = Object.assign({}, channels); delete uch[vendor]; updateChannels(uch); } if (updateShipRules) { var ur = Object.assign({}, shipRules); delete ur[vendor]; updateShipRules(ur); } toast("Removed " + vendor); }); }} style={{ background: "#DC2626", color: "#FFFFFF", border: "none", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Delete</button>
-              <button onClick={function() { setEditing(null); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4, marginLeft: 4 }} title="Exit edit mode">{"✕"}</button>
+              <button onClick={function() { setEditing(null); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 14, padding: 4, marginLeft: 4 }} title="Exit edit mode">{"✕"}</button>
             </div> : <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
-              <button onClick={function() { setEditing(vendor); setEditEmail(email); setEditChannel(ch); setEditRule(rule); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4 }} title="Edit">{"✎"}</button>
+              <button onClick={function() { setEditing(vendor); setEditEmail(email); setEditChannel(ch); setEditRule(rule); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#9CA3AF)", fontSize: 14, padding: 4 }} title="Edit">{"✎"}</button>
             </div>}</td>
           </tr>;
         })}</tbody>
       </table>
     </div>
-    <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 8 }}>Shared with team &middot; Channel controls PO Tools behavior (Email = Acumatica email; TrueCommerce EDI / Website Ordering = write Vendor Ref only, keep On Hold). Shipping Rule controls free-shipping logic on PO Tools.</div>
+    <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 8 }}>Shared with team &middot; Channel controls PO Tools behavior (Email = Acumatica email; TrueCommerce EDI / Website Ordering = write Vendor Ref only, keep On Hold). Shipping Rule controls free-shipping logic on PO Tools.</div>
   </div>;
 }
 
@@ -10733,13 +10739,13 @@ function ReplenishUpdate(props) {
 
   return (
     <div>
-      <div style={{ fontSize: 13, color: "#6B7280", marginBottom: 16 }}>Upload the Netstock <b>Reorder Points</b> export and the current <b>Stock Item Whse Replenish</b> export. The Hub joins them on Inventory ID + Warehouse, recalculates SS / ROP / Max, applies the include/exclude rules, and produces the <b>IN Update Whse Replenish</b> upload file plus summaries.</div>
+      <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>Upload the Netstock <b>Reorder Points</b> export and the current <b>Stock Item Whse Replenish</b> export. The Hub joins them on Inventory ID + Warehouse, recalculates SS / ROP / Max, applies the include/exclude rules, and produces the <b>IN Update Whse Replenish</b> upload file plus summaries.</div>
 
       <div onDragOver={function (e) { e.preventDefault(); setDrag(true); }} onDragLeave={function (e) { e.preventDefault(); setDrag(false); }} onDrop={function (e) { e.preventDefault(); setDrag(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadRp(f); }} style={Object.assign({}, S.card, drag ? { borderColor: "#7C3AED", borderStyle: "dashed", background: "#F5F3FF" } : {})}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>Reorder Points (Netstock)</div>
-            <div style={{ fontSize: 13, color: "#6B7280" }}>{rpName ? <span style={{ color: "#059669" }}>{"✓ " + rpName + " · " + rpRows.length + " rows"}</span> : "Drag the Reorder Points .xlsx here, or click Upload."}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Reorder Points (Netstock)</div>
+            <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)" }}>{rpName ? <span style={{ color: "#059669" }}>{"✓ " + rpName + " · " + rpRows.length + " rows"}</span> : "Drag the Reorder Points .xlsx here, or click Upload."}</div>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={onFile} style={{ display: "none" }} />
@@ -10751,8 +10757,8 @@ function ReplenishUpdate(props) {
       <div onDragOver={function (e) { e.preventDefault(); setCdrag(true); }} onDragLeave={function (e) { e.preventDefault(); setCdrag(false); }} onDrop={function (e) { e.preventDefault(); setCdrag(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadCur(f); }} style={Object.assign({}, S.card, { marginTop: 12 }, cdrag ? { borderColor: "#7C3AED", borderStyle: "dashed", background: "#F5F3FF" } : {})}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>Current Settings (Stock Item Whse Replenish)</div>
-            <div style={{ fontSize: 13, color: "#6B7280" }}>{curName ? <span style={{ color: "#059669" }}>{"✓ " + curName + " · " + curRows.length + " rows"}</span> : "Export Stock Item Whse Replenish from Acumatica and drop the .xlsx here. This supplies the current ROP / Max."}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Current Settings (Stock Item Whse Replenish)</div>
+            <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)" }}>{curName ? <span style={{ color: "#059669" }}>{"✓ " + curName + " · " + curRows.length + " rows"}</span> : "Export Stock Item Whse Replenish from Acumatica and drop the .xlsx here. This supplies the current ROP / Max."}</div>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <input ref={curRef} type="file" accept=".xlsx,.xls" onChange={onCurFile} style={{ display: "none" }} />
@@ -10763,16 +10769,16 @@ function ReplenishUpdate(props) {
 
       <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", margin: "16px 0" }}>
         <button onClick={build} disabled={busy || !rpRows.length} style={Object.assign({}, S.btn(), (busy || !rpRows.length) ? { opacity: 0.6, cursor: "default" } : {})}>{busy ? <><Spinner color="#fff" size={14} /> Building...</> : "Build upload file"}</button>
-        <button onClick={function () { setInclAll(!inclAll); }} title="Include every matched item regardless of whether values went up or down" style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (inclAll ? "#C4B5FD" : "#E5E7EB"), background: inclAll ? "#F5F3FF" : "#fff", color: inclAll ? "#6D28D9" : "#6B7280" }}>{inclAll ? "✓ " : ""}Include all (ignore direction)</button>
-        <button onClick={function () { setGenOnly(!genOnly); }} title="Only include generic items (Inventory ID starts with Gen-). Click Build upload file again to apply." style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (genOnly ? "#C4B5FD" : "#E5E7EB"), background: genOnly ? "#F5F3FF" : "#fff", color: genOnly ? "#6D28D9" : "#6B7280" }}>{genOnly ? "✓ " : ""}Generics only</button>
-        <span style={{ fontSize: 12, color: "#9CA3AF" }}>{curRows.length ? ("Current settings from " + curName + " (" + curRows.length + " rows).") : "Upload the Stock Item Whse Replenish export above for current ROP / Max."}</span>
+        <button onClick={function () { setInclAll(!inclAll); }} title="Include every matched item regardless of whether values went up or down" style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (inclAll ? "#C4B5FD" : "var(--border,#E5E7EB)"), background: inclAll ? "#F5F3FF" : "#fff", color: inclAll ? "#6D28D9" : "#6B7280" }}>{inclAll ? "✓ " : ""}Include all (ignore direction)</button>
+        <button onClick={function () { setGenOnly(!genOnly); }} title="Only include generic items (Inventory ID starts with Gen-). Click Build upload file again to apply." style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (genOnly ? "#C4B5FD" : "var(--border,#E5E7EB)"), background: genOnly ? "#F5F3FF" : "#fff", color: genOnly ? "#6D28D9" : "#6B7280" }}>{genOnly ? "✓ " : ""}Generics only</button>
+        <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{curRows.length ? ("Current settings from " + curName + " (" + curRows.length + " rows).") : "Upload the Stock Item Whse Replenish export above for current ROP / Max."}</span>
       </div>
 
-      {result && <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", padding: "10px 18px", background: "#FFFFFF", border: "0.5px solid #E5E7EB", borderRadius: 12, marginBottom: 16, boxShadow: "0 1px 4px rgba(15,23,42,0.06)" }}>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Matched <b style={{ color: "#1F2937" }}>{fmt(result.matched)}</b></span>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Included <b style={{ color: "#7C3AED" }}>{fmt(result.included.length)}</b></span>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Decrease candidates <b style={{ color: "#1F2937" }}>{fmt(result.decrease.length)}</b></span>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Outliers <b style={{ color: result.outliers.length ? "#B45309" : "#1F2937" }}>{fmt(result.outliers.length)}</b></span>
+      {result && <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", padding: "10px 18px", background: "var(--panel,#FFFFFF)", border: "0.5px solid var(--border,#E5E7EB)", borderRadius: 12, marginBottom: 16, boxShadow: "0 1px 4px rgba(15,23,42,0.06)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Matched <b style={{ color: "var(--text,#1F2937)" }}>{fmt(result.matched)}</b></span>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Included <b style={{ color: "#7C3AED" }}>{fmt(result.included.length)}</b></span>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Decrease candidates <b style={{ color: "var(--text,#1F2937)" }}>{fmt(result.decrease.length)}</b></span>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Outliers <b style={{ color: result.outliers.length ? "#B45309" : "#1F2937" }}>{fmt(result.outliers.length)}</b></span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
           <button onClick={exportMain} style={S.btn()}><IconDL /> Upload file ({result.included.length})</button>
           {result.decrease.length ? <button onClick={exportDecrease} style={Object.assign({}, S.btn("ghost"), { background: "#F5F3FF", color: "#6D28D9", border: "1px solid #C4B5FD" })}><IconDL /> Decrease file ({result.decrease.length})</button> : null}
@@ -10785,7 +10791,7 @@ function ReplenishUpdate(props) {
       {result && result.fieldMap && result.fieldMap.source === "live" && result.fieldMap.rop && result.fieldMap.max && <div style={{ padding: "8px 14px", marginBottom: 16, background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 10, fontSize: 11, color: "#166534" }}>{"Current values mapped from live feed fields — ROP: \"" + result.fieldMap.rop + "\", Max: \"" + result.fieldMap.max + "\"" + (result.fieldMap.cls ? ", Class: \"" + result.fieldMap.cls + "\"" : "")}</div>}
 
       {result && summary && <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden" })}>
-        <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "#1F2937", borderBottom: "1px solid #F3F4F6" }}>Change summary by warehouse</div>
+        <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>Change summary by warehouse</div>
         <div style={{ overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>{["Warehouse", "Items", "A", "B", "C", "ROP now", "ROP new", "ROP Δ", "ROP %", "Max now", "Max new", "Max Δ", "Max %"].map(function (h, i) { return <th key={i} style={Object.assign({}, S.th, { textAlign: i === 0 ? "left" : "right" })}>{h}</th>; })}</tr></thead>
@@ -10836,7 +10842,7 @@ function ReplenishUpdate(props) {
       </div>}
 
       {result && <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden", marginTop: 16 })}>
-        <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "#1F2937", borderBottom: "1px solid #F3F4F6" }}>Upload preview ({result.included.length})</div>
+        <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>Upload preview ({result.included.length})</div>
         <div style={{ maxHeight: 480, overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>{["Inventory ID", "Whse", "Class", "SS", "ROP now", "ROP new", "Max now", "Max new"].map(function (h, i) { return <th key={i} style={Object.assign({}, S.th, { textAlign: i < 3 ? "left" : "right" })}>{h}</th>; })}</tr></thead>
@@ -10846,9 +10852,9 @@ function ReplenishUpdate(props) {
                 <td style={S.td}>{r.wh}</td>
                 <td style={S.td}>{r.cls}</td>
                 <td style={Object.assign({}, S.td, { textAlign: "right" })}>{fmt(r.newSS)}</td>
-                <td style={Object.assign({}, S.td, { textAlign: "right", color: "#9CA3AF" })}>{fmt(r.curROP)}</td>
+                <td style={Object.assign({}, S.td, { textAlign: "right", color: "var(--text-faint,#9CA3AF)" })}>{fmt(r.curROP)}</td>
                 <td style={Object.assign({}, S.td, { textAlign: "right", fontWeight: 600 })}>{fmt(r.newROP)}</td>
-                <td style={Object.assign({}, S.td, { textAlign: "right", color: "#9CA3AF" })}>{fmt(r.curMax)}</td>
+                <td style={Object.assign({}, S.td, { textAlign: "right", color: "var(--text-faint,#9CA3AF)" })}>{fmt(r.curMax)}</td>
                 <td style={Object.assign({}, S.td, { textAlign: "right", fontWeight: 600 })}>{fmt(r.newMax)}</td>
               </tr>;
             })}</tbody>
@@ -10889,23 +10895,23 @@ function FcHeadFilter(props) {
     </button>
     {open && <>
       <div onClick={commitAndClose} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 }} />
-      <div style={{ position: "fixed", top: pos ? pos.top : 0, left: pos ? pos.left : 0, zIndex: 1001, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 8, minWidth: 180, maxWidth: 320, textAlign: "left", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
-        <div style={{ display: "flex", gap: 12, padding: "2px 6px 8px", borderBottom: "1px solid #F3F4F6", marginBottom: 6 }}>
+      <div style={{ position: "fixed", top: pos ? pos.top : 0, left: pos ? pos.left : 0, zIndex: 1001, background: "var(--panel,#fff)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 8, minWidth: 180, maxWidth: 320, textAlign: "left", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
+        <div style={{ display: "flex", gap: 12, padding: "2px 6px 8px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", marginBottom: 6 }}>
           <button onClick={function () { setDraft(allVals.slice()); }} style={Object.assign({}, lnk, { color: "#0B6FA8" })}>Select all</button>
-          <button onClick={function () { setDraft([]); }} style={Object.assign({}, lnk, { color: "#6B7280" })}>Uncheck all</button>
+          <button onClick={function () { setDraft([]); }} style={Object.assign({}, lnk, { color: "var(--text-muted,#6B7280)" })}>Uncheck all</button>
         </div>
         <div style={{ maxHeight: 220, overflow: "auto" }}>
           {options.map(function (o) {
             var ck = isChecked(o.value);
-            return <div key={o.value} onClick={function () { toggle(o.value); }} style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "5px 6px", borderRadius: 6, cursor: "pointer", fontSize: 13, color: "#374151" }}>
+            return <div key={o.value} onClick={function () { toggle(o.value); }} style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "5px 6px", borderRadius: 6, cursor: "pointer", fontSize: 13, color: "var(--text-2,#374151)" }}>
               <span style={{ width: 16, height: 16, marginTop: 1, borderRadius: 4, border: "1.5px solid " + (ck ? "#0EA5E9" : "#CBD5E1"), background: ck ? "#0EA5E9" : "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ck && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</span>
               <span style={{ flex: 1, lineHeight: 1.35 }}>{o.label}</span>
             </div>;
           })}
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #F3F4F6", marginTop: 6, paddingTop: 6 }}>
-          <span style={{ fontSize: 10.5, color: "#9CA3AF" }}>Applies when you click away</span>
-          <button onClick={function () { props.onSel(null); setOpen(false); }} style={{ border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 10px", borderRadius: 6 }}>Clear filter</button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border-soft,#F3F4F6)", marginTop: 6, paddingTop: 6 }}>
+          <span style={{ fontSize: 10.5, color: "var(--text-faint,#9CA3AF)" }}>Applies when you click away</span>
+          <button onClick={function () { props.onSel(null); setOpen(false); }} style={{ border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#fff)", color: "var(--text-muted,#6B7280)", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 10px", borderRadius: 6 }}>Clear filter</button>
         </div>
       </div>
     </>}
@@ -10922,7 +10928,7 @@ function FcTextFilter(props) {
   var active = !!(val && val.text);
   function openMenu() { if (btnRef.current) { var r = btnRef.current.getBoundingClientRect(); setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, (typeof window !== "undefined" ? window.innerWidth : 1200) - 260)) }); } setOpen(true); }
   function update(nextMode, nextText) { if (!nextText) props.onChange(null); else props.onChange({ mode: nextMode, text: nextText }); }
-  var modeBtn = function (m, lbl) { var on = mode === m; return <button onClick={function () { update(m, text); }} style={{ flex: 1, border: "1px solid " + (on ? "#0EA5E9" : "#E5E7EB"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "6px 8px", borderRadius: 6 }}>{lbl}</button>; };
+  var modeBtn = function (m, lbl) { var on = mode === m; return <button onClick={function () { update(m, text); }} style={{ flex: 1, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "6px 8px", borderRadius: 6 }}>{lbl}</button>; };
   return <th style={Object.assign({}, props.thStyle, props.align === "right" ? { textAlign: "right" } : {}, { whiteSpace: "nowrap", verticalAlign: "middle" })}>
     <span onClick={props.onSort} style={{ cursor: "pointer", userSelect: "none", verticalAlign: "middle" }}>{props.label}{props.sortActive ? (props.sortDir === "desc" ? " ▾" : " ▴") : ""}</span>
     <button ref={btnRef} onClick={function (e) { e.stopPropagation(); if (open) setOpen(false); else openMenu(); }} title="Filter" style={{ marginLeft: 6, verticalAlign: "middle", border: "none", background: active ? "#E0F2FE" : "transparent", cursor: "pointer", padding: 3, borderRadius: 5, color: active ? "#0284C7" : "#9CA3AF", lineHeight: 0 }}>
@@ -10930,12 +10936,12 @@ function FcTextFilter(props) {
     </button>
     {open && <>
       <div onClick={function () { setOpen(false); }} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 }} />
-      <div style={{ position: "fixed", top: pos ? pos.top : 0, left: pos ? pos.left : 0, zIndex: 1001, background: "#fff", border: "1px solid #E5E7EB", borderRadius: 10, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 10, minWidth: 240, textAlign: "left", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
+      <div style={{ position: "fixed", top: pos ? pos.top : 0, left: pos ? pos.left : 0, zIndex: 1001, background: "var(--panel,#fff)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 10, minWidth: 240, textAlign: "left", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>{modeBtn("contains", "contains")}{modeBtn("excludes", "does not contain")}</div>
-        <input autoFocus value={text} onChange={function (e) { update(mode, e.target.value); }} onKeyDown={function (e) { if (e.key === "Enter" || e.key === "Escape") setOpen(false); }} placeholder="Type to filter..." style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 13, color: "#374151", fontFamily: "'Varela Round', sans-serif" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #F3F4F6", marginTop: 8, paddingTop: 8 }}>
-          <span style={{ fontSize: 10.5, color: "#9CA3AF" }}>Filters as you type</span>
-          <button onClick={function () { props.onChange(null); setOpen(false); }} style={{ border: "1px solid #E5E7EB", background: "#fff", color: "#6B7280", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 10px", borderRadius: 6 }}>Clear filter</button>
+        <input autoFocus value={text} onChange={function (e) { update(mode, e.target.value); }} onKeyDown={function (e) { if (e.key === "Enter" || e.key === "Escape") setOpen(false); }} placeholder="Type to filter..." style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, fontSize: 13, color: "var(--text-2,#374151)", fontFamily: "'Varela Round', sans-serif" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border-soft,#F3F4F6)", marginTop: 8, paddingTop: 8 }}>
+          <span style={{ fontSize: 10.5, color: "var(--text-faint,#9CA3AF)" }}>Filters as you type</span>
+          <button onClick={function () { props.onChange(null); setOpen(false); }} style={{ border: "1px solid var(--border,#E5E7EB)", background: "var(--panel,#fff)", color: "var(--text-muted,#6B7280)", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 10px", borderRadius: 6 }}>Clear filter</button>
         </div>
       </div>
     </>}
@@ -11657,8 +11663,8 @@ function ForecastingTool(props) {
       {tpSessions.length === 0 && <div style={S.card}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>TP Forecast report (generics)</div>
-            <div style={{ fontSize: 13, color: "#6B7280" }}>Upload one Netstock TP Forecast report (.xlsx, 'Report data' sheet). You'll pick which warehouses to open as tabs.</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>TP Forecast report (generics)</div>
+            <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)" }}>Upload one Netstock TP Forecast report (.xlsx, 'Report data' sheet). You'll pick which warehouses to open as tabs.</div>
           </div>
           <div>
             <input ref={tpFileRef} type="file" accept=".xlsx,.xls" onChange={onTpFile} style={{ display: "none" }} />
@@ -11668,15 +11674,15 @@ function ForecastingTool(props) {
       </div>}
 
       {tpPending && <div onClick={function () { setTpPending(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-        <div onClick={function (e) { e.stopPropagation(); }} style={{ background: "#fff", borderRadius: 12, padding: 24, width: 420, maxWidth: "90vw", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 16, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>Select warehouses</div>
-          <div style={{ fontSize: 13, color: "#6B7280", marginBottom: 14 }}>{tpPending.warehouses.length} warehouse{tpPending.warehouses.length === 1 ? "" : "s"} found in {tpPending.fileName}. Each one you pick opens as its own tab.</div>
+        <div onClick={function (e) { e.stopPropagation(); }} style={{ background: "var(--panel,#fff)", borderRadius: 12, padding: 24, width: 420, maxWidth: "90vw", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Select warehouses</div>
+          <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", marginBottom: 14 }}>{tpPending.warehouses.length} warehouse{tpPending.warehouses.length === 1 ? "" : "s"} found in {tpPending.fileName}. Each one you pick opens as its own tab.</div>
           <div style={{ display: "flex", gap: 12, marginBottom: 8 }}>
             <button onClick={function () { var p = {}; tpPending.warehouses.forEach(function (w) { p[w] = true; }); setTpPicked(p); }} style={{ border: "none", background: "transparent", color: "#0B6FA8", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>Select all</button>
-            <button onClick={function () { setTpPicked({}); }} style={{ border: "none", background: "transparent", color: "#6B7280", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>Clear all</button>
+            <button onClick={function () { setTpPicked({}); }} style={{ border: "none", background: "transparent", color: "var(--text-muted,#6B7280)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>Clear all</button>
           </div>
-          <div style={{ overflow: "auto", flex: 1, border: "1px solid #F3F4F6", borderRadius: 8, padding: 4 }}>
-            {tpPending.warehouses.map(function (w) { var ck = !!tpPicked[w]; return <div key={w} onClick={function () { var p = Object.assign({}, tpPicked); if (p[w]) delete p[w]; else p[w] = true; setTpPicked(p); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 6, cursor: "pointer", fontSize: 14, color: "#374151" }}>
+          <div style={{ overflow: "auto", flex: 1, border: "1px solid var(--border-soft,#F3F4F6)", borderRadius: 8, padding: 4 }}>
+            {tpPending.warehouses.map(function (w) { var ck = !!tpPicked[w]; return <div key={w} onClick={function () { var p = Object.assign({}, tpPicked); if (p[w]) delete p[w]; else p[w] = true; setTpPicked(p); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 6, cursor: "pointer", fontSize: 14, color: "var(--text-2,#374151)" }}>
               <span style={{ width: 18, height: 18, borderRadius: 4, border: "1.5px solid " + (ck ? "#0EA5E9" : "#CBD5E1"), background: ck ? "#0EA5E9" : "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ck && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</span>
               <span style={{ fontWeight: 500 }}>{w}</span>
             </div>; })}
@@ -11690,7 +11696,7 @@ function ForecastingTool(props) {
 
       {tpSessions.length > 0 && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-          {tpSessions.map(function (s, i) { var on = i === tpActive; return <div key={s.id} onClick={function () { setTpActive(i); }} title={(s.warehouse || "(no warehouse)") + " — " + s.fileName} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", borderRadius: "10px 10px 0 0", cursor: "pointer", fontSize: 12.5, fontWeight: 600, border: "1px solid " + (on ? "#0EA5E9" : "#E5E7EB"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : "#6B7280", whiteSpace: "nowrap", flexShrink: 0 }}>
+          {tpSessions.map(function (s, i) { var on = i === tpActive; return <div key={s.id} onClick={function () { setTpActive(i); }} title={(s.warehouse || "(no warehouse)") + " — " + s.fileName} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", borderRadius: "10px 10px 0 0", cursor: "pointer", fontSize: 12.5, fontWeight: 600, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : "#6B7280", whiteSpace: "nowrap", flexShrink: 0 }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180 }}>{s.warehouse || s.fileName}</span>
             <span onClick={function (e) { e.stopPropagation(); closeTpSession(i); }} title="Close this tab" style={{ fontWeight: 700, lineHeight: 1, opacity: 0.6 }}>{"×"}</span>
           </div>; })}
@@ -11699,15 +11705,15 @@ function ForecastingTool(props) {
       </div>}
 
       {tpStats && <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
-        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Report rows</div><div style={{ fontSize: 24, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{tpStats.input}</div></div>
-        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Kept</div><div style={{ fontSize: 24, fontWeight: 700, color: "#0EA5E9", marginTop: 4 }}>{tpStats.kept}</div></div>
-        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Dropped</div><div style={{ fontSize: 24, fontWeight: 700, color: "#9CA3AF", marginTop: 4 }}>{tpStats.dropped}</div></div>
-        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "#6B7280", textTransform: "uppercase", fontWeight: 600 }}>Generics in {tpStats.warehouse}</div><div style={{ fontSize: 24, fontWeight: 700, color: "#1F2937", marginTop: 4 }}>{tpStats.allowed}</div></div>
+        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Report rows</div><div style={{ fontSize: 24, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{tpStats.input}</div></div>
+        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Kept</div><div style={{ fontSize: 24, fontWeight: 700, color: "#0EA5E9", marginTop: 4 }}>{tpStats.kept}</div></div>
+        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Dropped</div><div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-faint,#9CA3AF)", marginTop: 4 }}>{tpStats.dropped}</div></div>
+        <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, minWidth: 120 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Generics in {tpStats.warehouse}</div><div style={{ fontSize: 24, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{tpStats.allowed}</div></div>
       </div>}
 
       {tpFormatted && tpFormatted.length > 0 && <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden" })}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid #F3F4F6" }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "#1F2937" }}>{tpWarehouse}<span style={{ fontWeight: 400, color: "#9CA3AF" }}>{"  ·  " + (tpStats ? tpStats.kept : tpFormatted.length) + " rows"}</span></div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text,#1F2937)" }}>{tpWarehouse}<span style={{ fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>{"  ·  " + (tpStats ? tpStats.kept : tpFormatted.length) + " rows"}</span></div>
           <button onClick={exportTp} style={S.btn("ghost")}><IconDL /> Export xlsx</button>
         </div>
         <div style={{ maxHeight: 520, overflow: "auto" }}>
@@ -11720,10 +11726,10 @@ function ForecastingTool(props) {
             </tbody>
           </table>
         </div>
-        {tpFormatted.length > 500 && <div style={{ padding: "10px 16px", fontSize: 12, color: "#9CA3AF", borderTop: "1px solid #F3F4F6" }}>Showing first 500 of {tpFormatted.length} rows. The export includes all of them.</div>}
+        {tpFormatted.length > 500 && <div style={{ padding: "10px 16px", fontSize: 12, color: "var(--text-faint,#9CA3AF)", borderTop: "1px solid var(--border-soft,#F3F4F6)" }}>Showing first 500 of {tpFormatted.length} rows. The export includes all of them.</div>}
       </div>}
 
-      {tpSessions.length > 0 && tpStats && (!tpFormatted || tpFormatted.length === 0) && <div style={{ fontSize: 13, color: "#9CA3AF", padding: "8px 4px" }}>No generics stocked in {tpWarehouse} matched the report's A/B/C rows for this location.</div>}
+      {tpSessions.length > 0 && tpStats && (!tpFormatted || tpFormatted.length === 0) && <div style={{ fontSize: 13, color: "var(--text-faint,#9CA3AF)", padding: "8px 4px" }}>No generics stocked in {tpWarehouse} matched the report's A/B/C rows for this location.</div>}
     </div>}
 
     {tab === "replenish" && <div>
@@ -11735,8 +11741,8 @@ function ForecastingTool(props) {
         {!stats && <div onDragOver={function (e) { e.preventDefault(); setDragF(true); }} onDragLeave={function (e) { e.preventDefault(); setDragF(false); }} onDrop={function (e) { e.preventDefault(); setDragF(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadForecastFile(f); }} style={Object.assign({}, S.card, { flex: 1, minWidth: 320, marginBottom: 0 }, dragF ? { borderColor: "#0EA5E9", borderStyle: "dashed", background: "#F0F9FF" } : {})}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>Netstock forecast file</div>
-              <div style={{ fontSize: 13, color: "#6B7280" }}>{fileName ? (fileName + "  -  " + rows.length + " rows") : "Drag a CSV here, or click Upload — the multi-forecast export from Netstock."}</div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Netstock forecast file</div>
+              <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)" }}>{fileName ? (fileName + "  -  " + rows.length + " rows") : "Drag a CSV here, or click Upload — the multi-forecast export from Netstock."}</div>
             </div>
             <div>
               <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} style={{ display: "none" }} />
@@ -11747,8 +11753,8 @@ function ForecastingTool(props) {
         {!sefFileName && <div onDragOver={function (e) { e.preventDefault(); setDragS(true); }} onDragLeave={function (e) { e.preventDefault(); setDragS(false); }} onDrop={function (e) { e.preventDefault(); setDragS(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadSefFile(f); }} style={Object.assign({}, S.card, { flex: 1, minWidth: 320, marginBottom: 0 }, dragS ? { borderColor: "#0EA5E9", borderStyle: "dashed", background: "#F0F9FF" } : {})}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: "#1F2937", marginBottom: 4 }}>Sales exceeding forecast <span style={{ fontSize: 12, fontWeight: 500, color: "#9CA3AF" }}>(optional)</span></div>
-              <div style={{ fontSize: 13, color: "#6B7280" }}>Drag a CSV or Excel file here, or click Upload.</div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Sales exceeding forecast <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-faint,#9CA3AF)" }}>(optional)</span></div>
+              <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)" }}>Drag a CSV or Excel file here, or click Upload.</div>
             </div>
             <div>
               <input ref={sefFileRef} type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={onSefFile} style={{ display: "none" }} />
@@ -11761,7 +11767,7 @@ function ForecastingTool(props) {
       {headers.length > 0 && <div style={S.card}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap" }}>
           <div style={{ position: "relative" }}>
-            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 6 }}>Warehouse</label>
+            <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 6 }}>Warehouse</label>
             <select value={warehouse} onChange={function (e) { changeWarehouse(e.target.value); }} style={Object.assign({}, S.sel, { minWidth: 160 })}>
               {warehouse === "" && <option value="">Select...</option>}
               {(function () {
@@ -11770,11 +11776,11 @@ function ForecastingTool(props) {
                 return list.map(function (w) { return <option key={w} value={w}>{w}</option>; });
               })()}
             </select>
-            {detectedWh ? <div style={{ fontSize: 11, color: "#9CA3AF", position: "absolute", top: "100%", left: 0, marginTop: 4, whiteSpace: "nowrap" }}>Detected from filename: {detectedWh}</div> : null}
+            {detectedWh ? <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", position: "absolute", top: "100%", left: 0, marginTop: 4, whiteSpace: "nowrap" }}>Detected from filename: {detectedWh}</div> : null}
           </div>
           <div>
-            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 6 }}>Mode</label>
-            <div style={{ display: "flex", gap: 6, background: "#F3F4F6", padding: 4, borderRadius: 10 }}>
+            <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 6 }}>Mode</label>
+            <div style={{ display: "flex", gap: 6, background: "var(--chip,#F3F4F6)", padding: 4, borderRadius: 10 }}>
               <button onClick={function () { changeMode("non"); }} style={S.pill(mode === "non", "#0EA5E9")}>Non-generics</button>
               <button onClick={function () { changeMode("gen"); }} style={S.pill(mode === "gen", "#0EA5E9")}>Generics</button>
               <button onClick={function () { changeMode("all"); }} style={S.pill(mode === "all", "#0EA5E9")}>All</button>
@@ -11782,8 +11788,8 @@ function ForecastingTool(props) {
           </div>
           <div style={{ flex: 1 }} />
           {sefCodes && sefCodes.length > 0 ? <div style={{ alignSelf: "flex-end" }}>
-            <button onClick={function () { setSefOnly(!sefOnly); }} title="When on, only items that appear in the uploaded sales-exceeding-forecast file are kept in the table and export. Matched on Product code." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (sefOnly ? "#0EA5E9" : "#E5E7EB"), background: sefOnly ? "#F0F9FF" : "#fff", color: sefOnly ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
-              <span style={{ width: 30, height: 16, borderRadius: 9, background: sefOnly ? "#0EA5E9" : "#D1D5DB", position: "relative", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: sefOnly ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} /></span>
+            <button onClick={function () { setSefOnly(!sefOnly); }} title="When on, only items that appear in the uploaded sales-exceeding-forecast file are kept in the table and export. Matched on Product code." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (sefOnly ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: sefOnly ? "#F0F9FF" : "#fff", color: sefOnly ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
+              <span style={{ width: 30, height: 16, borderRadius: 9, background: sefOnly ? "#0EA5E9" : "var(--text-faint,#D1D5DB)", position: "relative", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: sefOnly ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "var(--panel,#fff)", transition: "left 0.15s" }} /></span>
               Only items exceeding forecast
             </button>
           </div> : null}
@@ -11795,39 +11801,39 @@ function ForecastingTool(props) {
         {!ok && <div style={{ marginTop: 12, fontSize: 12, color: "#DC2626", display: "flex", alignItems: "center", gap: 6 }}><IconLock /> Log in to Acumatica to fetch warehouse data for auto-format.</div>}
       </div>}
 
-      {stats && <div style={{ position: "sticky", top: 0, zIndex: 20, marginBottom: 20, display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", padding: "10px 18px", background: "#FFFFFF", border: "0.5px solid " + PANEL_BORDER, borderRadius: 12, boxShadow: "0 1px 4px rgba(15,23,42,0.06)" }}>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Input <b style={{ color: "#1F2937", fontVariantNumeric: "tabular-nums" }}>{fcFmt(stats.input)}</b></span>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Kept <b style={{ color: "#0EA5E9", fontVariantNumeric: "tabular-nums" }}>{fcFmt(keptCount)}</b></span>
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Forecasted <b style={{ color: "#059669", fontVariantNumeric: "tabular-nums" }}>{fcFmt(filledCount)}</b></span>
-        <span style={{ width: 1, height: 16, background: "#E5E7EB" }} />
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Strategy <b style={{ color: "#1F2937" }}>{globalMethod === "none" ? "None" : ((FC_METHODS.filter(function (x) { return x.id === globalMethod; })[0] || {}).short || globalMethod)}</b></span>
-        {(function () { var d = new Date(); var t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); var notToday = pullDate !== t; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#6B7280", marginLeft: "auto" }} title="Date the Netstock forecast was last pulled — MTD run-rate divides by the days elapsed up to this date"><span>Netstock pulled</span><input type="date" value={pullDate} max={t} onChange={function (e) { setPullDate(e.target.value || t); }} style={{ fontSize: 12, padding: "3px 6px", borderRadius: 6, fontFamily: "inherit", color: notToday ? "#92400E" : "#1F2937", background: notToday ? "#FEF3C7" : "#fff", border: "1px solid " + (notToday ? "#FCD34D" : "#D1D5DB") }} />{notToday ? <span style={{ fontSize: 10, color: "#92400E", fontWeight: 700 }}>not today</span> : null}</span>; })()}
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Filling <b style={{ color: "#1F2937" }}>{targetCols.map(function (c) { var u = anchors.uploads.filter(function (x) { return x.idx === c; })[0]; return u ? u.label : ""; }).filter(Boolean).join(", ") || "-"}</b></span>
+      {stats && <div style={{ position: "sticky", top: 0, zIndex: 20, marginBottom: 20, display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", padding: "10px 18px", background: "var(--panel,#FFFFFF)", border: "0.5px solid " + PANEL_BORDER, borderRadius: 12, boxShadow: "0 1px 4px rgba(15,23,42,0.06)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Input <b style={{ color: "var(--text,#1F2937)", fontVariantNumeric: "tabular-nums" }}>{fcFmt(stats.input)}</b></span>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Kept <b style={{ color: "#0EA5E9", fontVariantNumeric: "tabular-nums" }}>{fcFmt(keptCount)}</b></span>
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Forecasted <b style={{ color: "#059669", fontVariantNumeric: "tabular-nums" }}>{fcFmt(filledCount)}</b></span>
+        <span style={{ width: 1, height: 16, background: "var(--border,#E5E7EB)" }} />
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Strategy <b style={{ color: "var(--text,#1F2937)" }}>{globalMethod === "none" ? "None" : ((FC_METHODS.filter(function (x) { return x.id === globalMethod; })[0] || {}).short || globalMethod)}</b></span>
+        {(function () { var d = new Date(); var t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); var notToday = pullDate !== t; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted,#6B7280)", marginLeft: "auto" }} title="Date the Netstock forecast was last pulled — MTD run-rate divides by the days elapsed up to this date"><span>Netstock pulled</span><input type="date" value={pullDate} max={t} onChange={function (e) { setPullDate(e.target.value || t); }} style={{ fontSize: 12, padding: "3px 6px", borderRadius: 6, fontFamily: "inherit", color: notToday ? "#92400E" : "#1F2937", background: notToday ? "#FEF3C7" : "#fff", border: "1px solid " + (notToday ? "#FCD34D" : "var(--text-faint,#D1D5DB)") }} />{notToday ? <span style={{ fontSize: 10, color: "#92400E", fontWeight: 700 }}>not today</span> : null}</span>; })()}
+        <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Filling <b style={{ color: "var(--text,#1F2937)" }}>{targetCols.map(function (c) { var u = anchors.uploads.filter(function (x) { return x.idx === c; })[0]; return u ? u.label : ""; }).filter(Boolean).join(", ") || "-"}</b></span>
       </div>}
 
       {formatted && formatted.length > 0 && <div style={Object.assign({}, S.card, { background: PANEL_BG, border: "0.5px solid " + PANEL_BORDER, borderBottom: "none", borderRadius: "14px 14px 0 0", marginBottom: 0 })}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 20, flexWrap: "wrap", marginBottom: 26 }}>
           <div>
-            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 6 }}>Strategy (all rows)</label>
+            <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 6 }}>Strategy (all rows)</label>
             <select value={globalMethod} onChange={function (e) { changeGlobalMethod(e.target.value); }} style={Object.assign({}, S.sel, { minWidth: 280 })}>
               <option value="none">None</option>
               {FC_METHODS.map(function (m) { return <option key={m.id} value={m.id}>{m.label}</option>; })}
             </select>
           </div>
           {growthRelevant && <div style={{ position: "relative" }}>
-            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 6 }}>Growth (multiplier)</label>
+            <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 6 }}>Growth (multiplier)</label>
             <input value={growth} onChange={function (e) { setGrowth(e.target.value); }} style={Object.assign({}, S.inp, { width: 90 })} />
-            <div style={{ fontSize: 11, color: "#9CA3AF", position: "absolute", top: "100%", left: 0, marginTop: 4, whiteSpace: "nowrap" }}>1.10 = +10% (strategies B, F)</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", position: "absolute", top: "100%", left: 0, marginTop: 4, whiteSpace: "nowrap" }}>1.10 = +10% (strategies B, F)</div>
           </div>}
           {strategyActive && <div style={{ alignSelf: "flex-end" }}>
-            <button onClick={function () { setDropBelowFinal(!dropBelowFinal); }} title="When on, any item whose computed value falls below that month's Netstock Final is removed entirely from the export (the whole row). Typed overrides are exempt." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (dropBelowFinal ? "#0EA5E9" : "#E5E7EB"), background: dropBelowFinal ? "#F0F9FF" : "#fff", color: dropBelowFinal ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
-              <span style={{ width: 30, height: 16, borderRadius: 9, background: dropBelowFinal ? "#0EA5E9" : "#D1D5DB", position: "relative", transition: "background 0.15s", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: dropBelowFinal ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} /></span>
+            <button onClick={function () { setDropBelowFinal(!dropBelowFinal); }} title="When on, any item whose computed value falls below that month's Netstock Final is removed entirely from the export (the whole row). Typed overrides are exempt." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (dropBelowFinal ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: dropBelowFinal ? "#F0F9FF" : "#fff", color: dropBelowFinal ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
+              <span style={{ width: 30, height: 16, borderRadius: 9, background: dropBelowFinal ? "#0EA5E9" : "var(--text-faint,#D1D5DB)", position: "relative", transition: "background 0.15s", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: dropBelowFinal ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "var(--panel,#fff)", transition: "left 0.15s" }} /></span>
               Drop items below Netstock Final
             </button>
           </div>}
           {strategyActive && dropBelowFinal && <div style={{ alignSelf: "flex-end" }}>
-            <button onClick={function () { setHideDropped(!hideDropped); }} title="When on, rows dropped below Netstock Final are hidden from this table entirely (not just greyed out). Export behaviour is unchanged." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (hideDropped ? "#0EA5E9" : "#E5E7EB"), background: hideDropped ? "#F0F9FF" : "#fff", color: hideDropped ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
-              <span style={{ width: 30, height: 16, borderRadius: 9, background: hideDropped ? "#0EA5E9" : "#D1D5DB", position: "relative", transition: "background 0.15s", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: hideDropped ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} /></span>
+            <button onClick={function () { setHideDropped(!hideDropped); }} title="When on, rows dropped below Netstock Final are hidden from this table entirely (not just greyed out). Export behaviour is unchanged." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (hideDropped ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: hideDropped ? "#F0F9FF" : "#fff", color: hideDropped ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
+              <span style={{ width: 30, height: 16, borderRadius: 9, background: hideDropped ? "#0EA5E9" : "var(--text-faint,#D1D5DB)", position: "relative", transition: "background 0.15s", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: hideDropped ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "var(--panel,#fff)", transition: "left 0.15s" }} /></span>
               Hide dropped rows
             </button>
           </div>}
@@ -11839,25 +11845,25 @@ function ForecastingTool(props) {
         </div>
 
         {monthBarActive && <>
-        <div style={{ marginBottom: 6, fontSize: 12, color: "#6B7280", fontWeight: 500 }}>Fill these Upload month(s):</div>
+        <div style={{ marginBottom: 6, fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500 }}>Fill these Upload month(s):</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
           {anchors.uploads.map(function (u) {
             var on = targetCols.indexOf(u.idx) !== -1;
             var enabled = globalMethod === "B" ? (u.num >= anchorNum && u.num <= maxSelectedNum + 1) : (u.num === anchorNum);
             var disabled = !enabled;
-            return <button key={u.idx} disabled={disabled} onClick={function () { selectThrough(u.num); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#0EA5E9" : "#E5E7EB"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : (disabled ? "#D1D5DB" : "#6B7280"), fontSize: 12, fontWeight: 500, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }}>{u.label}</button>;
+            return <button key={u.idx} disabled={disabled} onClick={function () { selectThrough(u.num); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : (disabled ? "var(--text-faint,#D1D5DB)" : "#6B7280"), fontSize: 12, fontWeight: 500, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }}>{u.label}</button>;
           })}
         </div>
-        <div style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 4 }}>Only strategy B can span multiple months &mdash; click forward one month at a time, each compounding the growth. A, C, D, E and F fill the current month only. A typed cell overrides that month; a per-row strategy overrides the global one.</div>
+        <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginBottom: 4 }}>Only strategy B can span multiple months &mdash; click forward one month at a time, each compounding the growth. A, C, D, E and F fill the current month only. A typed cell overrides that month; a per-row strategy overrides the global one.</div>
         </>}
       </div>}
 
       {formatted && formatted.length > 0 && <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden", border: "0.5px solid " + PANEL_BORDER, borderRadius: "0 0 14px 14px" })}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: "1px solid #F3F4F6", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", flexWrap: "wrap" }}>
           <input value={query} onChange={function (e) { setQuery(e.target.value); }} placeholder="Search product code or description..." style={Object.assign({}, S.inp, { flex: "1 1 240px", maxWidth: 360, padding: "8px 12px" })} />
-          <span style={{ fontSize: 11, color: "#9CA3AF", display: "inline-flex", alignItems: "center", gap: 5 }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>Filter via the icons in the Replenishment, Growing, SD/BO, and Strategy headers</span>
-          {(query.trim() || Object.keys(colFilters).length) ? <button onClick={function () { setQuery(""); setColFilters({}); }} style={{ padding: "5px 10px", borderRadius: 8, fontSize: 12, fontWeight: 500, cursor: "pointer", color: "#6B7280", background: "#fff", border: "1px solid #E5E7EB" }}>Clear all filters</button> : null}
-          <div style={{ marginLeft: "auto", fontSize: 12, color: "#9CA3AF", fontVariantNumeric: "tabular-nums" }}>{sortedRows.length} shown</div>
+          <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", display: "inline-flex", alignItems: "center", gap: 5 }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>Filter via the icons in the Replenishment, Growing, SD/BO, and Strategy headers</span>
+          {(query.trim() || Object.keys(colFilters).length) ? <button onClick={function () { setQuery(""); setColFilters({}); }} style={{ padding: "5px 10px", borderRadius: 8, fontSize: 12, fontWeight: 500, cursor: "pointer", color: "var(--text-muted,#6B7280)", background: "var(--panel,#fff)", border: "1px solid var(--border,#E5E7EB)" }}>Clear all filters</button> : null}
+          <div style={{ marginLeft: "auto", fontSize: 12, color: "var(--text-faint,#9CA3AF)", fontVariantNumeric: "tabular-nums" }}>{sortedRows.length} shown</div>
         </div>
         <div style={{ maxHeight: 560, overflow: "auto" }}>
           <style>{".fc-tbl tbody tr:hover > td{background:#EFF6FF;}"}</style>
@@ -11881,17 +11887,17 @@ function ForecastingTool(props) {
                 var k = rowKey(row);
                 var dropRow = rowBelowFinal(row);
                 var pct = pctVsFinal(row, anchorNum);
-                return <tr key={ri} style={Object.assign({}, ri % 2 === 1 ? { background: "#FAFBFC" } : null, dropRow ? { opacity: 0.45 } : null)} title={dropRow ? "Below Netstock Final — excluded from export" : ""}>
+                return <tr key={ri} style={Object.assign({}, ri % 2 === 1 ? { background: "var(--panel-2,#FAFBFC)" } : null, dropRow ? { opacity: 0.45 } : null)} title={dropRow ? "Below Netstock Final — excluded from export" : ""}>
                   <td style={Object.assign({}, S.td, { fontWeight: 500, whiteSpace: "nowrap", textDecoration: dropRow ? "line-through" : "none" })}>{row[productCol]}</td>
                   <td title={descCol >= 0 ? String(row[descCol] || "") : ""} style={Object.assign({}, S.td, { maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })}>{descCol >= 0 ? row[descCol] : ""}</td>
-                  {anchors.trail3.map(function (hi) { return <td key={hi} style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#6B7280" })}>{fcFmt(row[hi])}</td>; })}
+                  {anchors.trail3.map(function (hi) { return <td key={hi} style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--text-muted,#6B7280)" })}>{fcFmt(row[hi])}</td>; })}
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums" })}>{fcFmt(row[anchors.mtd])}</td>
-                  <td style={Object.assign({}, S.td)}>{(function () { var tr = fcTrend(row); if (tr === "g") return <span title="Each of the last 3 months is higher than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#065F46", background: "#D1FAE5" }}>{"↑"} Growing</span>; if (tr === "d") return <span title="Each of the last 3 months is lower than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#6D28D9", background: "#EDE9FE" }}>{"↓"} Decreasing</span>; return <span style={{ color: "#D1D5DB" }}>{"–"}</span>; })()}</td>
+                  <td style={Object.assign({}, S.td)}>{(function () { var tr = fcTrend(row); if (tr === "g") return <span title="Each of the last 3 months is higher than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#065F46", background: "#D1FAE5" }}>{"↑"} Growing</span>; if (tr === "d") return <span title="Each of the last 3 months is lower than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#6D28D9", background: "#EDE9FE" }}>{"↓"} Decreasing</span>; return <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"–"}</span>; })()}</td>
                   <td style={Object.assign({}, S.td)}>{(function () { var cls = classCol >= 0 ? String(row[classCol] || "").trim().toUpperCase() : ""; if (!cls) return ""; var pal = { A: ["#065F46", "#D1FAE5"], B: ["#92400E", "#FEF3C7"], C: ["#475569", "#F1F5F9"] }[cls] || ["#475569", "#F1F5F9"]; return <span style={{ display: "inline-block", minWidth: 20, textAlign: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: pal[0], background: pal[1] }}>{cls}</span>; })()}</td>
                   <td style={Object.assign({}, S.td)}>{(function () {
                     var pc = String(row[productCol] == null ? "" : row[productCol]).trim();
                     var s = sdInfo[pc], b = bkoInfo[pc];
-                    if (!s && !b) return <span style={{ color: "#D1D5DB" }}>{"–"}</span>;
+                    if (!s && !b) return <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"–"}</span>;
                     var out = [];
                     if (s) out.push(<span key="sd" title="Short-dating" style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, color: "#B91C1C", background: "#FEE2E2", whiteSpace: "nowrap" }}>{"SD" + (s.BestKnownDating ? " · " + s.BestKnownDating : "")}</span>);
                     if (b) out.push(<span key="bo" title="Backorder" style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, color: "#92400E", background: "#FEF3C7", whiteSpace: "nowrap" }}>{"BO" + (b.RecoveryDate ? " · " + b.RecoveryDate : "")}</span>);
@@ -11919,13 +11925,13 @@ function ForecastingTool(props) {
                     var comp = computedForMonth(row, num);
                     var cellVal = overridden ? (man == null ? "" : man) : (comp == null ? "" : comp);
                     return <td key={c} style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 10px" })}>
-                      <input data-fc={ri + "-" + ci} value={cellVal} onChange={function (e) { setManualM(k, num, e.target.value); }} onKeyDown={function (e) { fcCellKey(e, ri, ci); }} placeholder={comp == null ? "-" : ""} style={{ width: 84, textAlign: "right", padding: "6px 8px", borderRadius: 8, fontSize: 13, fontVariantNumeric: "tabular-nums", border: "1px solid " + (isManual ? "#0EA5E9" : "#E5E7EB"), background: isManual ? "#F0F9FF" : "#F9FAFB", color: "#1F2937", outline: "none" }} />
+                      <input data-fc={ri + "-" + ci} value={cellVal} onChange={function (e) { setManualM(k, num, e.target.value); }} onKeyDown={function (e) { fcCellKey(e, ri, ci); }} placeholder={comp == null ? "-" : ""} style={{ width: 84, textAlign: "right", padding: "6px 8px", borderRadius: 8, fontSize: 13, fontVariantNumeric: "tabular-nums", border: "1px solid " + (isManual ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: isManual ? "#F0F9FF" : "#F9FAFB", color: "var(--text,#1F2937)", outline: "none" }} />
                     </td>;
                   })}
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, borderLeft: "1px solid #E5E7EB" })}>{(function () {
-                    if (dropRow || !inSef(row)) return <span style={{ color: "#D1D5DB", fontWeight: 400 }} title="Excluded from the export CSV">{"—"}</span>;
+                    if (dropRow || !inSef(row)) return <span style={{ color: "var(--text-faint,#D1D5DB)", fontWeight: 400 }} title="Excluded from the export CSV">{"—"}</span>;
                     var parts = targetCols.map(function (c) { var num = uploadNum(c); var v = num == null ? null : effectiveForMonth(row, num); return v == null ? null : Math.round(v).toLocaleString(); }).filter(function (x) { return x != null; });
-                    if (!parts.length) return <span style={{ color: "#D1D5DB", fontWeight: 400 }} title="Nothing will be written for this row">{"—"}</span>;
+                    if (!parts.length) return <span style={{ color: "var(--text-faint,#D1D5DB)", fontWeight: 400 }} title="Nothing will be written for this row">{"—"}</span>;
                     return <span style={{ color: "#0B6FA8" }} title="Value written to the export CSV">{parts.join(" / ")}</span>;
                   })()}</td>
                 </tr>;
@@ -11933,10 +11939,10 @@ function ForecastingTool(props) {
             </tbody>
           </table>
         </div>
-        <div style={{ padding: "10px 16px", fontSize: 12, color: "#9CA3AF", borderTop: "1px solid #F3F4F6" }}>{formatted.length} items{(query.trim() || Object.keys(colFilters).length) ? " (showing " + sortedRows.length + ")" : ""} - {filledCount} forecasted across {targetCols.length} month{targetCols.length === 1 ? "" : "s"}{dropBelowFinal && droppedCount > 0 ? " · " + droppedCount + " row" + (droppedCount === 1 ? "" : "s") + " below Netstock Final excluded" : ""}. Each cell exports into its own month column; blue cells are manual overrides.</div>
+        <div style={{ padding: "10px 16px", fontSize: 12, color: "var(--text-faint,#9CA3AF)", borderTop: "1px solid var(--border-soft,#F3F4F6)" }}>{formatted.length} items{(query.trim() || Object.keys(colFilters).length) ? " (showing " + sortedRows.length + ")" : ""} - {filledCount} forecasted across {targetCols.length} month{targetCols.length === 1 ? "" : "s"}{dropBelowFinal && droppedCount > 0 ? " · " + droppedCount + " row" + (droppedCount === 1 ? "" : "s") + " below Netstock Final excluded" : ""}. Each cell exports into its own month column; blue cells are manual overrides.</div>
       </div>}
 
-      {headers.length > 0 && (!formatted || !formatted.length) && stats === null && <div style={{ fontSize: 13, color: "#9CA3AF", padding: "8px 4px" }}>Pick a warehouse and mode, then Auto-format to filter the list down to the items worth forecasting.</div>}
+      {headers.length > 0 && (!formatted || !formatted.length) && stats === null && <div style={{ fontSize: 13, color: "var(--text-faint,#9CA3AF)", padding: "8px 4px" }}>Pick a warehouse and mode, then Auto-format to filter the list down to the items worth forecasting.</div>}
     </div>}
   </div>;
 }
@@ -12106,11 +12112,11 @@ function PoReconPage(props) {
 
   return (
     <div>
-      <p style={{ color: "#6B7280", fontSize: 13, marginBottom: 20 }}>Catches POs created directly in Acumatica (not through the hub) that are missing from the FuzeRX / GGM receiving trackers. Pulls a recent window of POs (default 6 days — increase it below to catch backdated or duplicated POs), compares Vendor Ref against what's already logged, and auto-adds anything missing — then re-checks to confirm it landed.</p>
+      <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 20 }}>Catches POs created directly in Acumatica (not through the hub) that are missing from the FuzeRX / GGM receiving trackers. Pulls a recent window of POs (default 6 days — increase it below to catch backdated or duplicated POs), compares Vendor Ref against what's already logged, and auto-adds anything missing — then re-checks to confirm it landed.</p>
       <div style={S.card}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button onClick={runRecon} disabled={busy} style={Object.assign({}, S.btn(), { padding: "10px 20px", opacity: busy ? 0.7 : 1 })}>{busy ? "Reconciling…" : "Check & sync trackers"}</button>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#374151" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-2,#374151)" }}>
             Look back
             <input type="number" min="1" max="365" value={days} disabled={busy} onChange={function (e) { var v = parseInt(e.target.value, 10); setDays(isNaN(v) || v < 1 ? 1 : v); }} style={{ width: 64, padding: "6px 8px", border: "1px solid #D1D5DB", borderRadius: 6, fontSize: 13, textAlign: "center", fontFamily: "'Varela Round', sans-serif" }} />
             days
@@ -12150,29 +12156,35 @@ export default function Hub() {
   var _vch = useState({}), vendorChannels = _vch[0], setVendorChannels = _vch[1];
   var _sideCol = useState(function() { return sGet("sidebar-collapsed") || {}; }), sideCollapsed = _sideCol[0], setSideCollapsed = _sideCol[1];
   var _sideHide = useState(false), sidebarHidden = _sideHide[0], setSidebarHidden = _sideHide[1];
-  var _prefs = useState(function() { return sGet("app-prefs") || {}; }), appPrefs = _prefs[0], setAppPrefs = _prefs[1];
+  var _prefs = useState(function() {
+    var p = sGet("app-prefs") || {};
+    // set the theme synchronously on first render so dark users don't flash light
+    if (typeof document !== "undefined") document.documentElement.setAttribute("data-theme", p.darkMode ? "dark" : "light");
+    return p;
+  }), appPrefs = _prefs[0], setAppPrefs = _prefs[1];
   function updatePrefs(key, val) { var u = Object.assign({}, appPrefs); u[key] = val; setAppPrefs(u); sSet("app-prefs", u); }
   var dark = !!appPrefs.darkMode;
-  // Apply/persist the dark theme to <html> so it covers the whole app, and run a
-  // circular "wipe" reveal from the toggle when it changes.
+  // Keep <html data-theme> in sync whenever the preference changes.
   useEffect(function() {
     if (typeof document === "undefined") return;
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }, [dark]);
   function toggleDark(e, next) {
     if (typeof document !== "undefined" && document.body) {
-      // wipe overlay that expands from the click point
+      var toDark = next;
+      // Liquid blob-wave wipe: a soft-edged blob grows from the toggle, its
+      // border-radius wobbling as it expands so the edge reads like a liquid wave.
       var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
       var oy = e && e.clientY != null ? e.clientY : 60;
+      var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy));
+      var D = reach * 2.5 + 160;        // final blob diameter (over-covers the screen)
+      var fill = toDark ? "#1A1D29" : "#F4F6FA";
       var ov = document.createElement("div");
-      var toDark = next;
-      ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + (toDark ? "#0E1117" : "#F4F6FA") + ";clip-path:circle(0px at " + ox + "px " + oy + "px);transition:clip-path 0.6s cubic-bezier(0.65,0,0.35,1);";
+      ov.style.cssText = "position:fixed;left:" + ox + "px;top:" + oy + "px;width:" + D + "px;height:" + D + "px;margin-left:" + (-D / 2) + "px;margin-top:" + (-D / 2) + "px;z-index:99999;pointer-events:none;background:radial-gradient(circle at 50% 50%," + fill + " 68%," + (toDark ? "#232735" : "#FFFFFF") + ");transform:scale(0);border-radius:42% 58% 55% 45% / 48% 44% 56% 52%;will-change:transform;animation:blobWave 0.72s cubic-bezier(0.5,0,0.2,1) forwards;filter:drop-shadow(0 0 24px " + fill + ")";
       document.body.appendChild(ov);
-      var r = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 40;
-      requestAnimationFrame(function() { requestAnimationFrame(function() { ov.style.clipPath = "circle(" + r + "px at " + ox + "px " + oy + "px)"; }); });
-      // flip the theme mid-wipe, then fade the overlay out
-      setTimeout(function() { updatePrefs("darkMode", toDark); }, 300);
-      setTimeout(function() { ov.style.transition = "opacity 0.3s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); }, 320); }, 640);
+      // flip the theme mid-wave (once the blob covers most of the screen), then fade
+      setTimeout(function() { updatePrefs("darkMode", toDark); }, 360);
+      setTimeout(function() { ov.style.transition = "opacity 0.32s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); }, 340); }, 720);
     } else {
       updatePrefs("darkMode", next);
     }
@@ -12323,22 +12335,22 @@ export default function Hub() {
     tableCols: [{ key: "#", label: "#" }, { key: "Description", label: "Product Description" }, { key: "InventoryID", label: "Inventory ID (Mfr No.)" }, { key: "RecoveryDate", label: "Recovery Date", highlightColor: "#3B82F6" }],
   }; }, []);
 
-  if (credLoading) return <div style={{ fontFamily: "sans-serif", background: "#F8F9FB", color: "#374151", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><Spinner color="#3B82F6" size={24} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>;
+  if (credLoading) return <div style={{ fontFamily: "sans-serif", background: "var(--bg,#F8F9FB)", color: "var(--text-2,#374151)", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><Spinner color="#3B82F6" size={24} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>;
 
   if (!ok) return (
-    <div style={{ fontFamily: "'Varela Round',sans-serif", background: "#F8F9FB", color: "#374151", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ fontFamily: "'Varela Round',sans-serif", background: "var(--bg,#F8F9FB)", color: "var(--text-2,#374151)", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.12)}input:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.15)}`}</style>
-      <div style={{ background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 16, padding: 40, width: 420, textAlign: "center" }}>
+      <div style={{ background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 16, padding: 40, width: 420, textAlign: "center" }}>
         <div style={{ width: 64, height: 64, borderRadius: 16, background: "rgba(59,130,246,0.15)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}><IconKey /></div>
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: "#1F2937", margin: "0 0 4px" }}>Procurement Hub</h1>
-        <p style={{ fontSize: 11, color: "#6B7280", fontWeight: 500, letterSpacing: "1.5px", textTransform: "uppercase", margin: "0 0 32px" }}>Vetcove Tools</p>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: "var(--text,#1F2937)", margin: "0 0 4px" }}>Procurement Hub</h1>
+        <p style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 500, letterSpacing: "1.5px", textTransform: "uppercase", margin: "0 0 32px" }}>Vetcove Tools</p>
         <div style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 14 }}>
-          <div><label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 6 }}>Acumatica Username</label><input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "10px 14px", color: "#374151", fontSize: 14, outline: "none", width: "100%" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" /></div>
-          <div><label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 6 }}>Acumatica Password</label><input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "10px 14px", color: "#374151", fontSize: 14, outline: "none", width: "100%" }} type="password" value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder={"••••••••"} onKeyDown={function(e) { if (e.key === "Enter") login(); }} /></div>
+          <div><label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 6 }}>Acumatica Username</label><input style={{ background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "10px 14px", color: "var(--text-2,#374151)", fontSize: 14, outline: "none", width: "100%" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" /></div>
+          <div><label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 6 }}>Acumatica Password</label><input style={{ background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "10px 14px", color: "var(--text-2,#374151)", fontSize: 14, outline: "none", width: "100%" }} type="password" value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder={"••••••••"} onKeyDown={function(e) { if (e.key === "Enter") login(); }} /></div>
           <button onClick={login} disabled={loginLoading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "#3B82F6", color: "#fff", border: "none", borderRadius: 8, padding: "12px 16px", fontSize: 14, fontWeight: 600, cursor: loginLoading ? "wait" : "pointer", marginTop: 8, opacity: loginLoading ? 0.7 : 1 }}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying...</> : <><IconKey /> Sign In</>}</button>
         </div>
       </div>
-      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#FFFFFF", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#E5E7EB"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
+      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#FFFFFF", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--border,#E5E7EB)"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
     </div>
   );
 
@@ -12352,19 +12364,39 @@ export default function Hub() {
   }
 
   return (
-    <div style={{ fontFamily: "'Varela Round',sans-serif", background: "#F8F9FB", color: "#374151", minHeight: "100vh", display: "flex" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#F8F9FB}::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:3px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.08)}input:focus,select:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.12)}tr:hover td{background:rgba(59,130,246,0.02)}
-/* ---- DARK MODE ---- the app is built from thousands of hardcoded light colors,
-   so dark mode inverts the main content pane (keeping hues via hue-rotate) and
-   then un-inverts media/canvas/SVG so photos and the architecture map stay true. */
-html[data-theme="dark"]{background:#0E1117}
-html[data-theme="dark"] .app-main{filter:invert(0.93) hue-rotate(180deg);background:#0E1117}
-html[data-theme="dark"] .app-main img,
-html[data-theme="dark"] .app-main canvas,
-html[data-theme="dark"] .app-main svg,
-html[data-theme="dark"] .app-main video,
-html[data-theme="dark"] .app-main .no-invert{filter:invert(1) hue-rotate(180deg)}
-html[data-theme="dark"] .app-main ::-webkit-scrollbar-track{background:#111}
+    <div style={{ fontFamily: "'Varela Round',sans-serif", background: "var(--bg,#F8F9FB)", color: "var(--text-2,#374151)", minHeight: "100vh", display: "flex" }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#F8F9FB}::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:3px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.08)}input:focus,select:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.12)}tr:hover td{background:var(--row-hover,rgba(59,130,246,0.02))}
+/* ---- THEME PALETTE ---- hand-tuned Slack-style slate dark theme. Surfaces read
+   their colors from these variables (via makeStyles + the swept inline styles),
+   so flipping data-theme recolors the whole content pane cleanly. */
+:root{
+  --bg:#F4F6FA;--panel:#FFFFFF;--panel-2:#F9FAFB;--raised:#FFFFFF;
+  --border:#E5E7EB;--border-soft:#F3F4F6;--chip:#F3F4F6;--input:#F9FAFB;
+  --text:#1F2937;--text-2:#374151;--text-muted:#6B7280;--text-faint:#9CA3AF;
+  --th-bg:#F9FAFB;--row-hover:rgba(59,130,246,0.04);--shadow:rgba(0,0,0,0.06);
+  --badge-success-bg:#ECFDF5;--badge-success-fg:#059669;--badge-danger-bg:#FEF2F2;--badge-danger-fg:#DC2626;--badge-warning-bg:#FFFBEB;--badge-warning-fg:#D97706;--badge-purple-bg:#F5F3FF;--badge-purple-fg:#7C3AED;--badge-blue-bg:#EFF6FF;--badge-blue-fg:#2563EB;--badge-exempt-bg:#EEF2FF;--badge-exempt-fg:#6366F1;--badge-default-bg:#F3F4F6;--badge-default-fg:#6B7280;
+}
+html[data-theme="dark"]{
+  --bg:#1A1D29;--panel:#232735;--panel-2:#2B3040;--raised:#2B3040;
+  --border:#363B4D;--border-soft:#2E3342;--chip:#2B3040;--input:#20242F;
+  --text:#E6E8EF;--text-2:#C7CBD6;--text-muted:#9BA1B0;--text-faint:#767D8E;
+  --th-bg:#20242F;--row-hover:rgba(255,255,255,0.04);--shadow:rgba(0,0,0,0.4);
+  --badge-success-bg:rgba(16,185,129,0.15);--badge-success-fg:#34D399;--badge-danger-bg:rgba(239,68,68,0.15);--badge-danger-fg:#F87171;--badge-warning-bg:rgba(217,119,6,0.18);--badge-warning-fg:#FBBF24;--badge-purple-bg:rgba(124,58,237,0.2);--badge-purple-fg:#A78BFA;--badge-blue-bg:rgba(37,99,235,0.2);--badge-blue-fg:#60A5FA;--badge-exempt-bg:rgba(99,102,241,0.2);--badge-exempt-fg:#A5B4FC;--badge-default-bg:rgba(255,255,255,0.08);--badge-default-fg:#9BA1B0;
+  --arch-bg:radial-gradient(1200px 500px at 50% 30%,#232735,#1A1D29);
+}
+html[data-theme="dark"] .app-main{background:var(--bg)}
+html[data-theme="dark"] .app-main ::-webkit-scrollbar-track{background:#20242F}
+html[data-theme="dark"] .app-main ::-webkit-scrollbar-thumb{background:#3A4052}
+/* in dark mode, soften very-light tinted backels (success/warn/etc.) so they
+   don't glow on the dark panels */
+html[data-theme="dark"] .app-main input::placeholder{color:#6B7280}
+/* liquid blob-wave wipe for the dark-mode toggle */
+@keyframes blobWave{
+  0%{transform:scale(0) rotate(0deg);border-radius:42% 58% 55% 45% / 48% 44% 56% 52%}
+  35%{border-radius:58% 42% 48% 52% / 55% 48% 52% 45%}
+  65%{border-radius:46% 54% 52% 48% / 44% 56% 44% 56%}
+  100%{transform:scale(1) rotate(28deg);border-radius:50% 50% 50% 50% / 50% 50% 50% 50%}
+}
 /* animated checkbox: the box eases, the checkmark pops + draws in */
 .hub-check{transition:background 0.2s ease,border-color 0.2s ease,transform 0.12s ease}
 .hub-check:active{transform:scale(0.9)}
@@ -12425,14 +12457,14 @@ select.morph-select:hover{border-color:#C7CBD1}
       </div>
 
       <div className="app-main" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
-        <div style={{ padding: "16px 32px", borderBottom: "0.5px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#FFFFFF" }}>
+        <div style={{ padding: "16px 32px", borderBottom: "0.5px solid var(--border,#E5E7EB)", display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--panel,#FFFFFF)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            {sidebarHidden && <button onClick={function() { setSidebarHidden(false); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", color: "#6B7280", display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4 }} title="Show sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg></button>}
-            {!showLogin && <Dot color={activeColor} />}<span style={{ fontSize: 18, fontWeight: 500, color: "#1F2937" }}>{showLogin ? "Acumatica Login" : activeLabel}</span>{isWH && !showLogin && <span style={{ fontSize: 11, background: activeColor + "15", color: activeColor, padding: "3px 10px", borderRadius: 6, fontWeight: 500 }}>{page}</span>}</div>
+            {sidebarHidden && <button onClick={function() { setSidebarHidden(false); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", color: "var(--text-muted,#6B7280)", display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4 }} title="Show sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg></button>}
+            {!showLogin && <Dot color={activeColor} />}<span style={{ fontSize: 18, fontWeight: 500, color: "var(--text,#1F2937)" }}>{showLogin ? "Acumatica Login" : activeLabel}</span>{isWH && !showLogin && <span style={{ fontSize: 11, background: activeColor + "15", color: activeColor, padding: "3px 10px", borderRadius: 6, fontWeight: 500 }}>{page}</span>}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{!ok && !showLogin && <span style={{ fontSize: 12, color: "#DC2626", display: "flex", alignItems: "center", gap: 4 }}><IconLock /> View only</span>}{!gmail && <button onClick={connectGmail} title="Gmail not connected — click to connect" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 999, padding: "4px 10px 4px 8px", cursor: "pointer", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}><IconGmail /><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16, borderRadius: 999, background: "#EF4444" }}><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg></span></button>}<span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div>
         </div>
         <div style={{ padding: 32, flex: 1 }}>
-          {showLogin && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 400 }}><div style={{ background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 12, padding: 32, width: 400, textAlign: "center" }}><div style={{ width: 56, height: 56, borderRadius: 14, background: "rgba(59,130,246,0.15)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><IconKey /></div><h2 style={{ fontSize: 20, fontWeight: 700, color: "#1F2937", margin: "0 0 4px" }}>Acumatica Login</h2><p style={{ color: "#9CA3AF", fontSize: 11, margin: "0 0 24px" }}>Shared across all tools</p><div style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 12 }}><div><label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 4 }}>Username</label><input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" /></div><div><label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 4 }}>Password</label><input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%" }} type="password" value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" /></div><button onClick={login} disabled={loginLoading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", background: "#3B82F6", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 13, fontWeight: 600, cursor: loginLoading ? "wait" : "pointer", marginTop: 8, opacity: loginLoading ? 0.7 : 1 }}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying...</> : "Connect"}</button></div></div></div>}
+          {showLogin && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 400 }}><div style={{ background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 12, padding: 32, width: 400, textAlign: "center" }}><div style={{ width: 56, height: 56, borderRadius: 14, background: "rgba(59,130,246,0.15)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><IconKey /></div><h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)", margin: "0 0 4px" }}>Acumatica Login</h2><p style={{ color: "var(--text-faint,#9CA3AF)", fontSize: 11, margin: "0 0 24px" }}>Shared across all tools</p><div style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 12 }}><div><label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 4 }}>Username</label><input style={{ background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "8px 12px", color: "var(--text-2,#374151)", fontSize: 13, outline: "none", width: "100%" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" /></div><div><label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 4 }}>Password</label><input style={{ background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "8px 12px", color: "var(--text-2,#374151)", fontSize: 13, outline: "none", width: "100%" }} type="password" value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" /></div><button onClick={login} disabled={loginLoading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", background: "#3B82F6", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 13, fontWeight: 600, cursor: loginLoading ? "wait" : "pointer", marginTop: 8, opacity: loginLoading ? 0.7 : 1 }}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying...</> : "Connect"}</button></div></div></div>}
 
           {!showLogin && Object.entries(WH).map(function(e) { return <div key={e[0]} style={{ display: page === e[0] ? "block" : "none" }}><WHT whKey={e[0]} cfg={e[1]} toast={showToast} ok={ok} lp={promptLogin} cred={cred} gmail={gmail} shipRules={shipRules} vendorChannels={vendorChannels} updateVendorChannels={updateVendorChannels} vendorContacts={vendorContacts} sdExempt={e[0].indexOf("GGM") === 0 ? sdExempt.ggm : sdExempt.fuze} onToggleExempt={toggleSdExempt} onClearExempt={clearSdExempt} onBackfillExempt={backfillSdExemptMeta} /></div>; })}
           {!showLogin && page === "short-dating" && <TrackerTool toolKey="short-dating" toolLabel="Short-Dating Tracker" toolColor="#E879F9" demoData={SD_DEMO} columns={sdColumns} emailConfig={sdEmail} toast={showToast} ok={ok} lp={promptLogin} cred={cred} gmail={gmail} contacts={vendorContacts} />}
@@ -12450,11 +12482,11 @@ select.morph-select:hover{border-color:#C7CBD1}
           {!showLogin && page === "vendor-inventory" && <VendorInventoryTool toast={showToast} />}
           {!showLogin && page === "hills-master" && <HillsMasterTool toast={showToast} />}
           {!showLogin && page === "forecasting" && <ForecastingTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
-          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "connections"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} toggleDark={toggleDark} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
+          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "prefs"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} toggleDark={toggleDark} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
         </div>
       </div>
 
-      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#FFFFFF", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#E5E7EB"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
+      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#FFFFFF", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--border,#E5E7EB)"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
     </div>
   );
 }
