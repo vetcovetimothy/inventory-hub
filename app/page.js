@@ -453,7 +453,7 @@ function makeStyles(accent) {
       var base = { display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 500 };
       // [light-bg, text/dark-fg, rgb] — in dark mode we use a translucent tint of
       // the accent so the pill reads on dark panels without glowing.
-      var colors = { success: ["#ECFDF5", "#059669", "16,185,129"], danger: ["#FEF2F2", "#DC2626", "239,68,68"], warning: ["#FFFBEB", "#D97706", "217,119,6"], purple: ["#F5F3FF", "#7C3AED", "124,58,237"], blue: ["#EFF6FF", "#2563EB", "37,99,235"], exempt: ["#EEF2FF", "#6366F1", "99,102,241"] };
+      var colors = { success: ["var(--tint-green,#ECFDF5)", "#059669", "16,185,129"], danger: ["var(--tint-red,#FEF2F2)", "#DC2626", "239,68,68"], warning: ["var(--tint-amber,#FFFBEB)", "#D97706", "217,119,6"], purple: ["var(--tint-purple,#F5F3FF)", "#7C3AED", "124,58,237"], blue: ["var(--tint-blue,#EFF6FF)", "#2563EB", "37,99,235"], exempt: ["#EEF2FF", "#6366F1", "99,102,241"] };
       var c = colors[t] || ["var(--border-soft,#F3F4F6)", "#6B7280", "107,114,128"];
       return Object.assign({}, base, { background: "var(--badge-" + (t || "default") + "-bg," + c[0] + ")", color: "var(--badge-" + (t || "default") + "-fg," + c[1] + ")" });
     },
@@ -472,7 +472,7 @@ function CopyCell({ text, toast, color, accentColor }) {
   var _copied = useState(false), copied = _copied[0], setCopied = _copied[1];
   return (
     <div title={"Click to copy: " + text} onClick={function() { navigator.clipboard.writeText(text); setCopied(true); toast("Copied: " + text.slice(0, 40)); setTimeout(function() { setCopied(false); }, 1500); }}
-      style={{ cursor: "pointer", padding: "6px 10px", borderRadius: 8, wordBreak: "break-word", lineHeight: 1.4, color: color || "#374151", display: "flex", alignItems: "flex-start", gap: 6, background: copied ? "#ECFDF5" : "#F9FAFB", border: "1px solid " + (copied ? "#059669" : "var(--border,#E5E7EB)"), transition: "all 0.2s" }}>
+      style={{ cursor: "pointer", padding: "6px 10px", borderRadius: 8, wordBreak: "break-word", lineHeight: 1.4, color: color || "#374151", display: "flex", alignItems: "flex-start", gap: 6, background: copied ? "var(--tint-green,#ECFDF5)" : "var(--panel-2,#F9FAFB)", border: "1px solid " + (copied ? "#059669" : "var(--border,#E5E7EB)"), transition: "all 0.2s" }}>
       <span style={{ flex: 1, fontSize: 12 }}>{text}</span>
       <span style={{ flexShrink: 0, marginTop: 2, color: copied ? "#059669" : "#B5AEA5", transition: "all 0.2s" }}>{copied ? <IconCheck /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}</span>
     </div>
@@ -1802,10 +1802,10 @@ function WHT(props) {
       </div>
       {data.length > 0 && <>
         <div style={{ display: "flex", gap: 16, marginBottom: 20, flexWrap: "wrap" }}>
-          {[{ l: "Lines", v: data.length, c: cfg.color, bg: "#EEF4FF", lc: "#6B8ABF" }, { l: "Vendors", v: uniqueVendors.length, c: "#059669", bg: "#ECFDF5", lc: "#6B9E8A" }, { l: "Value", v: "$" + totalVal.toLocaleString(undefined, { minimumFractionDigits: 2 }), c: "#D97706", bg: "#FEF7EC", lc: "#B08A4A" }, { l: "Flags", v: flagCount || "Clear", c: flagCount ? "#DC2626" : "#059669", bg: flagCount ? "#FEF2F2" : "#ECFDF5", lc: flagCount ? "#C47070" : "#6B9E8A" }].map(function(s) { return <div key={s.l} style={Object.assign({}, S.statCard, { background: s.bg })}><div style={{ fontSize: 11, color: s.lc, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{s.l}</div><div style={{ fontSize: 28, fontWeight: 500, color: s.c, marginTop: 6 }}>{s.v}</div></div>; })}
+          {[{ l: "Lines", v: data.length, c: cfg.color, bg: "var(--tint-blue,#EEF4FF)", lc: "#6B8ABF" }, { l: "Vendors", v: uniqueVendors.length, c: "#059669", bg: "var(--tint-green,#ECFDF5)", lc: "#6B9E8A" }, { l: "Value", v: "$" + totalVal.toLocaleString(undefined, { minimumFractionDigits: 2 }), c: "#D97706", bg: "var(--tint-amber,#FEF7EC)", lc: "#B08A4A" }, { l: "Flags", v: flagCount || "Clear", c: flagCount ? "#DC2626" : "#059669", bg: flagCount ? "var(--tint-red,#FEF2F2)" : "var(--tint-green,#ECFDF5)", lc: flagCount ? "#C47070" : "#6B9E8A" }].map(function(s) { return <div key={s.l} style={Object.assign({}, S.statCard, { background: s.bg })}><div style={{ fontSize: 11, color: s.lc, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{s.l}</div><div style={{ fontSize: 28, fontWeight: 500, color: s.c, marginTop: 6 }}>{s.v}</div></div>; })}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 12 }}>
-          {Object.entries(vendorGroups).sort(function(a, b) { return a[0].localeCompare(b[0]); }).map(function(e) { var key = e[0], rs = e[1], parts = key.split(" || "), v = parts[0], po = parts[1] || "", t = vendorTotals[key], rl = SHIP_RULES[v], st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping", vl = getVendorLabel(v); return <div key={key} style={Object.assign({}, S.card, { padding: "16px 20px", marginBottom: 0 })}><div style={{ display: "flex", justifyContent: "space-between" }}><div><div style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ fontSize: 13, fontWeight: 600, color: "var(--text,#1F2937)" }}>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "#EFF6FF" : "#FFF7ED", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600 }}>{vl}</span>}</div><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", marginTop: 2 }}>{rs.length} lines · {po}</div></div><div style={{ fontSize: 15, fontWeight: 700, color: "var(--text,#1F2937)" }}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div><div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}><IconTruck /><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></div></div>; })}
+          {Object.entries(vendorGroups).sort(function(a, b) { return a[0].localeCompare(b[0]); }).map(function(e) { var key = e[0], rs = e[1], parts = key.split(" || "), v = parts[0], po = parts[1] || "", t = vendorTotals[key], rl = SHIP_RULES[v], st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping", vl = getVendorLabel(v); return <div key={key} style={Object.assign({}, S.card, { padding: "16px 20px", marginBottom: 0 })}><div style={{ display: "flex", justifyContent: "space-between" }}><div><div style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ fontSize: 13, fontWeight: 600, color: "var(--text,#1F2937)" }}>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600 }}>{vl}</span>}</div><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", marginTop: 2 }}>{rs.length} lines · {po}</div></div><div style={{ fontSize: 15, fontWeight: 700, color: "var(--text,#1F2937)" }}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div><div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}><IconTruck /><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></div></div>; })}
         </div>
       </>}
       {data.length === 0 && !loading && <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}><IconWH /><p style={{ marginTop: 12, fontSize: 14 }}>Click <strong>Run PO Fetch</strong> to load data for {cfg.full}.</p></div>}
@@ -1831,7 +1831,7 @@ function WHT(props) {
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 260px)" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 32 })}></th>{["InventoryID", "SKU", "Description", "Qty", "Vendor", "PO #"].concat(!isGGM ? ["Reorder", "Max", "Lead", "Min", "OnHand", "Avail"] : []).concat(["Price", "Total", "Flag"]).map(function(h) { var isSorted = poSort.col === h; return <th key={h} onClick={function() { setPoSort(isSorted ? { col: h, dir: poSort.dir === "asc" ? "desc" : "asc" } : { col: h, dir: h === "Qty" || h === "Price" || h === "Total" || h === "Avail" || h === "OnHand" || h === "Reorder" || h === "Max" || h === "Lead" || h === "Min" ? "desc" : "asc" }); }} style={Object.assign({}, S.th, { cursor: "pointer", userSelect: "none" })}>{h === "InventoryID" ? "Inv ID" : h}{isSorted ? (poSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}<th style={Object.assign({}, S.th, { width: 175 })}></th></tr></thead>
-          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "#374151"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "#6B7280", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
+          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "#374151"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "#6B7280", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
         </table>
       </div></div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
     </div>}
@@ -1874,19 +1874,9 @@ function WHT(props) {
       {data.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 40 })}></th>{[{ k: "vendor", l: "Vendor" }, { k: "po", l: "PO #" }, { k: "total", l: "Total", right: true }, { k: "shipping", l: "Shipping" }, { k: null, l: "Vendor Reference", w: 200 }, { k: null, l: "Price Check", w: 100 }].map(function(h) { var isSorted = shipSort.col === h.k; return <th key={h.l} onClick={h.k ? function() { setShipSort(isSorted ? { col: h.k, dir: shipSort.dir === "asc" ? "desc" : "asc" } : { col: h.k, dir: h.k === "total" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, h.right ? { textAlign: "right" } : {}, h.w ? { width: h.w } : {}, h.k ? { cursor: "pointer", userSelect: "none" } : {})}>{h.l}{isSorted ? (shipSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}</tr></thead>
-          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.45 : 1, transition: "opacity 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "#EFF6FF" : "#FFF7ED", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
+          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.45 : 1, transition: "opacity 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
         </table>
       </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
-      <a href="https://docs.google.com/spreadsheets/d/1jZ6DLCpinlhUlNEnPkKTO65PQt_33G7hLqbiaI3LXKw/edit?gid=1331205333#gid=1331205333" target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 24px", marginTop: 16, background: "#EEF4FF", border: "1px solid rgba(59,130,246,0.15)", borderRadius: 12, textDecoration: "none", transition: "all 0.15s", cursor: "pointer" }}>
-        <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(59,130,246,0.12)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>
-        </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "#1E40AF" }}>SFTP EDI PO Export Tool</div>
-          <div style={{ fontSize: 12, color: "#6B8ABF", marginTop: 1 }}>Open in Google Sheets</div>
-        </div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#93BBFC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-      </a>
 
       {/* Categorize Vendors Modal — shown when some vendors have no channel set */}
       {acuCategorize && <div onClick={onCategorizeCancel} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
@@ -1995,20 +1985,20 @@ function WHT(props) {
               <button onClick={function() { setAcuProcResult(null); }} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: "var(--text-muted,#6B7280)" }}>{"×"}</button>
             </div>
             <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-              <div style={{ padding: "8px 14px", background: "#ECFDF5", color: "#059669", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.successCount || 0} succeeded</div>
-              {s.emailedCount > 0 && <div style={{ padding: "8px 14px", background: "#EFF6FF", color: "#2563EB", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.emailedCount} emailed</div>}
-              {s.ediSentCount > 0 && <div style={{ padding: "8px 14px", background: "#EFF6FF", color: "#2563EB", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.ediSentCount} sent to EDI</div>}
-              {s.vendorRefOnlyCount > 0 && <div style={{ padding: "8px 14px", background: "#FFF7ED", color: "#C2410C", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.vendorRefOnlyCount} vendor-ref only</div>}
-              {s.ediFailedCount > 0 && <div style={{ padding: "8px 14px", background: "#FEF2F2", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.ediFailedCount} EDI failed</div>}
-              {s.failedCount > 0 && <div style={{ padding: "8px 14px", background: "#FEF2F2", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.failedCount} failed</div>}
-              {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ padding: "8px 14px", background: "#FFFBEB", color: "#B45309", border: "1px solid #FCD34D", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>{"⚠ " + r.pkgWarnings.length + " pack size unknown"}</div>}
+              <div style={{ padding: "8px 14px", background: "var(--tint-green,#ECFDF5)", color: "#059669", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.successCount || 0} succeeded</div>
+              {s.emailedCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-blue,#EFF6FF)", color: "#2563EB", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.emailedCount} emailed</div>}
+              {s.ediSentCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-blue,#EFF6FF)", color: "#2563EB", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.ediSentCount} sent to EDI</div>}
+              {s.vendorRefOnlyCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-amber,#FFF7ED)", color: "#C2410C", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.vendorRefOnlyCount} vendor-ref only</div>}
+              {s.ediFailedCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-red,#FEF2F2)", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.ediFailedCount} EDI failed</div>}
+              {s.failedCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-red,#FEF2F2)", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.failedCount} failed</div>}
+              {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ padding: "8px 14px", background: "var(--tint-amber,#FFFBEB)", color: "#B45309", border: "1px solid #FCD34D", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>{"⚠ " + r.pkgWarnings.length + " pack size unknown"}</div>}
             </div>
-            {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ background: "#FFFBEB", border: "1px solid #FCD34D", borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
+            {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ background: "var(--tint-amber,#FFFBEB)", border: "1px solid #FCD34D", borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#92400E", marginBottom: 6 }}>{"⚠ Pack size couldn't be determined — wrote 1 as a placeholder"}</div>
               <div style={{ fontSize: 12, color: "#92400E", marginBottom: 8 }}>These lines went to the tracker with a pack size of <strong>1</strong> because no pack size was found in <em>PURCH - Pack Size Reference</em> by Inventory ID or NDC, and the UOM has no number. Set BOHPKSIZE on these items in Acumatica, then fix the tracker row(s).</div>
               <div style={{ overflow: "auto", maxHeight: "22vh", border: "1px solid #FDE68A", borderRadius: 6 }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5 }}>
-                  <thead><tr style={{ background: "#FEF3C7", position: "sticky", top: 0 }}>
+                  <thead><tr style={{ background: "var(--tint-amber,#FEF3C7)", position: "sticky", top: 0 }}>
                     <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>PO #</th>
                     <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>Inventory ID</th>
                     <th style={{ padding: "6px 10px", textAlign: "left", color: "#92400E", fontWeight: 700 }}>Description</th>
@@ -2054,7 +2044,7 @@ function WHT(props) {
                 })}</tbody>
               </table>
             </div>
-            {(s.ediSentCount > 0 || s.ediFailedCount > 0) && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "12px 14px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 8, marginTop: 16 }}>
+            {(s.ediSentCount > 0 || s.ediFailedCount > 0) && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "12px 14px", background: "var(--tint-blue,#EFF6FF)", border: "1px solid #BFDBFE", borderRadius: 8, marginTop: 16 }}>
               <div style={{ fontSize: 12.5, color: "#1E3A8A" }}>{s.ediSentCount > 0 ? (s.ediSentCount + " PO" + (s.ediSentCount === 1 ? "" : "s") + " sent to TrueCommerce EDI.") : "EDI send was attempted."} Open the portal to confirm the transmission.</div>
               <a href="https://foundry.truecommerce.com/core/Default.html" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", background: "#2563EB", color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6 }}>Open TrueCommerce EDI {"↗"}</a>
             </div>}
@@ -2162,7 +2152,7 @@ function WHT(props) {
               var reportedNum = parseFloat(String(reported).replace(/[$,]/g, ""));
               var reportedUnit = !isNaN(reportedNum) && r.OrderQty > 0 ? reportedNum / r.OrderQty : null;
               return <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", margin: "2px 0", borderRadius: 10, cursor: "pointer", transition: "all 0.15s", background: ck ? "rgba(5,150,105,0.04)" : "transparent", border: ck ? "1px solid rgba(5,150,105,0.12)" : "1px solid transparent" }}>
-                <div onClick={function() { var updated = Object.assign({}, priceChecked); updated[rKey] = !ck; setPriceChecked(updated); }} style={{ width: 22, height: 22, borderRadius: 6, border: ck ? "2px solid #059669" : "2px solid #D1D5DB", background: ck ? "#059669" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", cursor: "pointer" }}>
+                <div onClick={function() { var updated = Object.assign({}, priceChecked); updated[rKey] = !ck; setPriceChecked(updated); }} style={{ width: 22, height: 22, borderRadius: 6, border: ck ? "2px solid #059669" : "2px solid #D1D5DB", background: ck ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", cursor: "pointer" }}>
                   {ck && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
                 </div>
                 <div style={{ minWidth: 110, fontFamily: "monospace", fontSize: 12, color: ck ? "#059669" : "#374151", fontWeight: 500 }}>{r.SKUNDC}</div>
@@ -2172,7 +2162,7 @@ function WHT(props) {
                 <div style={{ textAlign: "right", minWidth: 95, fontSize: 13, fontWeight: 600, color: ck ? "#059669" : "#1F2937" }}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 <div style={{ width: 1, height: 28, background: "var(--chip,#F3F4F6)", margin: "0 4px", flexShrink: 0 }}></div>
                 <div style={{ minWidth: 90 }} onClick={function(e) { e.stopPropagation(); }}>
-                  <input value={reported} onChange={function(e) { var u = Object.assign({}, pcReported); u[rKey] = e.target.value; setPcReported(u); }} placeholder="$0.00" style={{ width: 85, padding: "5px 8px", borderRadius: 6, border: "1px solid var(--border,#E5E7EB)", fontSize: 12, textAlign: "right", outline: "none", background: reported ? "#FFFFFF" : "#F9FAFB", color: "var(--text-2,#374151)" }} />
+                  <input value={reported} onChange={function(e) { var u = Object.assign({}, pcReported); u[rKey] = e.target.value; setPcReported(u); }} placeholder="$0.00" style={{ width: 85, padding: "5px 8px", borderRadius: 6, border: "1px solid var(--border,#E5E7EB)", fontSize: 12, textAlign: "right", outline: "none", background: reported ? "var(--panel,#FFFFFF)" : "var(--panel-2,#F9FAFB)", color: "var(--text-2,#374151)" }} />
                 </div>
                 <div style={{ textAlign: "right", minWidth: 85, fontSize: 12, fontWeight: 600, color: reportedUnit !== null ? (Math.abs(reportedUnit - r.Price) < 0.01 ? "#059669" : "#DC2626") : "#9CA3AF", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>
                   {reportedUnit !== null ? <>{Math.abs(reportedUnit - r.Price) < 0.01 ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>}{"$" + reportedUnit.toFixed(4)}</> : "—"}
@@ -2236,7 +2226,7 @@ function WHT(props) {
             <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, textTransform: "uppercase" }}>Attachments ({(function() { var sel = emailSelected || {}; var count = poGroups.filter(function(g) { return emailSelected === null || sel[g.key] !== false; }).length; return count; })()}/{poGroups.length})</div>
             <button onClick={function() { var allSelected = emailSelected === null || poGroups.every(function(g) { return emailSelected[g.key] !== false; }); var updated = {}; poGroups.forEach(function(g) { updated[g.key] = allSelected ? false : true; }); setEmailSelected(allSelected ? updated : null); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 12px", fontSize: 11 })}>{emailSelected === null || poGroups.every(function(g) { return emailSelected[g.key] !== false; }) ? "Deselect All" : "Select All"}</button>
           </div>
-          {poGroups.map(function(g) { var count = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).length; var isChecked = emailSelected === null || emailSelected[g.key] !== false; return <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: isChecked ? "#F8F9FB" : "transparent", borderRadius: 8, marginBottom: 4, border: isChecked ? "1px solid #E5E7EB" : "1px solid transparent", transition: "all 0.15s", opacity: isChecked ? 1 : 0.5 }}>
+          {poGroups.map(function(g) { var count = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).length; var isChecked = emailSelected === null || emailSelected[g.key] !== false; return <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: isChecked ? "var(--panel-2,#F8F9FB)" : "transparent", borderRadius: 8, marginBottom: 4, border: isChecked ? "1px solid #E5E7EB" : "1px solid transparent", transition: "all 0.15s", opacity: isChecked ? 1 : 0.5 }}>
             <div onClick={function() { var updated = Object.assign({}, emailSelected || {}); if (emailSelected === null) { poGroups.forEach(function(gg) { updated[gg.key] = true; }); } updated[g.key] = !isChecked; setEmailSelected(updated); }} style={{ width: 18, height: 18, borderRadius: 4, border: isChecked ? "2px solid " + cfg.color : "2px solid #D1D5DB", background: isChecked ? cfg.color : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", cursor: "pointer" }}>
               {isChecked && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
             </div>
@@ -2477,7 +2467,7 @@ function HillsMasterTool(props) {
               var editing = editingIdx === idx;
               var cellTxt = { padding: "8px 10px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" };
               if (editing) {
-                return <tr key={idx} style={{ background: "#FFFBEB" }}>
+                return <tr key={idx} style={{ background: "var(--tint-amber,#FFFBEB)" }}>
                   <td style={td}><input value={it.id} onChange={function(e) { updateCell(idx, "id", e.target.value); }} style={Object.assign({}, inp, { fontFamily: "monospace", fontWeight: 600 })} /></td>
                   <td style={td}><input value={it.description} onChange={function(e) { updateCell(idx, "description", e.target.value); }} style={inp} /></td>
                   <td style={Object.assign({}, td, { textAlign: "right" })}><input value={it.unitsPerPallet} onChange={function(e) { updateCell(idx, "unitsPerPallet", e.target.value); }} style={inpNum} /></td>
@@ -3569,8 +3559,8 @@ function CycleCountTool(props) {
         </> : <>
           <div style={{ fontSize: 17, fontWeight: 700, color: "#DC2626", marginBottom: 8 }}>⚠ Adjustment failed</div>
           <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. Nothing was created.</div>
-          {adjResult.errorDetails && adjResult.errorDetails.length > 0 && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.errorDetails.join("\n")}</div>}
-          {!adjResult.errorDetails && (adjResult.error || adjResult.rawBody) && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.error || adjResult.rawBody}</div>}
+          {adjResult.errorDetails && adjResult.errorDetails.length > 0 && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.errorDetails.join("\n")}</div>}
+          {!adjResult.errorDetails && (adjResult.error || adjResult.rawBody) && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "#991B1B", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.error || adjResult.rawBody}</div>}
         </>}
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
           <button onClick={function() { setAdjResult(null); }} style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Close</button>
@@ -5208,7 +5198,7 @@ function POImportTool(props) {
               {(function() {
                 var lbl = { "default": "Company-wide", "tp": "TP pricing", "ggm": "GGM pricing", "ct": "CareTria pricing", "default-fallback": "Company-wide (fallback)" }[pcResult.avgSource] || "Company-wide";
                 var fb = pcResult.avgSource === "default-fallback";
-                return <span style={{ fontSize: 10.5, padding: "2px 8px", borderRadius: 10, background: fb ? "#FFFBEB" : "#EFF6FF", color: fb ? "#B45309" : "#2563EB", border: "1px solid " + (fb ? "#FCD34D" : "#DBEAFE"), fontWeight: 700 }}>{lbl}</span>;
+                return <span style={{ fontSize: 10.5, padding: "2px 8px", borderRadius: 10, background: fb ? "var(--tint-amber,#FFFBEB)" : "var(--tint-blue,#EFF6FF)", color: fb ? "#B45309" : "#2563EB", border: "1px solid " + (fb ? "#FCD34D" : "#DBEAFE"), fontWeight: 700 }}>{lbl}</span>;
               })()}
             </div>
             <div style={{ fontSize: 14, color: "var(--text,#1F2937)", marginTop: 2 }}>{pcResult.description || "—"}</div>
@@ -5265,7 +5255,7 @@ function POImportTool(props) {
                   return it.inventoryId + "\t" + (it.poNumber || "") + "\t" + (it.ndc || "") + "\t" + (it.description || "") + "\t" + fmtMoney(it.avgPerUnit) + "\t" + fmtMoney(it.poPerUnit) + "\t" + fmtPct(it.deltaPct);
                 })).join("\n");
                 return <div key={wh} style={{ marginBottom: 22 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, padding: "10px 14px", background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 10 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, padding: "10px 14px", background: "var(--tint-sky,#F0F9FF)", border: "1px solid #BAE6FD", borderRadius: 10 }}>
                     <span style={{ fontSize: 14, color: "#0C4A6E", fontWeight: 700 }}>{wh} <span style={{ fontWeight: 500, fontSize: 12 }}>· {items.length} item{items.length === 1 ? "" : "s"}</span></span>
                     <button onClick={function() { if (navigator.clipboard) { navigator.clipboard.writeText(combinedMsg).then(function() { toast("Copied " + wh + " message", "success"); }).catch(function() { toast("Copy failed", "error"); }); } }} style={{ padding: "8px 20px", borderRadius: 6, border: "1px solid " + TOOL_COLOR, background: TOOL_COLOR, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Copy message</button>
                   </div>
@@ -5325,7 +5315,7 @@ function POImportTool(props) {
           var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
           var td = { padding: "10px 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
           return <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, padding: "10px 14px", background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, padding: "10px 14px", background: "var(--tint-sky,#F0F9FF)", border: "1px solid #BAE6FD", borderRadius: 10 }}>
               <span style={{ fontSize: 13, color: "#0C4A6E", fontWeight: 600 }}>{sorted.length} item{sorted.length === 1 ? "" : "s"} in this message</span>
               <button onClick={function() { if (navigator.clipboard) { navigator.clipboard.writeText(combinedMsg).then(function() { toast("Message copied — paste into Slack", "success"); }).catch(function() { toast("Copy failed", "error"); }); } }} style={{ padding: "8px 20px", borderRadius: 6, border: "1px solid " + TOOL_COLOR, background: TOOL_COLOR, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Copy message</button>
             </div>
@@ -5449,7 +5439,7 @@ function POImportTool(props) {
           {mckWarnings.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>MCK Warnings</div><div style={{ fontSize: 24, fontWeight: 700, color: "#D97706", marginTop: 4 }}>{mckWarnings.length}</div></div>}
         </div>
 
-        {trackerAdded && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, padding: "10px 16px", marginBottom: 16 }}>
+        {trackerAdded && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--tint-green,#ECFDF5)", border: "1px solid #A7F3D0", borderRadius: 8, padding: "10px 16px", marginBottom: 16 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: "#047857" }}>{"✓ Added " + trackerAdded.count + " row" + (trackerAdded.count === 1 ? "" : "s") + " to " + trackerAdded.tabs}</span>
           <button onClick={function() { setTrackerAdded(null); }} style={{ background: "transparent", border: "none", color: "#047857", fontSize: 16, cursor: "pointer", lineHeight: 1 }}>{"×"}</button>
         </div>}
@@ -5457,12 +5447,12 @@ function POImportTool(props) {
           if (poStatusBusy) return <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "10px 16px", marginBottom: 16, fontSize: 13, color: "var(--text-muted,#6B7280)" }}><Spinner size={14} /> Checking tracker and Acumatica…</div>;
           var ov = poStatus.overall;
           var meta = {
-            "new":          { bg: "#EFF6FF", bd: "#BFDBFE", fg: "#1D4ED8", icon: "✅", text: "New — not in Acumatica or on the tracker. Ready to create." },
-            "acu-only":     { bg: "#FFFBEB", bd: "#FDE68A", fg: "#B45309", icon: "📋", text: "Already in Acumatica, not on the tracker. Add to tracker only — create is skipped." },
-            "tracker-only": { bg: "#FFFBEB", bd: "#FDE68A", fg: "#B45309", icon: "📁", text: "On the tracker, not in Acumatica. Create in Acumatica only — tracker add is skipped." },
-            "synced":       { bg: "#ECFDF5", bd: "#A7F3D0", fg: "#047857", icon: "✔️", text: "Fully synced — already in Acumatica and on the tracker. Nothing to do." },
-            "mixed":        { bg: "#FFFBEB", bd: "#FDE68A", fg: "#B45309", icon: "⚠", text: "Mixed — these POs are in different states. See per-PO detail below; use Advanced to act selectively." }
-          }[ov] || { bg: "#F9FAFB", bd: "var(--border,#E5E7EB)", fg: "#374151", icon: "", text: "" };
+            "new":          { bg: "var(--tint-blue,#EFF6FF)", bd: "#BFDBFE", fg: "#1D4ED8", icon: "✅", text: "New — not in Acumatica or on the tracker. Ready to create." },
+            "acu-only":     { bg: "var(--tint-amber,#FFFBEB)", bd: "#FDE68A", fg: "#B45309", icon: "📋", text: "Already in Acumatica, not on the tracker. Add to tracker only — create is skipped." },
+            "tracker-only": { bg: "var(--tint-amber,#FFFBEB)", bd: "#FDE68A", fg: "#B45309", icon: "📁", text: "On the tracker, not in Acumatica. Create in Acumatica only — tracker add is skipped." },
+            "synced":       { bg: "var(--tint-green,#ECFDF5)", bd: "#A7F3D0", fg: "#047857", icon: "✔️", text: "Fully synced — already in Acumatica and on the tracker. Nothing to do." },
+            "mixed":        { bg: "var(--tint-amber,#FFFBEB)", bd: "#FDE68A", fg: "#B45309", icon: "⚠", text: "Mixed — these POs are in different states. See per-PO detail below; use Advanced to act selectively." }
+          }[ov] || { bg: "var(--panel-2,#F9FAFB)", bd: "var(--border,#E5E7EB)", fg: "#374151", icon: "", text: "" };
           return <div style={{ background: meta.bg, border: "1px solid " + meta.bd, borderRadius: 8, padding: "10px 16px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: meta.fg }}>{meta.icon + " " + meta.text}</span>
@@ -5571,8 +5561,8 @@ function POImportTool(props) {
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word", color: descMM ? "#7E22CE" : undefined, fontWeight: descMM ? 600 : undefined })}>{r.acumaticaDesc || "—"}</td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", color: r.uom ? "#06B6D4" : "#9CA3AF" })}>{r.uom || "—"}</td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", color: descMM ? "#7E22CE" : "#6B7280", fontWeight: descMM ? 600 : undefined, minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.drugName || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "#374151", background: qtyChanged ? "rgba(245,158,11,0.1)" : "#F8F9FB" })} type="number" value={screenshotQtys[r.ndc] != null ? screenshotQtys[r.ndc] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[r.ndc] = e.target.value; setScreenshotQtys(updated); }} /></td>
-                <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "#F8F9FB" })} type="number" step="0.01" value={editedPrices[r.ndc] != null ? editedPrices[r.ndc] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[r.ndc] = e.target.value; setEditedPrices(updated); }} /></td>
+                <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "#374151", background: qtyChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" value={screenshotQtys[r.ndc] != null ? screenshotQtys[r.ndc] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[r.ndc] = e.target.value; setScreenshotQtys(updated); }} /></td>
+                <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" step="0.01" value={editedPrices[r.ndc] != null ? editedPrices[r.ndc] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[r.ndc] = e.target.value; setEditedPrices(updated); }} /></td>
                 <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap" })}>{extCost ? "$" + extCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
                 {(function() {
                   var hasAvg = r.avgCost != null && r.avgCost > 0;
@@ -5589,7 +5579,7 @@ function POImportTool(props) {
                   return <>
                     <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap", color: hasAvg ? "#374151" : "#9CA3AF" })}>{avgPerPkg != null ? "$" + avgPerPkg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : (noConv ? "—" : "—")}</td>
                     <td style={pctTdStyle}>
-                      {noConv ? <span title="No UOM conversion in Acumatica for this item — add it so unit cost can be compared" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#FEF3C7", color: "#92400E", padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.2, border: "1px solid #FCD34D" }}>{"⚠ No UOM conv"}</span>
+                      {noConv ? <span title="No UOM conversion in Acumatica for this item — add it so unit cost can be compared" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "var(--tint-amber,#FEF3C7)", color: "#92400E", padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.2, border: "1px solid #FCD34D" }}>{"⚠ No UOM conv"}</span>
                         : pct == null ? <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"—"}</span>
                         : isFlag ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#DC2626", color: "#FFFFFF", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, letterSpacing: 0.3, boxShadow: "0 1px 2px rgba(220,38,38,0.3)" }}>{"⚠ +" + pct.toFixed(1) + "%"}</span>
                         : <span style={{ color: pctColor, fontWeight: pct >= 20 ? 600 : 400 }}>{(pct > 0 ? "+" : "") + pct.toFixed(1) + "%"}</span>}
@@ -5745,7 +5735,7 @@ function POImportTool(props) {
                     {" · keyed by "}<span style={{ color: s.method === "both" ? "#047857" : "#B45309", fontWeight: 600 }}>{s.method === "both" ? "Inventory ID + NDC" : "Inventory ID"}</span>
                     {s.createAltError ? <span style={{ color: "#B45309" }}>{" · NDC-in-create rejected, used Inventory ID only"}</span> : null}
                   </div>
-                  {s.createAltError && (s.createAltError.errorDetails || s.createAltError.rawBody || s.createAltError.reason) && <div style={{ background: "#FFF7ED", borderBottom: "1px solid #FED7AA", padding: "6px 10px", fontSize: 10, color: "#9A3412", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                  {s.createAltError && (s.createAltError.errorDetails || s.createAltError.rawBody || s.createAltError.reason) && <div style={{ background: "var(--tint-amber,#FFF7ED)", borderBottom: "1px solid #FED7AA", padding: "6px 10px", fontSize: 10, color: "#9A3412", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                     {s.createAltError.errorDetails && s.createAltError.errorDetails.length > 0
                       ? s.createAltError.errorDetails.map(function(e, ei) { return <div key={ei}>{e.field ? <span style={{ fontFamily: "monospace", marginRight: 6 }}>{e.field}:</span> : null}{e.message}</div>; })
                       : (s.createAltError.rawBody || s.createAltError.reason || "")}
@@ -5790,7 +5780,7 @@ function POImportTool(props) {
             {batchDone && batchDone.tracker && <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 8 }}>Tracker:</div>
               {batchDone.tracker.ok
-                ? <div style={{ background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 6, padding: "8px 12px", fontSize: 12, color: "#047857" }}>
+                ? <div style={{ background: "var(--tint-green,#ECFDF5)", border: "1px solid #A7F3D0", borderRadius: 6, padding: "8px 12px", fontSize: 12, color: "#047857" }}>
                     {batchDone.tracker.count > 0
                       ? "✓ Added " + batchDone.tracker.count + " row" + (batchDone.tracker.count === 1 ? "" : "s") + (batchDone.tracker.tabs ? " to " + batchDone.tracker.tabs : "") + (batchDone.tracker.skipped ? " (" + batchDone.tracker.skipped + " already on tracker, skipped)" : "")
                       : "✓ Nothing to add — all rows were already on the tracker" + (batchDone.tracker.skipped ? " (" + batchDone.tracker.skipped + " skipped)" : "")}
@@ -6175,7 +6165,7 @@ function HillsTracker(props) {
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text,#1F2937)" }}>{p.short} {p.vendor}</span>
                 <span style={{ fontSize: 11, color: "var(--text-muted,#6B7280)" }}>{p.label} · {p.poCount} PO{p.poCount === 1 ? "" : "s"}</span>
-                <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: p.usedOverride ? "#EFF6FF" : "var(--border-soft,#F3F4F6)", color: p.usedOverride ? "#2563EB" : "#6B7280", fontWeight: 600 }}>{p.usedOverride ? "from Truckloader Email tab" : "default contacts"}</span>
+                <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: p.usedOverride ? "var(--tint-blue,#EFF6FF)" : "var(--border-soft,#F3F4F6)", color: p.usedOverride ? "#2563EB" : "#6B7280", fontWeight: 600 }}>{p.usedOverride ? "from Truckloader Email tab" : "default contacts"}</span>
               </div>
               <div style={{ fontSize: 11.5, color: "var(--text-muted,#6B7280)", fontWeight: 600, marginBottom: 3 }}>To ({p.toList.length}):</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: p.ccList.length ? 8 : 0 }}>
@@ -6203,10 +6193,10 @@ function HillsTracker(props) {
     </div>
 
     {data.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 20 }}>
-      <div style={Object.assign({}, S.statCard, { background: "#EEF4FF" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Open POs</div><div style={{ fontSize: 28, fontWeight: 500, color: "#2563EB", marginTop: 6 }}>{stats.total}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: stats.overdue > 0 ? "#FEF2F2" : "#ECFDF5" })}><div style={{ fontSize: 11, color: stats.overdue > 0 ? "#C47070" : "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Overdue (14+ days)</div><div style={{ fontSize: 28, fontWeight: 500, color: stats.overdue > 0 ? "#DC2626" : "#059669", marginTop: 6 }}>{stats.overdue}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#FEF7EC" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>ETA Set</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.withEta}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: stats.pastEta > 0 ? "#FEF2F2" : "#ECFDF5" })}><div style={{ fontSize: 11, color: stats.pastEta > 0 ? "#C47070" : "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Past ETA</div><div style={{ fontSize: 28, fontWeight: 500, color: stats.pastEta > 0 ? "#DC2626" : "#059669", marginTop: 6 }}>{stats.pastEta}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-blue,#EEF4FF)" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Open POs</div><div style={{ fontSize: 28, fontWeight: 500, color: "#2563EB", marginTop: 6 }}>{stats.total}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: stats.overdue > 0 ? "var(--tint-red,#FEF2F2)" : "var(--tint-green,#ECFDF5)" })}><div style={{ fontSize: 11, color: stats.overdue > 0 ? "#C47070" : "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Overdue (14+ days)</div><div style={{ fontSize: 28, fontWeight: 500, color: stats.overdue > 0 ? "#DC2626" : "#059669", marginTop: 6 }}>{stats.overdue}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-amber,#FEF7EC)" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>ETA Set</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.withEta}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: stats.pastEta > 0 ? "var(--tint-red,#FEF2F2)" : "var(--tint-green,#ECFDF5)" })}><div style={{ fontSize: 11, color: stats.pastEta > 0 ? "#C47070" : "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Past ETA</div><div style={{ fontSize: 28, fontWeight: 500, color: stats.pastEta > 0 ? "#DC2626" : "#059669", marginTop: 6 }}>{stats.pastEta}</div></div>
     </div>}
 
     {data.length > 0 && (function() {
@@ -6223,7 +6213,7 @@ function HillsTracker(props) {
           </div>
           <button onClick={createAllOverdueDrafts} disabled={totalDrafts === 0} style={{ padding: "11px 18px", borderRadius: 8, border: "none", background: totalDrafts > 0 ? TOOL_COLOR : "var(--border,#E5E7EB)", color: totalDrafts > 0 ? "#fff" : "#9CA3AF", fontSize: 13, fontWeight: 700, cursor: totalDrafts > 0 ? "pointer" : "default", whiteSpace: "nowrap" }}>{totalDrafts > 0 ? "✉ Create " + totalDrafts + " draft" + (totalDrafts === 1 ? "" : "s") : "No overdue ETAs"}</button>
         </div>
-        {hpDraftMsg && <div style={{ marginTop: 12, padding: "8px 14px", background: "#ECFDF5", border: "1px solid #A7F3D0", borderRadius: 8, fontSize: 12, color: "#059669", fontWeight: 600 }}>{"✓ " + hpDraftMsg.count + " draft" + (hpDraftMsg.count === 1 ? "" : "s") + " created (" + (hpDraftMsg.whs || []).join(", ") + ") — check your Gmail drafts."}</div>}
+        {hpDraftMsg && <div style={{ marginTop: 12, padding: "8px 14px", background: "var(--tint-green,#ECFDF5)", border: "1px solid #A7F3D0", borderRadius: 8, fontSize: 12, color: "#059669", fontWeight: 600 }}>{"✓ " + hpDraftMsg.count + " draft" + (hpDraftMsg.count === 1 ? "" : "s") + " created (" + (hpDraftMsg.whs || []).join(", ") + ") — check your Gmail drafts."}</div>}
       </div>;
     })()}
 
@@ -6251,11 +6241,11 @@ function HillsTracker(props) {
             <td style={Object.assign({}, S.td, { position: "relative" })}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ color: isOverdue ? "#DC2626" : "#374151" }}>{formatDate(r.DateOrdered)}</span>
-                {isOverdue && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: "#FEF2F2", color: "#DC2626", fontWeight: 600 }}>{bDays}d overdue</span>}
+                {isOverdue && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: "var(--tint-red,#FEF2F2)", color: "#DC2626", fontWeight: 600 }}>{bDays}d overdue</span>}
               </div>
             </td>
             <td style={S.td}>
-              <input type="text" data-navcol="eta" data-navrow={i} onKeyDown={function(e) { hpNav(e, "eta", i); }} value={poMeta.eta || ""} onChange={function(e) { updateMeta(po, "eta", e.target.value); }} onBlur={function(e) { var norm = normalizeEta(e.target.value, orderedDate); if (norm !== (poMeta.eta || "")) updateMeta(po, "eta", norm); }} placeholder="mm/dd/yyyy" style={Object.assign({}, S.inp, { padding: "6px 10px", background: etaPast ? "rgba(220,38,38,0.06)" : (poMeta.eta ? "#F9FAFB" : "#FBEADB"), borderColor: etaPast ? "rgba(220,38,38,0.3)" : (poMeta.eta ? "var(--border,#E5E7EB)" : "transparent"), color: etaPast ? "#DC2626" : "#374151" })} />
+              <input type="text" data-navcol="eta" data-navrow={i} onKeyDown={function(e) { hpNav(e, "eta", i); }} value={poMeta.eta || ""} onChange={function(e) { updateMeta(po, "eta", e.target.value); }} onBlur={function(e) { var norm = normalizeEta(e.target.value, orderedDate); if (norm !== (poMeta.eta || "")) updateMeta(po, "eta", norm); }} placeholder="mm/dd/yyyy" style={Object.assign({}, S.inp, { padding: "6px 10px", background: etaPast ? "rgba(220,38,38,0.06)" : (poMeta.eta ? "var(--panel-2,#F9FAFB)" : "#FBEADB"), borderColor: etaPast ? "rgba(220,38,38,0.3)" : (poMeta.eta ? "var(--border,#E5E7EB)" : "transparent"), color: etaPast ? "#DC2626" : "#374151" })} />
               {etaPast && <div style={{ fontSize: 10, color: "#DC2626", marginTop: 2, fontWeight: 500 }}>Should be delivered</div>}
             </td>
             <td style={S.td}>
@@ -6391,10 +6381,10 @@ function FuzeTracker(props) {
 
     {/* Stat cards */}
     {data.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 20 }}>
-      <div style={Object.assign({}, S.statCard, { background: "#EEF4FF" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total Items</div><div style={{ fontSize: 28, fontWeight: 500, color: "#2563EB", marginTop: 6 }}>{stats.total}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#FEF7EC" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Pending</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.pending}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#F0FDF4" })}><div style={{ fontSize: 11, color: "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Received</div><div style={{ fontSize: 28, fontWeight: 500, color: "#059669", marginTop: 6 }}>{stats.received}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#EEF4FF" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Landed</div><div style={{ fontSize: 28, fontWeight: 500, color: "#3B82F6", marginTop: 6 }}>{stats.landed}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-blue,#EEF4FF)" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total Items</div><div style={{ fontSize: 28, fontWeight: 500, color: "#2563EB", marginTop: 6 }}>{stats.total}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-amber,#FEF7EC)" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Pending</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.pending}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-green,#F0FDF4)" })}><div style={{ fontSize: 11, color: "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Received</div><div style={{ fontSize: 28, fontWeight: 500, color: "#059669", marginTop: 6 }}>{stats.received}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-blue,#EEF4FF)" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Landed</div><div style={{ fontSize: 28, fontWeight: 500, color: "#3B82F6", marginTop: 6 }}>{stats.landed}</div></div>
     </div>}
 
     {/* Toolbar */}
@@ -6577,9 +6567,9 @@ function GGMTracker(props) {
 
     {/* Stat cards */}
     {data.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginBottom: 20 }}>
-      <div style={Object.assign({}, S.statCard, { background: "#EEF4FF" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total Items</div><div style={{ fontSize: 28, fontWeight: 500, color: "#2563EB", marginTop: 6 }}>{stats.total}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#FEF7EC" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Pending</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.pending}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#F0FDF4" })}><div style={{ fontSize: 11, color: "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Received</div><div style={{ fontSize: 28, fontWeight: 500, color: "#059669", marginTop: 6 }}>{stats.received}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-blue,#EEF4FF)" })}><div style={{ fontSize: 11, color: "#6B8ABF", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total Items</div><div style={{ fontSize: 28, fontWeight: 500, color: "#2563EB", marginTop: 6 }}>{stats.total}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-amber,#FEF7EC)" })}><div style={{ fontSize: 11, color: "#B08A4A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Pending</div><div style={{ fontSize: 28, fontWeight: 500, color: "#D97706", marginTop: 6 }}>{stats.pending}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-green,#F0FDF4)" })}><div style={{ fontSize: 11, color: "#6B9E8A", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Received</div><div style={{ fontSize: 28, fontWeight: 500, color: "#059669", marginTop: 6 }}>{stats.received}</div></div>
     </div>}
 
     {/* Toolbar */}
@@ -6638,6 +6628,23 @@ function GGMTracker(props) {
 /* ═══════ SETTINGS (unified page with sub-tabs) ═══════ */
 // Sub-tabs: Connections (Acumatica + Gmail), Vendor Settings (existing page),
 // App Preferences. Receives state + handlers from the main component as props.
+/* ═══════ ARCHIVED TOOLS (older tools kept out of the main nav) ═══════ */
+function ArchivedToolsPage() {
+  return <div style={{ maxWidth: 680 }}>
+    <p style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", margin: "0 0 16px", lineHeight: 1.5 }}>Older tools that aren't part of the day-to-day flow, kept here so they're still reachable.</p>
+    <a href="https://docs.google.com/spreadsheets/d/1jZ6DLCpinlhUlNEnPkKTO65PQt_33G7hLqbiaI3LXKw/edit?gid=1331205333#gid=1331205333" target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 24px", background: "var(--tint-blue,#EEF4FF)", border: "1px solid rgba(59,130,246,0.15)", borderRadius: 12, textDecoration: "none", transition: "all 0.15s", cursor: "pointer" }}>
+      <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(59,130,246,0.12)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text,#1E40AF)" }}>SFTP EDI PO Export Tool</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted,#6B8ABF)", marginTop: 1 }}>Open in Google Sheets</div>
+      </div>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#93BBFC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+    </a>
+  </div>;
+}
+
 function SettingsPage(props) {
   var S = useMemo(function() { return makeStyles("#6366F1"); }, []);
   var _sub = useState(props.initialSub || "connections"), sub = _sub[0], setSub = _sub[1];
@@ -6652,6 +6659,7 @@ function SettingsPage(props) {
     { id: "vendor", label: "Vendor Settings" },
     { id: "porecon", label: "PO Reconciliation" },
     { id: "architecture", label: "Hub Architecture" },
+    { id: "archived", label: "Archived Tools" },
   ];
 
   function tabBtn(t) {
@@ -6665,7 +6673,7 @@ function SettingsPage(props) {
 
   // ---- Connections sub-tab ----
   function connectionsPane() {
-    var card = { background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" };
+    var card = { background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" };
     var pill = function(good, text) { return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: good ? "#059669" : "#DC2626", background: good ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.08)", padding: "4px 10px", borderRadius: 999 }}><span style={{ width: 7, height: 7, borderRadius: 7, background: good ? "#10B981" : "#EF4444", display: "inline-block" }} />{text}</span>; };
     var inBtn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "#6366F1", color: "#fff", border: "none", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer" };
     var redBtn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "#DC2626", color: "#fff", border: "none", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer" };
@@ -6678,11 +6686,11 @@ function SettingsPage(props) {
         </div>
         <p style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)", margin: "0 0 14px", lineHeight: 1.5 }}>Your Acumatica login, shared across every tool in the hub. Read-only to Acumatica except where a tool explicitly creates a PO or an on-hold adjustment.</p>
         {ok
-          ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          ? <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
               {cred.username && <div style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)" }}>Signed in as <b style={{ color: "var(--text,#111827)" }}>{cred.username}</b></div>}
               <button onClick={logout} style={redBtn}>Log out</button>
             </div>
-          : <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          : <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
               <div>
                 <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 600, display: "block", marginBottom: 4 }}>Username</label>
                 <input autoComplete="off" style={{ background: "var(--input,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 12px", color: "var(--text,#374151)", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" />
@@ -6702,11 +6710,11 @@ function SettingsPage(props) {
         </div>
         <p style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)", margin: "0 0 14px", lineHeight: 1.5 }}>Used only to create vendor email <b>drafts</b> for your review — the hub never sends mail on its own.</p>
         {gmail
-          ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          ? <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
               {gmail.email && <div style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)" }}>Connected as <b style={{ color: "var(--text,#111827)" }}>{gmail.email}</b></div>}
               <button onClick={disconnectGmail} style={redBtn}>Log out of Gmail</button>
             </div>
-          : <button onClick={connectGmail} style={inBtn}><IconGmail /> Connect Gmail</button>}
+          : <div style={{ marginTop: "auto" }}><button onClick={connectGmail} style={Object.assign({}, inBtn, { width: "100%" })}><IconGmail /> Connect Gmail</button></div>}
       </div>
     </div>;
   }
@@ -6776,6 +6784,7 @@ function SettingsPage(props) {
       {sub === "vendor" && <VendorSettingsPage contacts={props.contacts} updateContacts={props.updateContacts} channels={props.channels} updateChannels={props.updateChannels} shipRules={props.shipRules} updateShipRules={props.updateShipRules} toast={props.toast} />}
       {sub === "porecon" && <PoReconPage cred={props.cred} ok={props.ok} lp={props.promptLogin} toast={props.toast} />}
       {sub === "architecture" && <HubArchitecture />}
+      {sub === "archived" && <ArchivedToolsPage />}
     </div>
   </div>;
 }
@@ -8133,7 +8142,7 @@ function TruckloaderTool(props) {
           onDragOver={function(e) { e.preventDefault(); if (!nsDragOver) setNsDragOver(true); }}
           onDragLeave={function(e) { e.preventDefault(); setNsDragOver(false); }}
           onDrop={function(e) { e.preventDefault(); setNsDragOver(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) parseNetstockFile(f); }}
-          style={{ border: (netstockDoh && !nsDragOver) ? "1.5px dashed transparent" : ("1.5px dashed " + (nsDragOver ? "#D97706" : "var(--border,#E5E7EB)")), background: nsDragOver ? "#FFFBEB" : "transparent", borderRadius: 8, padding: (netstockDoh && !nsDragOver) ? 0 : "10px 12px", transition: "border-color .12s, background .12s" }}
+          style={{ border: (netstockDoh && !nsDragOver) ? "1.5px dashed transparent" : ("1.5px dashed " + (nsDragOver ? "#D97706" : "var(--border,#E5E7EB)")), background: nsDragOver ? "var(--tint-amber,#FFFBEB)" : "transparent", borderRadius: 8, padding: (netstockDoh && !nsDragOver) ? 0 : "10px 12px", transition: "border-color .12s, background .12s" }}
         >
         {netstockDoh ? <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={S.badge("success")}><IconCheck /> {netstockDoh.items.length} items</span>
@@ -8199,7 +8208,7 @@ function TruckloaderTool(props) {
               var sortable = h === "Order Qty" || h === "Pallets" || h === "Total Lbs";
               var isSorted = orderSort && orderSort.col === h;
               var align = (h === "Inventory ID" || h === "Description" || h === "") ? "left" : "center";
-              return <th key={h} onClick={sortable ? function() { setOrderSort(!isSorted ? { col: h, dir: "desc" } : orderSort.dir === "desc" ? { col: h, dir: "asc" } : null); } : undefined} style={Object.assign({}, S.th, { textAlign: align, cursor: sortable ? "pointer" : "default", userSelect: "none" }, h === "Order Qty" ? { background: "#F0FDF4", color: "#059669" } : {})}>{h}{isSorted ? (orderSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>;
+              return <th key={h} onClick={sortable ? function() { setOrderSort(!isSorted ? { col: h, dir: "desc" } : orderSort.dir === "desc" ? { col: h, dir: "asc" } : null); } : undefined} style={Object.assign({}, S.th, { textAlign: align, cursor: sortable ? "pointer" : "default", userSelect: "none" }, h === "Order Qty" ? { background: "var(--tint-green,#F0FDF4)", color: "#059669" } : {})}>{h}{isSorted ? (orderSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>;
             })}
           </tr></thead>
           <tbody>{(function() {
@@ -8211,7 +8220,7 @@ function TruckloaderTool(props) {
             return sorted;
           })().map(function(it, i) {
             var origIdx = orderItems.indexOf(it);
-            var rowBg = !it.inHillsMaster ? "#FEF2F2" : i % 2 === 0 ? "#fff" : "#FAFAFA";
+            var rowBg = !it.inHillsMaster ? "var(--tint-red,#FEF2F2)" : i % 2 === 0 ? "var(--panel,#fff)" : "var(--panel-2,#FAFAFA)";
             return <tr key={it.inventoryID + "-" + i}>
               <td style={Object.assign({}, S.td, { background: rowBg, fontFamily: "monospace", fontSize: 12, fontWeight: 600 })}>{it.inventoryID}</td>
               <td style={Object.assign({}, S.td, { background: rowBg, maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })} title={it.description}>{it.description}</td>
@@ -8258,7 +8267,7 @@ function TruckloaderTool(props) {
           <div style={{ fontSize: 14, color: "var(--text-2,#4B5563)", marginBottom: 8 }}>
             This will create <b>{truckGroups ? truckGroups.filter(function(t) { return !t.isError; }).length : 0} purchase order(s)</b> in Acumatica for vendor <b>Hill's (VID0024)</b> at warehouse <b>{warehouse}</b>.
           </div>
-          <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 8, padding: "10px 12px", marginBottom: 16 }}>
+          <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", background: "var(--tint-amber,#FEF3C7)", border: "1px solid #FCD34D", borderRadius: 8, padding: "10px 12px", marginBottom: 16 }}>
             All POs will be created with status <b>On Hold</b>. They will not release, print, or email Hill's until you manually click <b>Remove Hold</b> in Acumatica.
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -8294,7 +8303,7 @@ function TruckloaderTool(props) {
             </table>
             <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 8 }}>All POs are <b>On Hold</b>. Review in Acumatica before removing hold.</div>
           </div>}
-          {acuResult.failure && <div style={{ background: "#FEE2E2", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12, marginBottom: 12 }}>
+          {acuResult.failure && <div style={{ background: "var(--tint-red,#FEE2E2)", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12, marginBottom: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: "#991B1B", marginBottom: 4 }}>
               Failed on: {acuResult.failure.truckLabel} ({acuResult.failure.stage})
             </div>
@@ -8324,7 +8333,7 @@ function TruckloaderTool(props) {
               <pre style={{ background: "#FFF", padding: 8, borderRadius: 4, overflow: "auto", maxHeight: 200, marginTop: 4 }}>{acuResult.failure.rawBody}</pre>
             </details>}
           </div>}
-          {acuResult.error && <div style={{ background: "#FEE2E2", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12, marginBottom: 12, fontSize: 13, color: "#991B1B" }}>
+          {acuResult.error && <div style={{ background: "var(--tint-red,#FEE2E2)", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12, marginBottom: 12, fontSize: 13, color: "#991B1B" }}>
             {acuResult.error}
           </div>}
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -8416,11 +8425,11 @@ function TruckloaderTool(props) {
                   if (h === "On Hand" || h === "Days/Pal" || h === "Order Qty" || h === "Total Lbs") align = "right";
                   var sortable = h !== "";
                   var isSorted = fillSort && fillSort.col === h;
-                  return <th key={h} onClick={sortable ? function() { setFillSort(!isSorted ? { col: h, dir: "desc" } : fillSort.dir === "desc" ? { col: h, dir: "asc" } : null); } : undefined} style={Object.assign({}, S.th, { padding: "8px 6px", fontSize: 10, textAlign: align, cursor: sortable ? "pointer" : "default", userSelect: "none" }, h === "+Days" ? { color: "#A78BFA" } : {}, h === "= New DOH" ? { color: "#7C3AED", background: "#F5F3FF" } : {}, (h === "Pallets" || h === "Order Qty" || h === "Total Lbs" || h === "") ? { background: "#F0FDF4" } : {})}>{h}{isSorted ? (fillSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>;
+                  return <th key={h} onClick={sortable ? function() { setFillSort(!isSorted ? { col: h, dir: "desc" } : fillSort.dir === "desc" ? { col: h, dir: "asc" } : null); } : undefined} style={Object.assign({}, S.th, { padding: "8px 6px", fontSize: 10, textAlign: align, cursor: sortable ? "pointer" : "default", userSelect: "none" }, h === "+Days" ? { color: "#A78BFA" } : {}, h === "= New DOH" ? { color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)" } : {}, (h === "Pallets" || h === "Order Qty" || h === "Total Lbs" || h === "") ? { background: "var(--tint-green,#F0FDF4)" } : {})}>{h}{isSorted ? (fillSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>;
                 })}
               </tr></thead>
               <tbody>{sortedFillList().slice(0, 150).map(function(f, fi, arr) {
-                var urgBg = f.combined === 0 ? "#FEF2F2" : f.combined <= 14 ? "#FFF7ED" : f.combined <= 30 ? "#FFFBEB" : "#FFFFFF";
+                var urgBg = f.combined === 0 ? "var(--tint-red,#FEF2F2)" : f.combined <= 14 ? "var(--tint-amber,#FFF7ED)" : f.combined <= 30 ? "var(--tint-amber,#FFFBEB)" : "#FFFFFF";
                 var urgCol = f.combined === 0 ? "#DC2626" : f.combined <= 14 ? "#EA580C" : f.combined <= 30 ? "#CA8A04" : "#16A34A";
                 var c = fillCalc(f);
                 var dailySales = c.dailySales;
@@ -8437,7 +8446,7 @@ function TruckloaderTool(props) {
                   <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11, color: "var(--text-faint,#9CA3AF)" })}>{(dailySales > 0 && f.unitsPerPallet > 0) ? Math.round(f.unitsPerPallet / dailySales) : "—"}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, color: urgCol, padding: "6px 6px", fontSize: 11 })}>{f.combined}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 600, color: "#A78BFA" })}>{addDays == null ? "—" : "+" + addDays}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 700, color: "#7C3AED", background: "#F5F3FF" })}>{newDoh == null ? "—" : newDoh}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 700, color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)" })}>{newDoh == null ? "—" : newDoh}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", width: 44, padding: "4px 2px" })}><input type="number" min="1" value={curPals} onChange={function(e) { var u = Object.assign({}, fillPals); u[f.productCode] = Math.max(1, parseInt(e.target.value) || 1); setFillPals(u); }} style={Object.assign({}, S.inp, { width: 38, textAlign: "center", padding: "2px 2px", fontSize: 11 })} /></td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 12, fontWeight: 700, color: "#059669" })}>{f.unitsPerPallet > 0 ? (curPals * f.unitsPerPallet) : "—"}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11, fontWeight: 600 })}>{rowLbs > 0 ? rowLbs.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}</td>
@@ -9664,7 +9673,7 @@ function OOSTracker(props) {
     return { fuze: fuze, ggm: ggm, cgp: cgp, ct: ct, ph: ph };
   }
   function whStyle(d) {
-    var bg = d === "Brooklyn" ? "#EFF6FF" : d === "Ohio" ? "#ECFDF5" : d === "Hayward" ? "#FFF7ED" : d === "Dallas" ? "#ECFEFF" : d === "Long Island" ? "#EEF2FF" : d === "San Diego" ? "#FFF7ED" : d === "Firebird" ? "#F5F3FF" : d === "Kentucky" ? "#F5F3FF" : d === "Arizona" ? "#FDF2F8" : d === "Hills CA" ? "#FEF9C3" : d === "Hills NJ" ? "#E0F2FE" : d === "Hills FL" ? "#FFE4E6" : d === "Hills TX" ? "#CCFBF1" : "var(--border-soft,#F3F4F6)";
+    var bg = d === "Brooklyn" ? "var(--tint-blue,#EFF6FF)" : d === "Ohio" ? "var(--tint-green,#ECFDF5)" : d === "Hayward" ? "var(--tint-amber,#FFF7ED)" : d === "Dallas" ? "#ECFEFF" : d === "Long Island" ? "#EEF2FF" : d === "San Diego" ? "var(--tint-amber,#FFF7ED)" : d === "Firebird" ? "var(--tint-purple,#F5F3FF)" : d === "Kentucky" ? "var(--tint-purple,#F5F3FF)" : d === "Arizona" ? "#FDF2F8" : d === "Hills CA" ? "#FEF9C3" : d === "Hills NJ" ? "#E0F2FE" : d === "Hills FL" ? "#FFE4E6" : d === "Hills TX" ? "#CCFBF1" : "var(--border-soft,#F3F4F6)";
     var color = d === "Brooklyn" ? "#2563EB" : d === "Ohio" ? "#059669" : d === "Hayward" ? "#D97706" : d === "Dallas" ? "#0891B2" : d === "Long Island" ? "#6366F1" : d === "San Diego" ? "#F97316" : d === "Firebird" ? "#7C3AED" : d === "Kentucky" ? "#7C3AED" : d === "Arizona" ? "#DB2777" : d === "Hills CA" ? "#A16207" : d === "Hills NJ" ? "#0369A1" : d === "Hills FL" ? "#BE123C" : d === "Hills TX" ? "#0F766E" : "#6B7280";
     return { bg: bg, color: color };
   }
@@ -9907,11 +9916,11 @@ function OOSTracker(props) {
     return <div>
       <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 12 }}>Manufacturer Nos OOS in All Warehouses</div>
       <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-        <div style={Object.assign({}, S.statCard, { background: "#FEF2F2" })}><div style={{ fontSize: 11, color: "#C47070", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total OOS</div><div style={{ fontSize: 28, fontWeight: 500, color: "#EF4444", marginTop: 6 }}>{data.length}</div></div>
+        <div style={Object.assign({}, S.statCard, { background: "var(--tint-red,#FEF2F2)" })}><div style={{ fontSize: 11, color: "#C47070", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total OOS</div><div style={{ fontSize: 28, fontWeight: 500, color: "#EF4444", marginTop: 6 }}>{data.length}</div></div>
         {(function() {
           var total = totalsByVendor[(TAB_VENDOR_LABEL[tab] || "").toLowerCase()];
           var pct = total ? (data.length / total * 100) : null;
-          return <div style={Object.assign({}, S.statCard, { background: "#FFF7ED" })}><div style={{ fontSize: 11, color: "#B45309", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>% Mfr Nos OOS</div><div style={{ fontSize: 28, fontWeight: 500, color: "#EA580C", marginTop: 6 }}>{pct == null ? "—" : pct.toFixed(1) + "%"}</div><div style={{ fontSize: 11, color: "#9A6B3F", marginTop: 2 }}>{total ? (data.length + " / " + total) : "no total"}</div></div>;
+          return <div style={Object.assign({}, S.statCard, { background: "var(--tint-amber,#FFF7ED)" })}><div style={{ fontSize: 11, color: "#B45309", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>% Mfr Nos OOS</div><div style={{ fontSize: 28, fontWeight: 500, color: "#EA580C", marginTop: 6 }}>{pct == null ? "—" : pct.toFixed(1) + "%"}</div><div style={{ fontSize: 11, color: "#9A6B3F", marginTop: 2 }}>{total ? (data.length + " / " + total) : "no total"}</div></div>;
         })()}
         {warehouses.map(function(wh) { var ct = data.filter(function(r) { return (r._whs || []).indexOf(wh) >= 0; }).length; return <div key={wh} style={Object.assign({}, S.statCard, { background: "var(--panel-2,#F9FAFB)" })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{wh}</div><div style={{ fontSize: 28, fontWeight: 500, color: "var(--text-2,#374151)", marginTop: 6 }}>{ct}</div></div>; })}
       </div>
@@ -9947,13 +9956,13 @@ function OOSTracker(props) {
             var isOld = prevItems[tab + ":" + r.MANUFACTURER_NO];
             return <tr key={i}>
               <td style={S.td}><textarea value={permNotes[noteKey] !== undefined ? permNotes[noteKey] : ""} onChange={function(e) { updateNote(noteKey, "note", e.target.value); e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; }} placeholder="Add notes..." rows={1} style={Object.assign({}, S.inp, { padding: "5px 10px", fontSize: 12, resize: "none", overflow: "hidden", minHeight: 32, lineHeight: "1.4", display: "block", width: "100%" })} ref={function(el) { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }} /></td>
-              <td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { updateNote(noteKey, "sd", !isSD); }} style={{ width: 20, height: 20, borderRadius: 4, border: isSD ? "2px solid #E879F9" : "2px solid #D1D5DB", background: isSD ? "#E879F9" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s" }}>{isSD && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td>
-              <td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { updateNote(noteKey, "bo", !isBO); }} style={{ width: 20, height: 20, borderRadius: 4, border: isBO ? "2px solid #F97316" : "2px solid #D1D5DB", background: isBO ? "#F97316" : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s" }}>{isBO && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td>
-              <td style={Object.assign({}, S.td, { textAlign: "center" })}><span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 6, fontWeight: 600, background: isOld ? "#FFF7ED" : "#ECFDF5", color: isOld ? "#D97706" : "#059669" }}>{isOld ? "Old" : "New"}</span></td>
+              <td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { updateNote(noteKey, "sd", !isSD); }} style={{ width: 20, height: 20, borderRadius: 4, border: isSD ? "2px solid #E879F9" : "2px solid #D1D5DB", background: isSD ? "#E879F9" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s" }}>{isSD && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td>
+              <td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { updateNote(noteKey, "bo", !isBO); }} style={{ width: 20, height: 20, borderRadius: 4, border: isBO ? "2px solid #F97316" : "2px solid #D1D5DB", background: isBO ? "#F97316" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s" }}>{isBO && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td>
+              <td style={Object.assign({}, S.td, { textAlign: "center" })}><span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 6, fontWeight: 600, background: isOld ? "var(--tint-amber,#FFF7ED)" : "var(--tint-green,#ECFDF5)", color: isOld ? "#D97706" : "#059669" }}>{isOld ? "Old" : "New"}</span></td>
               <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NO}</td>
               <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NAME}</td>
               <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)", maxWidth: 300 })}>{r.PRODUCT_LINE_NAME}</td>
-              <td style={S.td}><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(r._vendors || []).map(function(v, vi) { return <span key={vi} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "#FEF2F2", color: "#B91C1C" }}>{v}</span>; })}</div></td>
+              <td style={S.td}><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(r._vendors || []).map(function(v, vi) { return <span key={vi} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "var(--tint-red,#FEF2F2)", color: "#B91C1C" }}>{v}</span>; })}</div></td>
               <td style={S.td}><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(r._whs || []).map(function(w, wi) { var st = whStyle(w); return <span key={wi} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: st.bg, color: st.color }}>{w}</span>; })}</div></td>
               <td style={S.td}>{(function() {
                 // Map OOS row's display warehouse to Acumatica warehouse codes
@@ -9973,9 +9982,9 @@ function OOSTracker(props) {
                 var allPending = pendingCount === matches.length;
                 var allReceived = pendingCount === 0;
                 var pillContent, pillBg, pillFg, dotBg;
-                if (allReceived) { pillContent = "Received"; pillBg = "#EFF6FF"; pillFg = "#2563EB"; dotBg = "#3B82F6"; }
-                else if (allPending) { pillContent = matches.length > 1 ? "On Order · " + matches.length + " POs" : "On Order"; pillBg = "#ECFDF5"; pillFg = "#059669"; dotBg = "#10B981"; }
-                else { pillContent = "On Order · " + pendingCount + " of " + matches.length; pillBg = "#ECFDF5"; pillFg = "#059669"; dotBg = "#10B981"; }
+                if (allReceived) { pillContent = "Received"; pillBg = "var(--tint-blue,#EFF6FF)"; pillFg = "#2563EB"; dotBg = "#3B82F6"; }
+                else if (allPending) { pillContent = matches.length > 1 ? "On Order · " + matches.length + " POs" : "On Order"; pillBg = "var(--tint-green,#ECFDF5)"; pillFg = "#059669"; dotBg = "#10B981"; }
+                else { pillContent = "On Order · " + pendingCount + " of " + matches.length; pillBg = "var(--tint-green,#ECFDF5)"; pillFg = "#059669"; dotBg = "#10B981"; }
                 return <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 220 }}>
                   <div style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, color: pillFg, background: pillBg, padding: "3px 8px", borderRadius: 999, width: "fit-content" }}>
                     <span style={{ width: 6, height: 6, borderRadius: "50%", background: dotBg }} />
@@ -9989,11 +9998,11 @@ function OOSTracker(props) {
                         <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: m.received ? "#9CA3AF" : "#1F2937", textDecoration: m.received ? "line-through" : "none" }}>{m.vendorRef || "—"}</span>
                         {m.po && <span style={{ fontFamily: "monospace", fontSize: 10, fontWeight: 500, color: "var(--text-faint,#9CA3AF)" }}>{m.po}</span>}
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                          {ordStr && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#4B5563", background: m.received ? "#F9FAFB" : "var(--border-soft,#F3F4F6)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                          {ordStr && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#4B5563", background: m.received ? "var(--panel-2,#F9FAFB)" : "var(--border-soft,#F3F4F6)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>
                             <span style={{ fontWeight: 600, opacity: 0.7 }}>Order Date</span>
                             <span style={{ fontWeight: 500 }}>{ordStr}</span>
                           </span>}
-                          {etaStr && <span title={m.etaSource ? "ETA source: " + m.etaSource : ""} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#9A3412", background: m.received ? "#F9FAFB" : "#FFEDD5", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap", cursor: m.etaSource ? "help" : "default" }}>
+                          {etaStr && <span title={m.etaSource ? "ETA source: " + m.etaSource : ""} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#9A3412", background: m.received ? "var(--panel-2,#F9FAFB)" : "#FFEDD5", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap", cursor: m.etaSource ? "help" : "default" }}>
                             <span style={{ fontWeight: 700, opacity: 0.85 }}>ETA</span>
                             <span style={{ fontWeight: 600 }}>{etaStr}</span>
                           </span>}
@@ -10080,7 +10089,7 @@ function OOSTracker(props) {
               <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NO}</td>
               <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{r.MANUFACTURER_NAME}</td>
               <td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)", maxWidth: 300 })}>{r.PRODUCT_LINE_NAME}</td>
-              <td style={S.td}><span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "#FEF2F2", color: "#B91C1C" }}>{r._vendor}</span></td>
+              <td style={S.td}><span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: "var(--tint-red,#FEF2F2)", color: "#B91C1C" }}>{r._vendor}</span></td>
               <td style={S.td}><span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: st.bg, color: st.color }}>{r._wh}</span></td>
               <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, color: "var(--text-muted,#6B7280)" })}>{r.VENDOR_SUPPLY_IDS}</td>
               <td style={S.td}>{r.SUPPLY_STATUS}</td>
@@ -10226,7 +10235,7 @@ function BackorderResolver(props) {
   }
 
   function statusBadge(st) {
-    var map = { "review": { bg: "#FEF3C7", fg: "#A16207", label: "In Review" }, "ordered": { bg: "#DBEAFE", fg: "#1D4ED8", label: "Ordered" }, "ignored": { bg: "var(--border-soft,#F3F4F6)", fg: "#6B7280", label: "Ignored" } };
+    var map = { "review": { bg: "var(--tint-amber,#FEF3C7)", fg: "#A16207", label: "In Review" }, "ordered": { bg: "#DBEAFE", fg: "#1D4ED8", label: "Ordered" }, "ignored": { bg: "var(--border-soft,#F3F4F6)", fg: "#6B7280", label: "Ignored" } };
     var m = map[st]; if (!m) return null;
     return <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, fontWeight: 600, background: m.bg, color: m.fg }}>{m.label}</span>;
   }
@@ -10234,8 +10243,8 @@ function BackorderResolver(props) {
   return <div>
     {/* Stat cards */}
     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 14, marginBottom: 20 }}>
-      <div style={Object.assign({}, S.statCard, { background: "#FEF2F2" })}><div style={{ fontSize: 11, color: "#B5736B", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total Backordered</div><div style={{ fontSize: 28, fontWeight: 500, color: "#DC2626", marginTop: 6 }}>{backTotal}</div></div>
-      <div style={Object.assign({}, S.statCard, { background: "#F0FDFA" })}><div style={{ fontSize: 11, color: "#6B9CA0", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Resolved (No Open PO)</div><div style={{ fontSize: 28, fontWeight: 500, color: "#0D9488", marginTop: 6 }}>{resolved.length}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-red,#FEF2F2)" })}><div style={{ fontSize: 11, color: "#B5736B", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Total Backordered</div><div style={{ fontSize: 28, fontWeight: 500, color: "#DC2626", marginTop: 6 }}>{backTotal}</div></div>
+      <div style={Object.assign({}, S.statCard, { background: "var(--tint-green,#F0FDFA)" })}><div style={{ fontSize: 11, color: "#6B9CA0", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>Resolved (No Open PO)</div><div style={{ fontSize: 28, fontWeight: 500, color: "#0D9488", marginTop: 6 }}>{resolved.length}</div></div>
     </div>
 
     {/* Toolbar */}
@@ -10247,7 +10256,7 @@ function BackorderResolver(props) {
       <CacheStatus lastFetchedAt={lastFetched} cacheHit={cacheHit} refreshing={loading} color={TOOL_COLOR} onRefresh={function() { fetchAll(true); }} />
     </div>
 
-    {err && <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#991B1B", padding: "10px 14px", borderRadius: 8, marginBottom: 12, fontSize: 13 }}>{err}</div>}
+    {err && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", color: "#991B1B", padding: "10px 14px", borderRadius: 8, marginBottom: 12, fontSize: 13 }}>{err}</div>}
 
     {/* Table */}
     {resolved.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 360px)" })}>
@@ -10400,7 +10409,7 @@ function VendorSettingsPage(props) {
                 <option value="Website Ordering">Website Ordering</option>
               </select>
             ) : (
-              ch ? <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 10, fontWeight: 600, background: ch === "Email" ? "#ECFDF5" : ch === "TrueCommerce EDI" ? "#EFF6FF" : "#FFF7ED", color: ch === "Email" ? "#059669" : ch === "TrueCommerce EDI" ? "#2563EB" : "#C2410C" }}>{ch}</span> : <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic" }}>not set</span>
+              ch ? <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 10, fontWeight: 600, background: ch === "Email" ? "var(--tint-green,#ECFDF5)" : ch === "TrueCommerce EDI" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: ch === "Email" ? "#059669" : ch === "TrueCommerce EDI" ? "#2563EB" : "#C2410C" }}>{ch}</span> : <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic" }}>not set</span>
             )}</td>
 
             <td style={Object.assign({}, S.td, { textAlign: "center" })}>{isEditing ? <div style={{ display: "flex", gap: 4, justifyContent: "center", alignItems: "center" }}>
@@ -10741,7 +10750,7 @@ function ReplenishUpdate(props) {
     <div>
       <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>Upload the Netstock <b>Reorder Points</b> export and the current <b>Stock Item Whse Replenish</b> export. The Hub joins them on Inventory ID + Warehouse, recalculates SS / ROP / Max, applies the include/exclude rules, and produces the <b>IN Update Whse Replenish</b> upload file plus summaries.</div>
 
-      <div onDragOver={function (e) { e.preventDefault(); setDrag(true); }} onDragLeave={function (e) { e.preventDefault(); setDrag(false); }} onDrop={function (e) { e.preventDefault(); setDrag(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadRp(f); }} style={Object.assign({}, S.card, drag ? { borderColor: "#7C3AED", borderStyle: "dashed", background: "#F5F3FF" } : {})}>
+      <div onDragOver={function (e) { e.preventDefault(); setDrag(true); }} onDragLeave={function (e) { e.preventDefault(); setDrag(false); }} onDrop={function (e) { e.preventDefault(); setDrag(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadRp(f); }} style={Object.assign({}, S.card, drag ? { borderColor: "#7C3AED", borderStyle: "dashed", background: "var(--tint-purple,#F5F3FF)" } : {})}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Reorder Points (Netstock)</div>
@@ -10754,7 +10763,7 @@ function ReplenishUpdate(props) {
         </div>
       </div>
 
-      <div onDragOver={function (e) { e.preventDefault(); setCdrag(true); }} onDragLeave={function (e) { e.preventDefault(); setCdrag(false); }} onDrop={function (e) { e.preventDefault(); setCdrag(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadCur(f); }} style={Object.assign({}, S.card, { marginTop: 12 }, cdrag ? { borderColor: "#7C3AED", borderStyle: "dashed", background: "#F5F3FF" } : {})}>
+      <div onDragOver={function (e) { e.preventDefault(); setCdrag(true); }} onDragLeave={function (e) { e.preventDefault(); setCdrag(false); }} onDrop={function (e) { e.preventDefault(); setCdrag(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadCur(f); }} style={Object.assign({}, S.card, { marginTop: 12 }, cdrag ? { borderColor: "#7C3AED", borderStyle: "dashed", background: "var(--tint-purple,#F5F3FF)" } : {})}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Current Settings (Stock Item Whse Replenish)</div>
@@ -10769,8 +10778,8 @@ function ReplenishUpdate(props) {
 
       <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", margin: "16px 0" }}>
         <button onClick={build} disabled={busy || !rpRows.length} style={Object.assign({}, S.btn(), (busy || !rpRows.length) ? { opacity: 0.6, cursor: "default" } : {})}>{busy ? <><Spinner color="#fff" size={14} /> Building...</> : "Build upload file"}</button>
-        <button onClick={function () { setInclAll(!inclAll); }} title="Include every matched item regardless of whether values went up or down" style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (inclAll ? "#C4B5FD" : "var(--border,#E5E7EB)"), background: inclAll ? "#F5F3FF" : "#fff", color: inclAll ? "#6D28D9" : "#6B7280" }}>{inclAll ? "✓ " : ""}Include all (ignore direction)</button>
-        <button onClick={function () { setGenOnly(!genOnly); }} title="Only include generic items (Inventory ID starts with Gen-). Click Build upload file again to apply." style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (genOnly ? "#C4B5FD" : "var(--border,#E5E7EB)"), background: genOnly ? "#F5F3FF" : "#fff", color: genOnly ? "#6D28D9" : "#6B7280" }}>{genOnly ? "✓ " : ""}Generics only</button>
+        <button onClick={function () { setInclAll(!inclAll); }} title="Include every matched item regardless of whether values went up or down" style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (inclAll ? "#C4B5FD" : "var(--border,#E5E7EB)"), background: inclAll ? "var(--tint-purple,#F5F3FF)" : "#fff", color: inclAll ? "#6D28D9" : "#6B7280" }}>{inclAll ? "✓ " : ""}Include all (ignore direction)</button>
+        <button onClick={function () { setGenOnly(!genOnly); }} title="Only include generic items (Inventory ID starts with Gen-). Click Build upload file again to apply." style={{ padding: "7px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid " + (genOnly ? "#C4B5FD" : "var(--border,#E5E7EB)"), background: genOnly ? "var(--tint-purple,#F5F3FF)" : "#fff", color: genOnly ? "#6D28D9" : "#6B7280" }}>{genOnly ? "✓ " : ""}Generics only</button>
         <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{curRows.length ? ("Current settings from " + curName + " (" + curRows.length + " rows).") : "Upload the Stock Item Whse Replenish export above for current ROP / Max."}</span>
       </div>
 
@@ -10781,14 +10790,14 @@ function ReplenishUpdate(props) {
         <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Outliers <b style={{ color: result.outliers.length ? "#B45309" : "#1F2937" }}>{fmt(result.outliers.length)}</b></span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
           <button onClick={exportMain} style={S.btn()}><IconDL /> Upload file ({result.included.length})</button>
-          {result.decrease.length ? <button onClick={exportDecrease} style={Object.assign({}, S.btn("ghost"), { background: "#F5F3FF", color: "#6D28D9", border: "1px solid #C4B5FD" })}><IconDL /> Decrease file ({result.decrease.length})</button> : null}
-          {(result.included.length || result.decrease.length) ? <button onClick={exportAll} title="Combine the upload and decrease rows into one file, as-is" style={Object.assign({}, S.btn("ghost"), { background: "#ECFDF5", color: "#047857", border: "1px solid #6EE7B7" })}><IconDL /> All upload file ({result.included.length + result.decrease.length})</button> : null}
+          {result.decrease.length ? <button onClick={exportDecrease} style={Object.assign({}, S.btn("ghost"), { background: "var(--tint-purple,#F5F3FF)", color: "#6D28D9", border: "1px solid #C4B5FD" })}><IconDL /> Decrease file ({result.decrease.length})</button> : null}
+          {(result.included.length || result.decrease.length) ? <button onClick={exportAll} title="Combine the upload and decrease rows into one file, as-is" style={Object.assign({}, S.btn("ghost"), { background: "var(--tint-green,#ECFDF5)", color: "#047857", border: "1px solid #6EE7B7" })}><IconDL /> All upload file ({result.included.length + result.decrease.length})</button> : null}
         </span>
       </div>}
 
-      {result && result.fieldMap && result.fieldMap.source === "file" && <div style={{ padding: "8px 14px", marginBottom: 16, background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 10, fontSize: 11, color: "#166534" }}>{"Current ROP / Max / Class read from the uploaded export (" + result.fieldMap.rows + " rows): " + (result.fieldMap.name || "")}</div>}
-      {result && result.fieldMap && result.fieldMap.source === "live" && (!result.fieldMap.rop || !result.fieldMap.max) && <div style={{ padding: "10px 14px", marginBottom: 16, background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 10, fontSize: 12, color: "#991B1B" }}>{"The live whse-replenish feed didn't return Reorder Point / Max (current values are 0). Fields it returned: " + (result.fieldMap.keys || []).join(", ") + ". Upload the Stock Item Whse Replenish export above and I'll read current values from that instead."}</div>}
-      {result && result.fieldMap && result.fieldMap.source === "live" && result.fieldMap.rop && result.fieldMap.max && <div style={{ padding: "8px 14px", marginBottom: 16, background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 10, fontSize: 11, color: "#166534" }}>{"Current values mapped from live feed fields — ROP: \"" + result.fieldMap.rop + "\", Max: \"" + result.fieldMap.max + "\"" + (result.fieldMap.cls ? ", Class: \"" + result.fieldMap.cls + "\"" : "")}</div>}
+      {result && result.fieldMap && result.fieldMap.source === "file" && <div style={{ padding: "8px 14px", marginBottom: 16, background: "var(--tint-green,#F0FDF4)", border: "1px solid #BBF7D0", borderRadius: 10, fontSize: 11, color: "#166534" }}>{"Current ROP / Max / Class read from the uploaded export (" + result.fieldMap.rows + " rows): " + (result.fieldMap.name || "")}</div>}
+      {result && result.fieldMap && result.fieldMap.source === "live" && (!result.fieldMap.rop || !result.fieldMap.max) && <div style={{ padding: "10px 14px", marginBottom: 16, background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 10, fontSize: 12, color: "#991B1B" }}>{"The live whse-replenish feed didn't return Reorder Point / Max (current values are 0). Fields it returned: " + (result.fieldMap.keys || []).join(", ") + ". Upload the Stock Item Whse Replenish export above and I'll read current values from that instead."}</div>}
+      {result && result.fieldMap && result.fieldMap.source === "live" && result.fieldMap.rop && result.fieldMap.max && <div style={{ padding: "8px 14px", marginBottom: 16, background: "var(--tint-green,#F0FDF4)", border: "1px solid #BBF7D0", borderRadius: 10, fontSize: 11, color: "#166534" }}>{"Current values mapped from live feed fields — ROP: \"" + result.fieldMap.rop + "\", Max: \"" + result.fieldMap.max + "\"" + (result.fieldMap.cls ? ", Class: \"" + result.fieldMap.cls + "\"" : "")}</div>}
 
       {result && summary && <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden" })}>
         <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>Change summary by warehouse</div>
@@ -10819,7 +10828,7 @@ function ReplenishUpdate(props) {
       </div>}
 
       {result && result.outliers.length > 0 && <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden", marginTop: 16, border: "1px solid #FCD34D" })}>
-        <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "#92400E", background: "#FFFBEB", borderBottom: "1px solid #FDE68A" }}>{"⚠ Outliers for review (" + result.outliers.length + ") — large increases; these are still in the upload file, just flagged"}</div>
+        <div style={{ padding: "10px 16px", fontWeight: 600, fontSize: 13, color: "#92400E", background: "var(--tint-amber,#FFFBEB)", borderBottom: "1px solid #FDE68A" }}>{"⚠ Outliers for review (" + result.outliers.length + ") — large increases; these are still in the upload file, just flagged"}</div>
         <div style={{ maxHeight: 320, overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>{["Inventory ID", "Whse", "Class", "ROP now", "ROP new", "ROP %", "Max now", "Max new", "Max %"].map(function (h, i) { return <th key={i} style={Object.assign({}, S.th, { textAlign: i < 3 ? "left" : "right" })}>{h}</th>; })}</tr></thead>
@@ -10848,7 +10857,7 @@ function ReplenishUpdate(props) {
             <thead><tr>{["Inventory ID", "Whse", "Class", "SS", "ROP now", "ROP new", "Max now", "Max new"].map(function (h, i) { return <th key={i} style={Object.assign({}, S.th, { textAlign: i < 3 ? "left" : "right" })}>{h}</th>; })}</tr></thead>
             <tbody>{result.included.map(function (r, i) {
               return <tr key={i}>
-                <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 12 })}>{r.id}{r.gen && <span style={{ marginLeft: 6, fontFamily: "inherit", fontSize: 9, fontWeight: 700, color: "#7C3AED", background: "#F5F3FF", borderRadius: 4, padding: "1px 5px" }}>9d ROP</span>}</td>
+                <td style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 12 })}>{r.id}{r.gen && <span style={{ marginLeft: 6, fontFamily: "inherit", fontSize: 9, fontWeight: 700, color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)", borderRadius: 4, padding: "1px 5px" }}>9d ROP</span>}</td>
                 <td style={S.td}>{r.wh}</td>
                 <td style={S.td}>{r.cls}</td>
                 <td style={Object.assign({}, S.td, { textAlign: "right" })}>{fmt(r.newSS)}</td>
@@ -10928,7 +10937,7 @@ function FcTextFilter(props) {
   var active = !!(val && val.text);
   function openMenu() { if (btnRef.current) { var r = btnRef.current.getBoundingClientRect(); setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, (typeof window !== "undefined" ? window.innerWidth : 1200) - 260)) }); } setOpen(true); }
   function update(nextMode, nextText) { if (!nextText) props.onChange(null); else props.onChange({ mode: nextMode, text: nextText }); }
-  var modeBtn = function (m, lbl) { var on = mode === m; return <button onClick={function () { update(m, text); }} style={{ flex: 1, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "6px 8px", borderRadius: 6 }}>{lbl}</button>; };
+  var modeBtn = function (m, lbl) { var on = mode === m; return <button onClick={function () { update(m, text); }} style={{ flex: 1, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "var(--input,#fff)", color: on ? "#fff" : "var(--text-muted,#6B7280)", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "6px 8px", borderRadius: 6 }}>{lbl}</button>; };
   return <th style={Object.assign({}, props.thStyle, props.align === "right" ? { textAlign: "right" } : {}, { whiteSpace: "nowrap", verticalAlign: "middle" })}>
     <span onClick={props.onSort} style={{ cursor: "pointer", userSelect: "none", verticalAlign: "middle" }}>{props.label}{props.sortActive ? (props.sortDir === "desc" ? " ▾" : " ▴") : ""}</span>
     <button ref={btnRef} onClick={function (e) { e.stopPropagation(); if (open) setOpen(false); else openMenu(); }} title="Filter" style={{ marginLeft: 6, verticalAlign: "middle", border: "none", background: active ? "#E0F2FE" : "transparent", cursor: "pointer", padding: 3, borderRadius: 5, color: active ? "#0284C7" : "#9CA3AF", lineHeight: 0 }}>
@@ -11646,8 +11655,8 @@ function ForecastingTool(props) {
   }, [tpFormatted, tpSort, tpActive]);
 
   var btnBlue = Object.assign({}, S.btn(), { border: "1px solid #0A8FCC" });
-  var btnSecondary = Object.assign({}, S.btn("ghost"), { background: "#F3F8FC", color: "#0B6FA8", border: "1px solid #C2DCEE" });
-  var PANEL_BG = "#EFF2F6", PANEL_BORDER = "#DBE2EA";
+  var btnSecondary = Object.assign({}, S.btn("ghost"), { background: "var(--tint-blue,#F3F8FC)", color: "#0B6FA8", border: "1px solid #C2DCEE" });
+  var PANEL_BG = "var(--panel-2,#EFF2F6)", PANEL_BORDER = "var(--border,#DBE2EA)";
 
   var lastMonthLabel = anchors.lastHist >= 0 ? String(headers[anchors.lastHist]).replace(/^hist:\s*/i, "") : "Last mo";
 
@@ -11738,7 +11747,7 @@ function ForecastingTool(props) {
 
     {tab === "forecast" && <div>
       {(!stats || !sefFileName) && <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
-        {!stats && <div onDragOver={function (e) { e.preventDefault(); setDragF(true); }} onDragLeave={function (e) { e.preventDefault(); setDragF(false); }} onDrop={function (e) { e.preventDefault(); setDragF(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadForecastFile(f); }} style={Object.assign({}, S.card, { flex: 1, minWidth: 320, marginBottom: 0 }, dragF ? { borderColor: "#0EA5E9", borderStyle: "dashed", background: "#F0F9FF" } : {})}>
+        {!stats && <div onDragOver={function (e) { e.preventDefault(); setDragF(true); }} onDragLeave={function (e) { e.preventDefault(); setDragF(false); }} onDrop={function (e) { e.preventDefault(); setDragF(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadForecastFile(f); }} style={Object.assign({}, S.card, { flex: 1, minWidth: 320, marginBottom: 0 }, dragF ? { borderColor: "#0EA5E9", borderStyle: "dashed", background: "var(--tint-sky,#F0F9FF)" } : {})}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Netstock forecast file</div>
@@ -11750,7 +11759,7 @@ function ForecastingTool(props) {
             </div>
           </div>
         </div>}
-        {!sefFileName && <div onDragOver={function (e) { e.preventDefault(); setDragS(true); }} onDragLeave={function (e) { e.preventDefault(); setDragS(false); }} onDrop={function (e) { e.preventDefault(); setDragS(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadSefFile(f); }} style={Object.assign({}, S.card, { flex: 1, minWidth: 320, marginBottom: 0 }, dragS ? { borderColor: "#0EA5E9", borderStyle: "dashed", background: "#F0F9FF" } : {})}>
+        {!sefFileName && <div onDragOver={function (e) { e.preventDefault(); setDragS(true); }} onDragLeave={function (e) { e.preventDefault(); setDragS(false); }} onDrop={function (e) { e.preventDefault(); setDragS(false); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadSefFile(f); }} style={Object.assign({}, S.card, { flex: 1, minWidth: 320, marginBottom: 0 }, dragS ? { borderColor: "#0EA5E9", borderStyle: "dashed", background: "var(--tint-sky,#F0F9FF)" } : {})}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>Sales exceeding forecast <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-faint,#9CA3AF)" }}>(optional)</span></div>
@@ -11788,7 +11797,7 @@ function ForecastingTool(props) {
           </div>
           <div style={{ flex: 1 }} />
           {sefCodes && sefCodes.length > 0 ? <div style={{ alignSelf: "flex-end" }}>
-            <button onClick={function () { setSefOnly(!sefOnly); }} title="When on, only items that appear in the uploaded sales-exceeding-forecast file are kept in the table and export. Matched on Product code." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (sefOnly ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: sefOnly ? "#F0F9FF" : "#fff", color: sefOnly ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
+            <button onClick={function () { setSefOnly(!sefOnly); }} title="When on, only items that appear in the uploaded sales-exceeding-forecast file are kept in the table and export. Matched on Product code." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (sefOnly ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: sefOnly ? "var(--tint-sky,#F0F9FF)" : "#fff", color: sefOnly ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
               <span style={{ width: 30, height: 16, borderRadius: 9, background: sefOnly ? "#0EA5E9" : "var(--text-faint,#D1D5DB)", position: "relative", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: sefOnly ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "var(--panel,#fff)", transition: "left 0.15s" }} /></span>
               Only items exceeding forecast
             </button>
@@ -11807,7 +11816,7 @@ function ForecastingTool(props) {
         <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Forecasted <b style={{ color: "#059669", fontVariantNumeric: "tabular-nums" }}>{fcFmt(filledCount)}</b></span>
         <span style={{ width: 1, height: 16, background: "var(--border,#E5E7EB)" }} />
         <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Strategy <b style={{ color: "var(--text,#1F2937)" }}>{globalMethod === "none" ? "None" : ((FC_METHODS.filter(function (x) { return x.id === globalMethod; })[0] || {}).short || globalMethod)}</b></span>
-        {(function () { var d = new Date(); var t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); var notToday = pullDate !== t; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted,#6B7280)", marginLeft: "auto" }} title="Date the Netstock forecast was last pulled — MTD run-rate divides by the days elapsed up to this date"><span>Netstock pulled</span><input type="date" value={pullDate} max={t} onChange={function (e) { setPullDate(e.target.value || t); }} style={{ fontSize: 12, padding: "3px 6px", borderRadius: 6, fontFamily: "inherit", color: notToday ? "#92400E" : "#1F2937", background: notToday ? "#FEF3C7" : "#fff", border: "1px solid " + (notToday ? "#FCD34D" : "var(--text-faint,#D1D5DB)") }} />{notToday ? <span style={{ fontSize: 10, color: "#92400E", fontWeight: 700 }}>not today</span> : null}</span>; })()}
+        {(function () { var d = new Date(); var t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); var notToday = pullDate !== t; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted,#6B7280)", marginLeft: "auto" }} title="Date the Netstock forecast was last pulled — MTD run-rate divides by the days elapsed up to this date"><span>Netstock pulled</span><input type="date" value={pullDate} max={t} onChange={function (e) { setPullDate(e.target.value || t); }} style={{ fontSize: 12, padding: "3px 6px", borderRadius: 6, fontFamily: "inherit", color: notToday ? "#92400E" : "#1F2937", background: notToday ? "var(--tint-amber,#FEF3C7)" : "var(--input,#fff)", border: "1px solid " + (notToday ? "#FCD34D" : "var(--text-faint,#D1D5DB)") }} />{notToday ? <span style={{ fontSize: 10, color: "#92400E", fontWeight: 700 }}>not today</span> : null}</span>; })()}
         <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Filling <b style={{ color: "var(--text,#1F2937)" }}>{targetCols.map(function (c) { var u = anchors.uploads.filter(function (x) { return x.idx === c; })[0]; return u ? u.label : ""; }).filter(Boolean).join(", ") || "-"}</b></span>
       </div>}
 
@@ -11826,13 +11835,13 @@ function ForecastingTool(props) {
             <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", position: "absolute", top: "100%", left: 0, marginTop: 4, whiteSpace: "nowrap" }}>1.10 = +10% (strategies B, F)</div>
           </div>}
           {strategyActive && <div style={{ alignSelf: "flex-end" }}>
-            <button onClick={function () { setDropBelowFinal(!dropBelowFinal); }} title="When on, any item whose computed value falls below that month's Netstock Final is removed entirely from the export (the whole row). Typed overrides are exempt." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (dropBelowFinal ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: dropBelowFinal ? "#F0F9FF" : "#fff", color: dropBelowFinal ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
+            <button onClick={function () { setDropBelowFinal(!dropBelowFinal); }} title="When on, any item whose computed value falls below that month's Netstock Final is removed entirely from the export (the whole row). Typed overrides are exempt." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (dropBelowFinal ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: dropBelowFinal ? "var(--tint-sky,#F0F9FF)" : "#fff", color: dropBelowFinal ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
               <span style={{ width: 30, height: 16, borderRadius: 9, background: dropBelowFinal ? "#0EA5E9" : "var(--text-faint,#D1D5DB)", position: "relative", transition: "background 0.15s", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: dropBelowFinal ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "var(--panel,#fff)", transition: "left 0.15s" }} /></span>
               Drop items below Netstock Final
             </button>
           </div>}
           {strategyActive && dropBelowFinal && <div style={{ alignSelf: "flex-end" }}>
-            <button onClick={function () { setHideDropped(!hideDropped); }} title="When on, rows dropped below Netstock Final are hidden from this table entirely (not just greyed out). Export behaviour is unchanged." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (hideDropped ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: hideDropped ? "#F0F9FF" : "#fff", color: hideDropped ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
+            <button onClick={function () { setHideDropped(!hideDropped); }} title="When on, rows dropped below Netstock Final are hidden from this table entirely (not just greyed out). Export behaviour is unchanged." style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid " + (hideDropped ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: hideDropped ? "var(--tint-sky,#F0F9FF)" : "#fff", color: hideDropped ? "#0369A1" : "#6B7280", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
               <span style={{ width: 30, height: 16, borderRadius: 9, background: hideDropped ? "#0EA5E9" : "var(--text-faint,#D1D5DB)", position: "relative", transition: "background 0.15s", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: hideDropped ? 16 : 2, width: 12, height: 12, borderRadius: "50%", background: "var(--panel,#fff)", transition: "left 0.15s" }} /></span>
               Hide dropped rows
             </button>
@@ -11892,15 +11901,15 @@ function ForecastingTool(props) {
                   <td title={descCol >= 0 ? String(row[descCol] || "") : ""} style={Object.assign({}, S.td, { maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })}>{descCol >= 0 ? row[descCol] : ""}</td>
                   {anchors.trail3.map(function (hi) { return <td key={hi} style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--text-muted,#6B7280)" })}>{fcFmt(row[hi])}</td>; })}
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums" })}>{fcFmt(row[anchors.mtd])}</td>
-                  <td style={Object.assign({}, S.td)}>{(function () { var tr = fcTrend(row); if (tr === "g") return <span title="Each of the last 3 months is higher than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#065F46", background: "#D1FAE5" }}>{"↑"} Growing</span>; if (tr === "d") return <span title="Each of the last 3 months is lower than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#6D28D9", background: "#EDE9FE" }}>{"↓"} Decreasing</span>; return <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"–"}</span>; })()}</td>
-                  <td style={Object.assign({}, S.td)}>{(function () { var cls = classCol >= 0 ? String(row[classCol] || "").trim().toUpperCase() : ""; if (!cls) return ""; var pal = { A: ["#065F46", "#D1FAE5"], B: ["#92400E", "#FEF3C7"], C: ["#475569", "#F1F5F9"] }[cls] || ["#475569", "#F1F5F9"]; return <span style={{ display: "inline-block", minWidth: 20, textAlign: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: pal[0], background: pal[1] }}>{cls}</span>; })()}</td>
+                  <td style={Object.assign({}, S.td)}>{(function () { var tr = fcTrend(row); if (tr === "g") return <span title="Each of the last 3 months is higher than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#065F46", background: "#D1FAE5" }}>{"↑"} Growing</span>; if (tr === "d") return <span title="Each of the last 3 months is lower than the previous" style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: "#6D28D9", background: "var(--tint-purple,#EDE9FE)" }}>{"↓"} Decreasing</span>; return <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"–"}</span>; })()}</td>
+                  <td style={Object.assign({}, S.td)}>{(function () { var cls = classCol >= 0 ? String(row[classCol] || "").trim().toUpperCase() : ""; if (!cls) return ""; var pal = { A: ["#065F46", "#D1FAE5"], B: ["#92400E", "var(--tint-amber,#FEF3C7)"], C: ["#475569", "#F1F5F9"] }[cls] || ["#475569", "#F1F5F9"]; return <span style={{ display: "inline-block", minWidth: 20, textAlign: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600, color: pal[0], background: pal[1] }}>{cls}</span>; })()}</td>
                   <td style={Object.assign({}, S.td)}>{(function () {
                     var pc = String(row[productCol] == null ? "" : row[productCol]).trim();
                     var s = sdInfo[pc], b = bkoInfo[pc];
                     if (!s && !b) return <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"–"}</span>;
                     var out = [];
-                    if (s) out.push(<span key="sd" title="Short-dating" style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, color: "#B91C1C", background: "#FEE2E2", whiteSpace: "nowrap" }}>{"SD" + (s.BestKnownDating ? " · " + s.BestKnownDating : "")}</span>);
-                    if (b) out.push(<span key="bo" title="Backorder" style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, color: "#92400E", background: "#FEF3C7", whiteSpace: "nowrap" }}>{"BO" + (b.RecoveryDate ? " · " + b.RecoveryDate : "")}</span>);
+                    if (s) out.push(<span key="sd" title="Short-dating" style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, color: "#B91C1C", background: "var(--tint-red,#FEE2E2)", whiteSpace: "nowrap" }}>{"SD" + (s.BestKnownDating ? " · " + s.BestKnownDating : "")}</span>);
+                    if (b) out.push(<span key="bo" title="Backorder" style={{ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, color: "#92400E", background: "var(--tint-amber,#FEF3C7)", whiteSpace: "nowrap" }}>{"BO" + (b.RecoveryDate ? " · " + b.RecoveryDate : "")}</span>);
                     return <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>{out}</span>;
                   })()}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums" })}>{anchors.final1 >= 0 ? fcFmt(row[anchors.final1]) : ""}</td>
@@ -11912,7 +11921,7 @@ function ForecastingTool(props) {
                         {FC_METHODS.map(function (m) { return <option key={m.id} value={m.id}>{m.id + " - " + m.short}</option>; })}
                         {(function () { var tr = fcTrend(row); return (tr === "g" || tr === "d"); })() ? <option value="G">G - 3-mo avg growth x last mo</option> : null}
                       </select>
-                      {(rowMethod[k] === "B" || rowMethod[k] === "F") ? <input type="number" step="0.05" min="0" value={rowGrowth[k] != null && rowGrowth[k] !== "" ? rowGrowth[k] : growth} onChange={function (e) { setRowG(k, e.target.value); }} title="Growth multiplier for this item (overrides the global rate)" style={{ width: 62, padding: "5px 6px", fontSize: 12, borderRadius: 6, border: "1px solid #C2DCEE", background: "#F3F8FC", color: "#0B6FA8", fontFamily: "inherit" }} /> : null}
+                      {(rowMethod[k] === "B" || rowMethod[k] === "F") ? <input type="number" step="0.05" min="0" value={rowGrowth[k] != null && rowGrowth[k] !== "" ? rowGrowth[k] : growth} onChange={function (e) { setRowG(k, e.target.value); }} title="Growth multiplier for this item (overrides the global rate)" style={{ width: 62, padding: "5px 6px", fontSize: 12, borderRadius: 6, border: "1px solid #C2DCEE", background: "var(--tint-blue,#F3F8FC)", color: "#0B6FA8", fontFamily: "inherit" }} /> : null}
                     </div>
                   </td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 500, color: pct == null ? "#9CA3AF" : (pct > 0 ? "#059669" : (pct < 0 ? "#DC2626" : "#6B7280")) })}>{pct == null ? "-" : (pct > 0 ? "+" : "") + pct.toFixed(0) + "%"}</td>
@@ -11925,7 +11934,7 @@ function ForecastingTool(props) {
                     var comp = computedForMonth(row, num);
                     var cellVal = overridden ? (man == null ? "" : man) : (comp == null ? "" : comp);
                     return <td key={c} style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 10px" })}>
-                      <input data-fc={ri + "-" + ci} value={cellVal} onChange={function (e) { setManualM(k, num, e.target.value); }} onKeyDown={function (e) { fcCellKey(e, ri, ci); }} placeholder={comp == null ? "-" : ""} style={{ width: 84, textAlign: "right", padding: "6px 8px", borderRadius: 8, fontSize: 13, fontVariantNumeric: "tabular-nums", border: "1px solid " + (isManual ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: isManual ? "#F0F9FF" : "#F9FAFB", color: "var(--text,#1F2937)", outline: "none" }} />
+                      <input data-fc={ri + "-" + ci} value={cellVal} onChange={function (e) { setManualM(k, num, e.target.value); }} onKeyDown={function (e) { fcCellKey(e, ri, ci); }} placeholder={comp == null ? "-" : ""} style={{ width: 84, textAlign: "right", padding: "6px 8px", borderRadius: 8, fontSize: 13, fontVariantNumeric: "tabular-nums", border: "1px solid " + (isManual ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: isManual ? "var(--tint-sky,#F0F9FF)" : "var(--panel-2,#F9FAFB)", color: "var(--text,#1F2937)", outline: "none" }} />
                     </td>;
                   })}
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, borderLeft: "1px solid #E5E7EB" })}>{(function () {
@@ -12170,24 +12179,38 @@ export default function Hub() {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }, [dark]);
   function toggleDark(e, next) {
-    if (typeof document !== "undefined" && document.body) {
-      var toDark = next;
-      // Liquid blob-wave wipe: a soft-edged blob grows from the toggle, its
-      // border-radius wobbling as it expands so the edge reads like a liquid wave.
-      var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
-      var oy = e && e.clientY != null ? e.clientY : 60;
-      var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy));
-      var D = reach * 2.5 + 160;        // final blob diameter (over-covers the screen)
-      var fill = toDark ? "#1A1D29" : "#F4F6FA";
-      var ov = document.createElement("div");
-      ov.style.cssText = "position:fixed;left:" + ox + "px;top:" + oy + "px;width:" + D + "px;height:" + D + "px;margin-left:" + (-D / 2) + "px;margin-top:" + (-D / 2) + "px;z-index:99999;pointer-events:none;background:radial-gradient(circle at 50% 50%," + fill + " 68%," + (toDark ? "#232735" : "#FFFFFF") + ");transform:scale(0);border-radius:42% 58% 55% 45% / 48% 44% 56% 52%;will-change:transform;animation:blobWave 0.72s cubic-bezier(0.5,0,0.2,1) forwards;filter:drop-shadow(0 0 24px " + fill + ")";
-      document.body.appendChild(ov);
-      // flip the theme mid-wave (once the blob covers most of the screen), then fade
-      setTimeout(function() { updatePrefs("darkMode", toDark); }, 360);
-      setTimeout(function() { ov.style.transition = "opacity 0.32s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); }, 340); }, 720);
-    } else {
-      updatePrefs("darkMode", next);
+    if (typeof document === "undefined" || !document.body || typeof window === "undefined" ||
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      updatePrefs("darkMode", next); return;
     }
+    var toDark = next;
+    var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
+    var oy = e && e.clientY != null ? e.clientY : 60;
+    var oldBase = toDark ? "#F4F6FA" : "#1A1D29";   // the theme we're leaving
+    var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 80;
+    // Flip the theme to the NEW one right away; then cover the screen with the OLD
+    // base color and grow an organic ink-blob HOLE in it, so the new theme is
+    // revealed THROUGH the blob as it spreads (it changes as the edge passes, it
+    // doesn't flip then load). The inky edge comes from an SVG turbulence mask.
+    updatePrefs("darkMode", toDark);
+    var fid = "blobmask" + Date.now();
+    var ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + oldBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
+    // the mask: white = overlay shows (old color), the growing black blob = hole
+    var svg = "<svg width='100%' height='100%' style='position:absolute;inset:0' preserveAspectRatio='none'><defs>" +
+      "<filter id='" + fid + "f' x='-30%' y='-30%' width='160%' height='160%'><feTurbulence type='fractalNoise' baseFrequency='0.009 0.013' numOctaves='2' seed='" + ((Math.random() * 100) | 0) + "' result='n'/>" +
+      "<feDisplacementMap in='SourceGraphic' in2='n' scale='55' xChannelSelector='R' yChannelSelector='G'/></filter>" +
+      "<mask id='" + fid + "'><rect width='100%' height='100%' fill='white'/>" +
+      "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
+      "<animate attributeName='r' from='0' to='" + reach + "' dur='0.8s' begin='0s' fill='freeze' calcMode='spline' keySplines='0.45 0 0.2 1' keyTimes='0;1'/>" +
+      "</circle></mask></defs></svg>";
+    var holder = document.createElement("div");
+    holder.style.cssText = "position:fixed;inset:0;z-index:99998;pointer-events:none";
+    holder.innerHTML = svg;
+    document.body.appendChild(holder);
+    document.body.appendChild(ov);
+    // the blob fully covers the screen by ~0.8s; fade the (now tiny) overlay out
+    setTimeout(function() { ov.style.transition = "opacity 0.25s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); holder.remove(); }, 280); }, 820);
   }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
@@ -12350,7 +12373,7 @@ export default function Hub() {
           <button onClick={login} disabled={loginLoading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "#3B82F6", color: "#fff", border: "none", borderRadius: 8, padding: "12px 16px", fontSize: 14, fontWeight: 600, cursor: loginLoading ? "wait" : "pointer", marginTop: 8, opacity: loginLoading ? 0.7 : 1 }}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying...</> : <><IconKey /> Sign In</>}</button>
         </div>
       </div>
-      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#FFFFFF", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--border,#E5E7EB)"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
+      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--panel,#FFFFFF)", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--border,#E5E7EB)"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
     </div>
   );
 
@@ -12375,6 +12398,7 @@ export default function Hub() {
   --text:#1F2937;--text-2:#374151;--text-muted:#6B7280;--text-faint:#9CA3AF;
   --th-bg:#F9FAFB;--row-hover:rgba(59,130,246,0.04);--shadow:rgba(0,0,0,0.06);
   --badge-success-bg:#ECFDF5;--badge-success-fg:#059669;--badge-danger-bg:#FEF2F2;--badge-danger-fg:#DC2626;--badge-warning-bg:#FFFBEB;--badge-warning-fg:#D97706;--badge-purple-bg:#F5F3FF;--badge-purple-fg:#7C3AED;--badge-blue-bg:#EFF6FF;--badge-blue-fg:#2563EB;--badge-exempt-bg:#EEF2FF;--badge-exempt-fg:#6366F1;--badge-default-bg:#F3F4F6;--badge-default-fg:#6B7280;
+  --tint-blue:#EEF4FF;--tint-green:#ECFDF5;--tint-amber:#FEF7EC;--tint-red:#FEF2F2;--tint-purple:#F5F3FF;--tint-sky:#F0F9FF;
 }
 html[data-theme="dark"]{
   --bg:#1A1D29;--panel:#232735;--panel-2:#2B3040;--raised:#2B3040;
@@ -12383,6 +12407,9 @@ html[data-theme="dark"]{
   --th-bg:#20242F;--row-hover:rgba(255,255,255,0.04);--shadow:rgba(0,0,0,0.4);
   --badge-success-bg:rgba(16,185,129,0.15);--badge-success-fg:#34D399;--badge-danger-bg:rgba(239,68,68,0.15);--badge-danger-fg:#F87171;--badge-warning-bg:rgba(217,119,6,0.18);--badge-warning-fg:#FBBF24;--badge-purple-bg:rgba(124,58,237,0.2);--badge-purple-fg:#A78BFA;--badge-blue-bg:rgba(37,99,235,0.2);--badge-blue-fg:#60A5FA;--badge-exempt-bg:rgba(99,102,241,0.2);--badge-exempt-fg:#A5B4FC;--badge-default-bg:rgba(255,255,255,0.08);--badge-default-fg:#9BA1B0;
   --arch-bg:radial-gradient(1200px 500px at 50% 30%,#232735,#1A1D29);
+  /* tinted-card fills: dark translucent versions so stat cards / info panels
+     read on the dark theme instead of glowing white */
+  --tint-blue:rgba(59,130,246,0.12);--tint-green:rgba(16,185,129,0.12);--tint-amber:rgba(217,119,6,0.14);--tint-red:rgba(239,68,68,0.12);--tint-purple:rgba(139,92,246,0.14);--tint-sky:rgba(14,165,233,0.12);
 }
 html[data-theme="dark"] .app-main{background:var(--bg)}
 html[data-theme="dark"] .app-main ::-webkit-scrollbar-track{background:#20242F}
@@ -12486,7 +12513,7 @@ select.morph-select:hover{border-color:#C7CBD1}
         </div>
       </div>
 
-      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "#FFFFFF", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--border,#E5E7EB)"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
+      {toast && <div style={{ position: "fixed", bottom: 24, right: 24, padding: "12px 20px", borderRadius: 10, fontSize: 13, fontWeight: 500, zIndex: 999, background: toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--panel,#FFFFFF)", color: toast.t === "success" || toast.t === "error" ? "#fff" : "#1F2937", border: "1px solid " + (toast.t === "success" ? "#059669" : toast.t === "error" ? "#DC2626" : "var(--border,#E5E7EB)"), boxShadow: "0 4px 20px rgba(44,40,37,0.12)", animation: "slideUp 0.3s ease" }}>{toast.m}</div>}
     </div>
   );
 }
