@@ -6665,30 +6665,57 @@ var HUB_ARCH_NODES = [
   { id: "c_disc", base: 18, layer: "auto", label: "discontinued crons", summary: "Caches discontinued data daily plus a weekly Friday refresh.", how: "discontinued-cache (daily 10:00), discontinued-weekly (Fri 13:00).", why: "Keeps the Discontinued tool fast and current.", gotcha: "" },
   { id: "c_recon", base: 18, layer: "auto", label: "po-recon + eod-clear", summary: "Nightly PO reconciliation, end-of-day lock clear, cache prewarm.", how: "po-recon (04:00), po-eod-clear (08:00), prewarm-cache (11:00).", why: "Keeps PO data reconciled and clears stale locks.", gotcha: "" },
 ];
+// Edge = [from, to, opt]. opt.w = this edge WRITES / pushes data (not just reads).
+// opt.note = a noteworthy interaction, shown in the detail panel.
+// Compiled by tracing every /api/* fetch and KV key in the real code to its tab.
 var HUB_ARCH_EDGES = [
-  // Tools \u2192 the systems and stores they actually reach
-  ["t_oos", "snowflake"], ["t_oos", "gsheets"], ["t_oos", "acumatica"], ["t_oos", "kv"],
-  ["t_truck", "acumatica"], ["t_truck", "google"], ["t_truck", "edi"], ["t_truck", "kv"], ["t_truck", "t_hillsmaster"],
-  ["t_trans", "acumatica"], ["t_trans", "edi"],
-  ["t_vendinv", "snowflake"], ["t_vendinv", "kv"],
-  ["t_cycle", "acumatica"], ["t_cycle", "snowflake"], ["t_cycle", "kv"],
-  ["t_short", "acumatica"], ["t_short", "gsheets"], ["t_short", "google"],
-  ["t_back", "acumatica"], ["t_back", "gsheets"], ["t_back", "google"],
-  ["t_backres", "acumatica"], ["t_backres", "gsheets"],
-  ["t_fuze", "acumatica"], ["t_fuze", "gsheets"],
-  ["t_ggm", "acumatica"], ["t_ggm", "gsheets"],
-  ["t_caretria", "acumatica"], ["t_caretria", "gsheets"],
+  // OOS Tracker
+  ["t_oos", "snowflake"], ["t_oos", "gsheets"], ["t_oos", "acumatica"], ["t_oos", "kv", { w: 1, note: "Persists OOS notes + miss-counts per item to KV." }],
+  // Hills Truckloader
+  ["t_truck", "acumatica"], ["t_truck", "edi", { w: 1, note: "Sends created POs to vendors over EDI (process-pos)." }],
+  ["t_truck", "google", { w: 1, note: "Creates a Gmail draft of the vendor order." }],
+  ["t_truck", "kv", { w: 1, note: "Reads/writes email overrides + netstock days-on-hand in KV." }],
+  ["t_truck", "t_hillsmaster", { note: "Reads Hills Master pallet data (shared 'hills-master' KV key) for the load math." }],
+  // Generic PO Translator
+  ["t_trans", "acumatica", { w: 1, note: "Creates / checks / deletes POs in Acumatica from the parsed file." }],
+  ["t_trans", "gsheets", { w: 1, note: "Writes receiving rows back to the tracker sheets (tracker-append) \u2014 and reads them to de-dupe." }],
+  ["t_trans", "kv"],
+  // Vendor Inventory
+  ["t_vendinv", "snowflake"], ["t_vendinv", "kv", { w: 1, note: "Writes the shared vendor-inventory cache (also used by Cycle Counting)." }],
+  // Cycle Counting
+  ["t_cycle", "acumatica", { w: 1, note: "Creates an inventory adjustment ON HOLD (never released)." }],
+  ["t_cycle", "snowflake"], ["t_cycle", "kv"],
+  // Short-Dating Tracker
+  ["t_short", "acumatica"], ["t_short", "gsheets", { w: 1, note: "Reads and appends rows to the tracker sheet (tracker-read/append)." }],
+  ["t_short", "google", { w: 1, note: "Creates a vendor Gmail draft (Clipper draft includes the Vendor Alt ID column)." }], ["t_short", "kv"],
+  // Backorder Tracker
+  ["t_back", "acumatica"], ["t_back", "gsheets", { w: 1, note: "Reads and appends rows to the tracker sheet." }],
+  ["t_back", "google", { w: 1, note: "Creates a vendor Gmail draft." }], ["t_back", "kv"],
+  // Backorder Resolver
+  ["t_backres", "acumatica"], ["t_backres", "snowflake"], ["t_backres", "kv"],
+  // Fuze / GGM / Caretria Trackers (read-only views)
+  ["t_fuze", "acumatica"], ["t_fuze", "gsheets"], ["t_fuze", "kv"],
+  ["t_ggm", "acumatica"], ["t_ggm", "gsheets"], ["t_ggm", "kv"],
+  ["t_caretria", "acumatica"], ["t_caretria", "gsheets"], ["t_caretria", "kv"],
+  // Discontinued / Forecasting
   ["t_disc", "acumatica"], ["t_disc", "kv"],
   ["t_forecast", "acumatica"],
-  ["t_hillsmaster", "kv"],
-  ["t_pawtree", "acumatica"],
-  ["t_porecon", "acumatica"], ["t_porecon", "kv"],
-  ["t_vsettings", "kv"],
+  // Hills Master (feeds the Truckloader)
+  ["t_hillsmaster", "kv", { w: 1, note: "Writes pallet data to the 'hills-master' KV key that the Truckloader reads live." }],
+  // Hills & Pawtree Tracker
+  ["t_pawtree", "acumatica"], ["t_pawtree", "google", { w: 1, note: "Creates a vendor Gmail draft." }], ["t_pawtree", "kv"],
+  // PO Reconciliation (includes the SFTP EDI PO export tool)
+  ["t_porecon", "acumatica", { w: 1, note: "Creates/processes POs and removes PO lines; uses the per-warehouse Acumatica lock." }],
+  ["t_porecon", "edi", { w: 1, note: "Releases TrueCommerce EDI POs and sends them (process-pos); auto-checks rows that sent." }],
+  ["t_porecon", "gsheets", { w: 1, note: "Appends receiving rows (Expected Arrival) to the tracker sheets." }],
+  ["t_porecon", "google", { w: 1, note: "Creates a vendor Gmail draft / sends emailed POs." }], ["t_porecon", "kv"],
+  // Vendor Settings
+  ["t_vsettings", "kv", { w: 1, note: "Reads/writes per-vendor settings other tabs consume." }],
   // Crons \u2192 what they touch
-  ["c_vendinv", "snowflake"], ["c_vendinv", "kv"],
-  ["c_backorder", "gsheets"], ["c_backorder", "slack"],
-  ["c_ooshist", "snowflake"], ["c_ooshist", "ooshist"], ["c_ooshist", "google"],
-  ["c_disc", "acumatica"], ["c_disc", "kv"], ["c_recon", "acumatica"], ["c_recon", "kv"],
+  ["c_vendinv", "snowflake"], ["c_vendinv", "kv", { w: 1 }],
+  ["c_backorder", "gsheets"], ["c_backorder", "slack", { w: 1, note: "Posts daily backorder status to the Slack channel." }],
+  ["c_ooshist", "snowflake"], ["c_ooshist", "ooshist", { w: 1, note: "Appends one daily OOS snapshot row." }], ["c_ooshist", "google", { w: 1 }],
+  ["c_disc", "acumatica"], ["c_disc", "kv", { w: 1 }], ["c_recon", "acumatica", { w: 1 }], ["c_recon", "kv", { w: 1 }],
   // Stores feed into Google
   ["gsheets", "google"], ["ooshist", "google"],
 ];
@@ -6708,6 +6735,19 @@ function HubArchitecture(props) {
     var a = {}; HUB_ARCH_NODES.forEach(function(n) { a[n.id] = {}; });
     HUB_ARCH_EDGES.forEach(function(e) { if (a[e[0]] && a[e[1]]) { a[e[0]][e[1]] = true; a[e[1]][e[0]] = true; } });
     return a;
+  }, []);
+  // per-node interaction info: which neighbours this node writes/pushes to, and
+  // the noteworthy-interaction text for each edge (so the panel can explain them).
+  var edgeInfo = useMemo(function() {
+    var w = {}, note = {};  // w[from][to]=1 ; note[a][b]=text
+    HUB_ARCH_NODES.forEach(function(n) { w[n.id] = {}; note[n.id] = {}; });
+    HUB_ARCH_EDGES.forEach(function(e) {
+      var o = e[2] || {};
+      if (!w[e[0]] || !w[e[1]]) return;
+      if (o.w) { w[e[0]][e[1]] = 1; }           // direction: from writes to "to"
+      if (o.note) { note[e[0]][e[1]] = o.note; note[e[1]][e[0]] = o.note; }
+    });
+    return { w: w, note: note };
   }, []);
 
   // keep latest sel/hover/q accessible inside the rAF loop without restarting it
@@ -6892,18 +6932,20 @@ function HubArchitecture(props) {
         if (!pa || !pb) continue;
         var active = focus && (ed[0] === focus || ed[1] === focus);
         var dimE = focus && !active;
+        var isWrite = ed[2] && ed[2].w;   // this edge pushes/writes data
         ctx.beginPath();
         ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y);
         if (active) {
           var col = HUB_ARCH_LC[nodeById[ed[0]].layer || "tool"].fill;
-          ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = col; ctx.lineWidth = isWrite ? 3.2 : 2.0; ctx.globalAlpha = isWrite ? 0.95 : 0.8;
           ctx.stroke();
-          // flowing dot
+          // flowing dot(s) \u2014 write edges get two, so a push reads differently from a read
           var tt = ((now / 900) % 1);
           var fx = pa.x + (pb.x - pa.x) * tt, fy = pa.y + (pb.y - pa.y) * tt;
-          ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(fx, fy, 3, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+          ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(fx, fy, isWrite ? 4 : 3, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+          if (isWrite) { var t2 = ((now / 900 + 0.5) % 1); ctx.beginPath(); ctx.arc(pa.x + (pb.x - pa.x) * t2, pa.y + (pb.y - pa.y) * t2, 4, 0, Math.PI * 2); ctx.fill(); }
         } else {
-          ctx.strokeStyle = "#CBD5E1"; ctx.lineWidth = 1; ctx.globalAlpha = dimE ? 0.05 : 0.28; ctx.stroke();
+          ctx.strokeStyle = isWrite ? "#94A3B8" : "#CBD5E1"; ctx.lineWidth = isWrite ? 1.6 : 1; ctx.globalAlpha = dimE ? 0.05 : (isWrite ? 0.38 : 0.26); ctx.stroke();
         }
         ctx.globalAlpha = 1;
       }
@@ -6982,7 +7024,7 @@ function HubArchitecture(props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
-        <p style={{ color: "#6B7280", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tools you click</b> sit in the center, and everything that supports and feeds them — API routes, data stores, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to push them around; hover one to light up what it connects to; click to pin it and read how it works.</p>
+        <p style={{ color: "#6B7280", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tabs you click</b> sit in the center, and everything that supports and feeds them — data stores, Google Sheets, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to nudge them; hover one to light up what it connects to; click to pin it and read how it works. <b>Thicker links with two moving dots</b> are writes / pushes (a tab sending data out), not just reads.</p>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search bubbles…" style={{ padding: "7px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, width: 220 }} />
           {sel && <button onClick={function() { setSel(null); setExpanded(false); }} style={{ padding: "7px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 12, background: "#fff", cursor: "pointer" }}>✕ Unpin</button>}
@@ -7007,13 +7049,28 @@ function HubArchitecture(props) {
                 </div>
                 <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.5, color: "#9CA3AF", marginBottom: 8, fontWeight: 600 }}>{selMeta.label}</div>
                 <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5, margin: "0 0 12px" }}>{selNode.summary}</p>
-                <div style={{ fontSize: 11, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Connects to</div>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Connects to <span style={{ fontWeight: 400, color: "#9CA3AF" }}>(↑ = writes / pushes)</span></div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
                   {connIds.map(function(id) {
                     var nn = nodeById[id]; if (!nn) return null;
-                    return <button key={id} onClick={function() { setSel(id); setExpanded(false); }} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 20, border: "1px solid " + HUB_ARCH_LC[nn.layer].fill, color: HUB_ARCH_LC[nn.layer].fill, background: "#fff", cursor: "pointer" }}>{nn.label.length > 22 ? nn.label.slice(0, 20) + "…" : nn.label}</button>;
+                    var writesTo = edgeInfo.w[sel] && edgeInfo.w[sel][id];
+                    var lbl = (writesTo ? "↑ " : "") + (nn.label.length > 20 ? nn.label.slice(0, 18) + "…" : nn.label);
+                    return <button key={id} onClick={function() { setSel(id); setExpanded(false); }} title={nn.label} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 20, border: "1px solid " + HUB_ARCH_LC[nn.layer].fill, color: HUB_ARCH_LC[nn.layer].fill, background: writesTo ? HUB_ARCH_LC[nn.layer].glow : "#fff", cursor: "pointer", fontWeight: writesTo ? 700 : 400 }}>{lbl}</button>;
                   })}
                 </div>
+                {(function() {
+                  var notes = connIds.map(function(id) { return edgeInfo.note[sel] && edgeInfo.note[sel][id] ? { id: id, text: edgeInfo.note[sel][id] } : null; }).filter(Boolean);
+                  if (!notes.length) return null;
+                  return <div style={{ marginBottom: 12 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Interactions</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {notes.map(function(n, i) {
+                        var nn = nodeById[n.id];
+                        return <div key={i} style={{ fontSize: 11.5, color: "#4B5563", lineHeight: 1.45, paddingLeft: 10, borderLeft: "2px solid " + (nn ? HUB_ARCH_LC[nn.layer].fill : "#E5E7EB") }}>{n.text}</div>;
+                      })}
+                    </div>
+                  </div>;
+                })()}
                 {(selNode.how || selNode.why || selNode.gotcha) && <button onClick={function() { setExpanded(!expanded); }} style={{ fontSize: 12, padding: "7px 10px", borderRadius: 8, border: "1px solid #E5E7EB", background: expanded ? "#F3F4F6" : "#fff", cursor: "pointer", width: "100%", fontWeight: 600, color: "#374151" }}>{expanded ? "− Hide the details" : "+ How it works / why / gotchas"}</button>}
                 {expanded && <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 10 }}>
                   {selNode.how && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#2563EB", marginBottom: 2 }}>HOW IT WORKS</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.how}</div></div>}
