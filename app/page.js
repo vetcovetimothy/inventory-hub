@@ -370,6 +370,7 @@ function IconCheck() { return <svg width="16" height="16" viewBox="0 0 24 24" fi
 function IconDL() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>; }
 function IconFilter() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>; }
 function IconKey() { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>; }
+function IconGear() { return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>; }
 function IconRefresh() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>; }
 function IconTrash() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>; }
 function IconLock() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>; }
@@ -426,7 +427,7 @@ function makeStyles(accent) {
       return Object.assign({}, base, { background: accent, color: "#fff" });
     },
     inp: { background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 14px", color: "#1F2937", fontSize: 13, outline: "none", width: "100%" },
-    sel: { background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 14px", color: "#1F2937", fontSize: 13, outline: "none" },
+    sel: { background: "#F9FAFB url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>\") no-repeat right 10px center", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 30px 9px 14px", color: "#1F2937", fontSize: 13, outline: "none", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none", transition: "border-color 0.18s ease, box-shadow 0.18s ease" },
     th: { padding: "10px 16px", textAlign: "left", background: "#F9FAFB", color: "#9CA3AF", fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "1px solid #E5E7EB", position: "sticky", top: 0, zIndex: 2 },
     td: { padding: "14px 16px", borderBottom: "1px solid #F3F4F6", color: "#374151", fontSize: 13 },
     badge: function(t) {
@@ -1880,7 +1881,7 @@ function WHT(props) {
                 return <tr key={vname} style={{ borderBottom: "1px solid #F3F4F6" }}>
                   <td style={{ padding: "8px 12px", color: "#1F2937" }}>{vname}</td>
                   <td style={{ padding: "8px 12px" }}>
-                    <select value={acuCategorize.pending[vname] || ""} onChange={function(ev) { var p = Object.assign({}, acuCategorize.pending); p[vname] = ev.target.value; setAcuCategorize(Object.assign({}, acuCategorize, { pending: p })); }} style={{ padding: "5px 8px", fontSize: 12, width: "100%", borderRadius: 6, border: "1px solid #D1D5DB" }}>
+                    <select className="morph-select" value={acuCategorize.pending[vname] || ""} onChange={function(ev) { var p = Object.assign({}, acuCategorize.pending); p[vname] = ev.target.value; setAcuCategorize(Object.assign({}, acuCategorize, { pending: p })); }} style={{ padding: "5px 8px", fontSize: 12, width: "100%", borderRadius: 6, border: "1px solid #D1D5DB" }}>
                       <option value="">— select —</option>
                       <option value="Email">Email</option>
                       <option value="TrueCommerce EDI">TrueCommerce EDI</option>
@@ -3360,7 +3361,7 @@ function CycleCountTool(props) {
             <span>No Vendor Inventory loaded yet. Hit <strong>Refresh (rebuild)</strong> above — or it'll refresh automatically when you Generate.</span>
           </div>}
           <div style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>Select warehouse:</div>
-          <select value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("cc-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
+          <select className="morph-select" value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("cc-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
             <option value="">{csvWarehouses.length ? "— Select —" : "Loading…"}</option>
             {csvWarehouses.filter(function(w) { return String(w).toUpperCase().indexOf("EXP_") !== 0; }).map(function(w) { return <option key={w} value={w}>{w} ({(csvWhCounts[w] || 0).toLocaleString()} rows)</option>; })}
           </select>
@@ -3477,7 +3478,7 @@ function CycleCountTool(props) {
             {hasDoh && <th style={Object.assign({}, S.th, { width: 60, textAlign: "center" })}>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
                 <span>Approve</span>
-                {flaggedRows.length > 0 && <input type="checkbox" checked={allApproved} ref={function(el) { if (el) el.indeterminate = someApproved; }} onChange={toggleApproveAll} title={allApproved ? "Uncheck all" : "Approve all flagged"} style={{ cursor: "pointer", width: 14, height: 14 }} />}
+                {flaggedRows.length > 0 && <input type="checkbox" className="hub-native" checked={allApproved} ref={function(el) { if (el) el.indeterminate = someApproved; }} onChange={toggleApproveAll} title={allApproved ? "Uncheck all" : "Approve all flagged"} style={{ cursor: "pointer", width: 14, height: 14 }} />}
               </div>
             </th>}
             {["Inventory ID", "Warehouse", "Location", "UOM", "NDC", "Reported Qty", "Stock Qty", "Adjustment Quantity"].map(function(h) { return <th key={h} style={S.th}>{h}</th>; })}
@@ -3499,7 +3500,7 @@ function CycleCountTool(props) {
             var dosDisplay = r.daysOfSupply == null ? "—" : (r.daysOfSupply > 0 ? "+" : "") + r.daysOfSupply.toFixed(1);
             var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "#374151");
             return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft }}>
-              {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "#D1D5DB" }}>{"—"}</span>}</td>}
+              {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "#D1D5DB" }}>{"—"}</span>}</td>}
               <td style={Object.assign({}, S.td, { color: r.inventoryId.startsWith("GEN-") ? "#059669" : r.inventoryId.startsWith("UNV-") ? "#2563EB" : "#374151" })}>{r.inventoryId}</td>
               <td style={S.td}>{r.warehouse}</td>
               <td style={S.td}>{r.location}</td>
@@ -6613,6 +6614,129 @@ function GGMTracker(props) {
 }
 
 /* ═══════ HOW-TO GUIDE ═══════ */
+/* ═══════ SETTINGS (unified page with sub-tabs) ═══════ */
+// Sub-tabs: Connections (Acumatica + Gmail), Vendor Settings (existing page),
+// App Preferences. Receives state + handlers from the main component as props.
+function SettingsPage(props) {
+  var S = useMemo(function() { return makeStyles("#6366F1"); }, []);
+  var _sub = useState("connections"), sub = _sub[0], setSub = _sub[1];
+
+  var cred = props.cred, setCred = props.setCred, ok = props.ok, gmail = props.gmail;
+  var login = props.login, logout = props.logout, loginLoading = props.loginLoading;
+  var connectGmail = props.connectGmail, disconnectGmail = props.disconnectGmail;
+  var prefs = props.prefs, updatePrefs = props.updatePrefs;
+
+  var TABS = [
+    { id: "connections", label: "Connections" },
+    { id: "vendor", label: "Vendor Settings" },
+    { id: "prefs", label: "App Preferences" },
+  ];
+
+  function tabBtn(t) {
+    var active = sub === t.id;
+    return <button key={t.id} onClick={function() { setSub(t.id); }} style={{
+      padding: "8px 16px", border: "none", borderRadius: 9, fontSize: 13, cursor: "pointer",
+      fontWeight: active ? 600 : 500, color: active ? "#fff" : "#6B7280",
+      background: active ? "#6366F1" : "#F3F4F6", transition: "background 0.18s, color 0.18s",
+    }}>{t.label}</button>;
+  }
+
+  // ---- Connections sub-tab ----
+  function connectionsPane() {
+    var card = { background: "#fff", border: "1px solid #EEF0F3", borderRadius: 14, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" };
+    var pill = function(good, text) { return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: good ? "#059669" : "#DC2626", background: good ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.08)", padding: "4px 10px", borderRadius: 999 }}><span style={{ width: 7, height: 7, borderRadius: 7, background: good ? "#10B981" : "#EF4444", display: "inline-block" }} />{text}</span>; };
+    var inBtn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "#6366F1", color: "#fff", border: "none", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer" };
+    var ghostBtn = { background: "#fff", color: "#374151", border: "1px solid #E5E7EB", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 500, cursor: "pointer" };
+    return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16, maxWidth: 820 }}>
+      {/* Acumatica */}
+      <div style={card}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "#111827" }}><IconKey /> Acumatica</div>
+          {pill(ok, ok ? "Connected" : "Not connected")}
+        </div>
+        <p style={{ fontSize: 12.5, color: "#6B7280", margin: "0 0 14px", lineHeight: 1.5 }}>Your Acumatica login, shared across every tool in the hub. Read-only to Acumatica except where a tool explicitly creates a PO or an on-hold adjustment.</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div>
+            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 600, display: "block", marginBottom: 4 }}>Username</label>
+            <input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" />
+          </div>
+          <div>
+            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 600, display: "block", marginBottom: 4 }}>Password</label>
+            <input type="password" style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" />
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+            <button onClick={login} disabled={loginLoading} style={Object.assign({}, inBtn, { opacity: loginLoading ? 0.7 : 1, cursor: loginLoading ? "wait" : "pointer" })}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying…</> : (ok ? "Update login" : "Connect")}</button>
+            {ok && <button onClick={logout} style={ghostBtn}>Log out</button>}
+          </div>
+          {ok && cred.username && <div style={{ fontSize: 11.5, color: "#9CA3AF" }}>Signed in as {cred.username}</div>}
+        </div>
+      </div>
+      {/* Gmail */}
+      <div style={card}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "#111827" }}><IconGmail /> Gmail</div>
+          {pill(!!gmail, gmail ? "Connected" : "Not connected")}
+        </div>
+        <p style={{ fontSize: 12.5, color: "#6B7280", margin: "0 0 14px", lineHeight: 1.5 }}>Used only to create vendor email <b>drafts</b> for your review — the hub never sends mail on its own.</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={connectGmail} style={inBtn}><IconGmail /> {gmail ? "Reconnect" : "Connect Gmail"}</button>
+          {gmail && <button onClick={disconnectGmail} style={ghostBtn}>Disconnect</button>}
+        </div>
+        {gmail && gmail.email && <div style={{ fontSize: 11.5, color: "#9CA3AF", marginTop: 10 }}>Connected as {gmail.email}</div>}
+      </div>
+    </div>;
+  }
+
+  // ---- App Preferences sub-tab ----
+  function prefRow(key, title, desc) {
+    var on = !!(prefs && prefs[key]);
+    return <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid #F1F2F4" }}>
+      <div style={{ maxWidth: 480 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: "#111827" }}>{title}</div>
+        <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2, lineHeight: 1.45 }}>{desc}</div>
+      </div>
+      <button onClick={function() { updatePrefs(key, !on); }} role="switch" aria-checked={on} style={{
+        flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
+        background: on ? "#6366F1" : "#D1D5DB", transition: "background 0.22s ease", padding: 0,
+      }}>
+        <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: on ? "translateX(18px)" : "translateX(0)" }} />
+      </button>
+    </div>;
+  }
+  function prefsPane() {
+    var landing = (prefs && prefs.landingPage) || "last";
+    return <div style={{ maxWidth: 680 }}>
+      <div style={{ background: "#fff", border: "1px solid #EEF0F3", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+        {prefRow("collapseSections", "Start with sidebar sections collapsed", "Open the hub with the sidebar groups folded up, so the nav stays short until you expand a group.")}
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0" }}>
+          <div style={{ maxWidth: 420 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: "#111827" }}>Landing tab</div>
+            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2, lineHeight: 1.45 }}>Which page the hub opens to when you first load it.</div>
+          </div>
+          <select className="morph-select" value={landing} onChange={function(e) { updatePrefs("landingPage", e.target.value); }} style={{ flexShrink: 0 }}>
+            <option value="last">Last page I was on</option>
+            <option value="oos-tracker">OOS Tracker</option>
+            <option value="truckloader">Hills Truckloader</option>
+            <option value="po-import">Generic PO Translator</option>
+            <option value="vendor-inventory">Vendor Inventory</option>
+          </select>
+        </div>
+      </div>
+      <p style={{ fontSize: 11.5, color: "#9CA3AF", marginTop: 12 }}>Preferences are saved to this browser.</p>
+    </div>;
+  }
+
+  return <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{TABS.map(tabBtn)}</div>
+    <div>
+      {sub === "connections" && connectionsPane()}
+      {sub === "vendor" && <VendorSettingsPage contacts={props.contacts} updateContacts={props.updateContacts} channels={props.channels} updateChannels={props.updateChannels} shipRules={props.shipRules} updateShipRules={props.updateShipRules} toast={props.toast} />}
+      {sub === "prefs" && prefsPane()}
+    </div>
+  </div>;
+}
+
+
 /* ═══════ HUB ARCHITECTURE (living force-directed bubble map) ═══════ */
 // Canvas physics sim. Tools sit in the heavy center; everything that supports
 // them (routes, stores, external systems, crons) orbits around the outside and
@@ -7084,265 +7208,6 @@ function HubArchitecture(props) {
   );
 }
 
-function HowToGuide(props) {
-  var toast = props.toast;
-  var TOOL_COLOR = "#6B7280";
-  var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
-  var _open = useState(null), openSection = _open[0], setOpen = _open[1];
-
-  function toggle(id) { setOpen(openSection === id ? null : id); }
-
-  function Section(p) {
-    var isOpen = openSection === p.id;
-    return <div style={Object.assign({}, S.card, { padding: 0, overflow: "hidden", marginBottom: 12 })}>
-      <div onClick={function() { toggle(p.id); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", cursor: "pointer", background: isOpen ? "var(--color-background-secondary)" : "transparent" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 8, height: 8, borderRadius: "50%", background: p.color, flexShrink: 0 }} />
-          <span style={{ fontSize: 15, fontWeight: 500, color: "var(--color-text-primary)" }}>{p.title}</span>
-        </div>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-secondary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transition: "transform 0.2s", transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}><polyline points="6 9 12 15 18 9" /></svg>
-      </div>
-      {isOpen && <div style={{ padding: "0 20px 20px", fontSize: 13, color: "var(--color-text-secondary)", lineHeight: 1.7 }}>{p.children}</div>}
-    </div>;
-  }
-
-  function Step(p) {
-    return <div style={{ display: "flex", gap: 10, margin: "10px 0" }}>
-      <div style={{ width: 22, height: 22, borderRadius: "50%", background: p.color || "#E5E7EB", color: p.color ? "#fff" : "#6B7280", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 600, flexShrink: 0, marginTop: 1 }}>{p.n}</div>
-      <div style={{ fontSize: 13, color: "var(--color-text-primary)", lineHeight: 1.6 }}>{p.children}</div>
-    </div>;
-  }
-
-  function Note(p) {
-    return <div style={{ background: "var(--color-background-secondary)", borderRadius: 8, padding: "10px 14px", margin: "10px 0", fontSize: 12, color: "var(--color-text-secondary)", lineHeight: 1.6 }}>{p.children}</div>;
-  }
-
-  function TruckloaderWalkthrough() {
-    var _wt = useState(0), wtStep = _wt[0], setWtStep = _wt[1];
-    var wtS = { card: { background: "var(--color-background-secondary)", borderRadius: 8, padding: 12, margin: "8px 0" }, label: { fontSize: 10, color: "var(--color-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.5px", fontWeight: 500, marginBottom: 6 }, formula: { background: "var(--color-background-primary)", borderRadius: 8, padding: "12px 16px", margin: "8px 0", fontFamily: "var(--font-mono, monospace)", fontSize: 12, color: "var(--color-text-primary)", lineHeight: 1.8, border: "0.5px solid var(--color-border-tertiary)" }, tbl: { width: "100%", borderCollapse: "collapse", fontSize: 11, margin: "6px 0" }, th: { padding: "5px 8px", textAlign: "left", background: "var(--color-background-secondary)", color: "var(--color-text-secondary)", fontWeight: 500, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.3px", borderBottom: "0.5px solid var(--color-border-tertiary)" }, td: { padding: "5px 8px", borderBottom: "0.5px solid var(--color-border-tertiary)", color: "var(--color-text-primary)", fontSize: 11 }, badge: function(bg, color, text) { return <span style={{ background: bg, color: color, padding: "2px 8px", borderRadius: 5, fontSize: 10, fontWeight: 500 }}>{text}</span>; } };
-
-    var wtTabs = [
-      { t: "Data sources", c: function() { return <div>
-        <div style={wtS.card}><div style={wtS.label}>Three systems feed the truckloader</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <div style={{ flex: 1, minWidth: 140, background: "#E1F5EE", borderRadius: 8, padding: "8px 10px", border: "0.5px solid #0F6E56" }}><div style={{ fontSize: 12, fontWeight: 500, color: "#085041" }}>Acumatica (live)</div><div style={{ fontSize: 11, color: "#0F6E56", marginTop: 3 }}>Replenishment needs GI: what items are below reorder point, qty available, qty on PO, max qty. Also Whse Replenish for replenishment classes (A/B/C).</div></div>
-            <div style={{ flex: 1, minWidth: 140, background: "#FAEEDA", borderRadius: 8, padding: "8px 10px", border: "0.5px solid #854F0B" }}><div style={{ fontSize: 12, fontWeight: 500, color: "#633806" }}>Hills Master (upload)</div><div style={{ fontSize: 11, color: "#854F0B", marginTop: 3 }}>Manufacturer spreadsheet with pallet weights, cases per pallet. Uploaded once, stored in cloud (KV). Re-upload only when Hill's sends a new version.</div></div>
-            <div style={{ flex: 1, minWidth: 140, background: "#FAECE7", borderRadius: 8, padding: "8px 10px", border: "0.5px solid #993C1D" }}><div style={{ fontSize: 12, fontWeight: 500, color: "#712B13" }}>Netstock DOH (upload)</div><div style={{ fontSize: 11, color: "#993C1D", marginTop: 3 }}>Days on hand, sales velocity, on-hand quantities. Used only for fill suggestions. Uploaded each session, not stored.</div></div>
-          </div>
-        </div></div>; }
-      },
-      { t: "The GI query", c: function() { return <div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 8 }}>A custom query in Acumatica that joins three database tables:</div>
-        <div style={{ background: "var(--color-background-primary)", borderRadius: 8, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
-          <table style={wtS.tbl}><thead><tr><th style={wtS.th}>Table</th><th style={wtS.th}>What it holds</th><th style={wtS.th}>Key fields</th></tr></thead>
-          <tbody>
-            <tr><td style={wtS.td}>INItemSite</td><td style={wtS.td}>Per-warehouse item settings</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>MinQty (reorder pt), MaxQty, SafetyStock</td></tr>
-            <tr><td style={wtS.td}>INSiteStatus</td><td style={wtS.td}>Live inventory levels</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>QtyAvail, QtyPOOrders, QtySOBooked</td></tr>
-            <tr><td style={wtS.td}>InventoryItem</td><td style={wtS.td}>Item master</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>InventoryCD, Description, ItemStatus</td></tr>
-          </tbody></table>
-        </div>
-        <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>(</span> QtyAvail <span style={{ color: "#534AB7", fontWeight: 500 }}>{"≤"}</span> MinQty <span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> MinQty <span style={{ color: "#534AB7", fontWeight: 500 }}>{">"}</span> 0 <span style={{ color: "#534AB7", fontWeight: 500 }}>)</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> ItemStatus <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>Active</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>AND</span> SiteID <span style={{ color: "#534AB7", fontWeight: 500 }}>=</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>HILL-CP-CA</span></div>
-        <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>Returns ~66 items below reorder point. Exposed via OData so the website can call it as an API.</div>
-      </div>; }
-      },
-      { t: "Client filter", c: function() { return <div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 8 }}>The GI returns all items below reorder, but Prepare Replenishment also factors in stock on PO. The website applies this filter:</div>
-        <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>Show item if:</span> QtyAvail <span style={{ color: "#534AB7", fontWeight: 500 }}>+</span> OnPO <span style={{ color: "#534AB7", fontWeight: 500 }}>{"≤"}</span> ReorderPoint</div>
-        <div style={{ background: "var(--color-background-primary)", borderRadius: 8, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
-          <table style={wtS.tbl}><thead><tr><th style={wtS.th}>Item</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>Qty avail</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>On PO</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>Projected</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>Reorder pt</th><th style={wtS.th}>Show?</th></tr></thead>
-          <tbody>
-            <tr><td style={Object.assign({}, wtS.td, { fontFamily: "monospace" })}>8694</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>190</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>288</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>478</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>502</td><td style={Object.assign({}, wtS.td, { color: "#059669", fontWeight: 500 })}>Yes (478 {"≤"} 502)</td></tr>
-            <tr><td style={Object.assign({}, wtS.td, { fontFamily: "monospace" })}>10013</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>254</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>520</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>774</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>459</td><td style={Object.assign({}, wtS.td, { color: "#DC2626", fontWeight: 500 })}>No (774 {">"} 459)</td></tr>
-          </tbody></table>
-        </div>
-        <div style={{ fontSize: 11, color: "var(--color-text-secondary)", marginTop: 6 }}>This reduces ~66 GI items to ~37 that genuinely need ordering, matching Prepare Replenishment exactly.</div>
-      </div>; }
-      },
-      { t: "Order calc", c: function() { return <div>
-        <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>Case need</span> = MaxQty <span style={{ color: "#534AB7", fontWeight: 500 }}>-</span> QtyAvail <span style={{ color: "#534AB7", fontWeight: 500 }}>-</span> OnPO<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Pallets</span> = <span style={{ color: "#534AB7", fontWeight: 500 }}>ceil(</span> CaseNeed <span style={{ color: "#534AB7", fontWeight: 500 }}>/</span> CasesPerPallet <span style={{ color: "#534AB7", fontWeight: 500 }}>)</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Order qty</span> = Pallets <span style={{ color: "#534AB7", fontWeight: 500 }}>{"×"}</span> CasesPerPallet<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Total lbs</span> = Pallets <span style={{ color: "#534AB7", fontWeight: 500 }}>{"×"}</span> PalletWeight</div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6 }}>Worked example for item 8694 at HILL-CP-CA:</div>
-        <div style={{ background: "var(--color-background-primary)", borderRadius: 8, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
-          <table style={wtS.tbl}><thead><tr><th style={wtS.th}>Field</th><th style={wtS.th}>Source</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>Value</th></tr></thead>
-          <tbody>
-            <tr><td style={wtS.td}>Max qty</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>Acumatica GI</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>994</td></tr>
-            <tr><td style={wtS.td}>Qty available</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>Acumatica GI</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>190</td></tr>
-            <tr><td style={wtS.td}>On PO</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>Acumatica GI</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>228</td></tr>
-            <tr><td style={wtS.td}>Case need</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>994 - 190 - 228</td><td style={Object.assign({}, wtS.td, { textAlign: "right", color: "#D97706", fontWeight: 500 })}>576</td></tr>
-            <tr><td style={wtS.td}>Cases/pallet</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>Hills Master</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>96</td></tr>
-            <tr><td style={wtS.td}>Pallets</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>ceil(576 / 96)</td><td style={Object.assign({}, wtS.td, { textAlign: "right", color: "#D97706", fontWeight: 500 })}>6</td></tr>
-            <tr><td style={wtS.td}>Order qty</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>6 {"×"} 96</td><td style={Object.assign({}, wtS.td, { textAlign: "right", color: "#059669", fontWeight: 600 })}>576</td></tr>
-            <tr><td style={wtS.td}>Total lbs</td><td style={Object.assign({}, wtS.td, { fontFamily: "monospace", fontSize: 10 })}>6 {"×"} 866.9</td><td style={Object.assign({}, wtS.td, { textAlign: "right", color: "#059669", fontWeight: 600 })}>5,201</td></tr>
-          </tbody></table>
-        </div>
-      </div>; }
-      },
-      { t: "Truck optimizer", c: function() { return <div>
-        <div style={wtS.formula}>1. Sort all items by weight, <span style={{ color: "#534AB7", fontWeight: 500 }}>heaviest first</span><br />2. For each item, find the truck with <span style={{ color: "#534AB7", fontWeight: 500 }}>least remaining space</span> that fits<br />3. If no truck fits, <span style={{ color: "#534AB7", fontWeight: 500 }}>open a new truck</span><br />4. If item exceeds 42,500 lbs, <span style={{ color: "#534AB7", fontWeight: 500 }}>split by pallet</span> across two trucks</div>
-        <div style={{ margin: "10px 0" }}>
-          {[{ label: "Truck 1", pct: 92, lbs: "39,100", color: "#059669" }, { label: "Truck 2", pct: 85, lbs: "36,200", color: "#059669" }, { label: "Truck 3", pct: 21, lbs: "9,100", color: "#D97706" }].map(function(t) {
-            return <div key={t.label} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
-              <span style={{ fontSize: 11, color: "var(--color-text-secondary)", minWidth: 50 }}>{t.label}</span>
-              <div style={{ flex: 1, height: 14, background: "var(--color-background-primary)", borderRadius: 3, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}><div style={{ height: "100%", width: t.pct + "%", background: t.color, borderRadius: 3 }} /></div>
-              <span style={{ fontSize: 10, fontWeight: 500, color: t.color, minWidth: 64, textAlign: "right" }}>{t.lbs} lbs</span>
-            </div>;
-          })}
-        </div>
-        <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>Trucks under 35,000 lbs (amber) are flagged for fill suggestions.</div>
-      </div>; }
-      },
-      { t: "Fill suggestions", c: function() { return <div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 8 }}>Cross-references two data sources to find good candidates for underfilled trucks:</div>
-        <div style={wtS.formula}>Start with all Netstock items for the warehouse<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>{"→"}</span> Remove items already on the order<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>{"→"}</span> Remove items not in Acumatica Replen Class A/B/C<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>{"→"}</span> Remove pawTree items<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>{"→"}</span> Sort by DOH + DOO ascending<br /><span style={{ color: "#D85A30", fontWeight: 500 }}>{"≈"} 130 candidates</span></div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 4, fontWeight: 500 }}>Key columns:</div>
-        <div style={{ background: "var(--color-background-primary)", borderRadius: 8, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
-          <table style={wtS.tbl}><thead><tr><th style={wtS.th}>Column</th><th style={wtS.th}>What it tells you</th></tr></thead>
-          <tbody>
-            <tr><td style={Object.assign({}, wtS.td, { fontWeight: 500 })}>DOH+DOO</td><td style={wtS.td}>Total days of stock coverage (lower = more urgent)</td></tr>
-            <tr><td style={Object.assign({}, wtS.td, { fontWeight: 500 })}>Days/Pal</td><td style={wtS.td}>How many days one pallet covers (fixed rate)</td></tr>
-            <tr><td style={Object.assign({}, wtS.td, { fontWeight: 500, color: "#7C3AED" })}>+Days</td><td style={wtS.td}>Total days being added at current pallet count (reactive)</td></tr>
-            <tr><td style={Object.assign({}, wtS.td, { fontWeight: 500, color: "#059669" })}>Order Qty</td><td style={wtS.td}>Cases being ordered at current pallet count (reactive)</td></tr>
-            <tr><td style={Object.assign({}, wtS.td, { fontWeight: 500 })}>Total Lbs</td><td style={wtS.td}>Weight impact on the truck (reactive)</td></tr>
-          </tbody></table>
-        </div>
-      </div>; }
-      },
-      { t: "CSV export", c: function() { return <div>
-        <div style={wtS.formula}><span style={{ color: "#534AB7", fontWeight: 500 }}>File name:</span> <span style={{ color: "#0F6E56", fontWeight: 500 }}>CA 4.11.26 Truck 1.csv</span><br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Format:</span> Inventory ID, Warehouse, Order Qty<br /><span style={{ color: "#534AB7", fontWeight: 500 }}>Example:</span><br />8694, HILL-CP-CA, 576<br />10013, HILL-CP-CA, 520<br />6247, HILL-CP-CA, 800</div>
-        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6, fontWeight: 500 }}>Complete workflow timing:</div>
-        <div style={{ background: "var(--color-background-primary)", borderRadius: 8, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
-          <table style={wtS.tbl}><thead><tr><th style={Object.assign({}, wtS.th, { width: 20 })}>#</th><th style={wtS.th}>Step</th><th style={Object.assign({}, wtS.th, { textAlign: "right" })}>Time</th></tr></thead>
-          <tbody>
-            <tr><td style={wtS.td}>1</td><td style={wtS.td}>Upload Hills Master (first time only)</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>30 sec</td></tr>
-            <tr><td style={wtS.td}>2</td><td style={wtS.td}>Pick warehouse, Fetch Replenishment</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>5 sec</td></tr>
-            <tr><td style={wtS.td}>3</td><td style={wtS.td}>Review order table, adjust if needed</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>1 min</td></tr>
-            <tr><td style={wtS.td}>4</td><td style={wtS.td}>Optimize Trucks</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>1 sec</td></tr>
-            <tr><td style={wtS.td}>5</td><td style={wtS.td}>Upload DOH, add fill items</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>3 min</td></tr>
-            <tr><td style={wtS.td}>6</td><td style={wtS.td}>Re-optimize, export CSVs</td><td style={Object.assign({}, wtS.td, { textAlign: "right" })}>10 sec</td></tr>
-          </tbody></table>
-        </div>
-        <div style={{ fontSize: 11, color: "var(--color-text-secondary)", marginTop: 8 }}>Total: under 5 minutes. The old Google Sheets workflow took 15-20 minutes.</div>
-      </div>; }
-      }
-    ];
-
-    return <div style={{ borderRadius: 10, border: "0.5px solid var(--color-border-tertiary)", overflow: "hidden" }}>
-      <div style={{ display: "flex", gap: 0, overflowX: "auto", borderBottom: "0.5px solid var(--color-border-tertiary)", background: "var(--color-background-secondary)" }}>
-        {wtTabs.map(function(tab, idx) {
-          var isActive = wtStep === idx;
-          return <button key={idx} onClick={function() { setWtStep(idx); }} style={{ padding: "8px 12px", fontSize: 11, fontWeight: isActive ? 500 : 400, border: "none", borderBottom: isActive ? "2px solid #D97706" : "2px solid transparent", cursor: "pointer", background: "transparent", color: isActive ? "#D97706" : "var(--color-text-secondary)", whiteSpace: "nowrap", transition: "all 0.15s" }}>{(idx + 1) + ". " + tab.t}</button>;
-        })}
-      </div>
-      <div style={{ padding: 14 }}>{wtTabs[wtStep].c()}</div>
-    </div>;
-  }
-
-  return <div>
-    <p style={{ fontSize: 14, color: "var(--color-text-secondary)", marginBottom: 20, lineHeight: 1.6 }}>Click any section below to see how it works. All tools require an Acumatica login unless noted otherwise.</p>
-
-    <Section id="po" title="PO tools (Brooklyn, Seven Hills, Hayward, Dallas, GoGoMeds)" color="#3B82F6">
-      <p style={{ marginBottom: 12 }}>Each warehouse tab shows today's purchase orders from Acumatica, grouped by vendor. This is your daily ordering dashboard.</p>
-      <Step n="1" color="#3B82F6">Click a warehouse in the sidebar (Brooklyn, Seven Hills, Hayward, Dallas, or a GoGoMeds site). The tool fetches today's POs from Acumatica via OData.</Step>
-      <Step n="2" color="#3B82F6">Review the order table. Items are grouped by vendor with shipping cost status shown. Short-dating items are flagged red, sell-off items orange. Flagged items sort to the top.</Step>
-      <Step n="3" color="#3B82F6">Add shipping notes per vendor if needed. These are saved and shared with your team via KV storage.</Step>
-      <Step n="4" color="#3B82F6">Click "Generate Email Drafts" to create one Gmail draft per vendor with the order details as an attached spreadsheet. Drafts appear in your Gmail ready to review and send.</Step>
-      <Step n="5" color="#3B82F6">When you run "Process All POs", the created lines are automatically appended to that warehouse's receiving tracker (the FuzeRX or GGM Google Sheet) — supplier, NDC, description, pack size, qty, PO number, order date, and Expected Arrival (Promise Date). Already-added POs aren't duplicated.</Step>
-      <Note>Data syncs across devices. If someone else fetches POs, your view updates within 8 seconds. Shipping rules (free shipping thresholds, fee calculations) are configurable under Settings {">"} Vendor Settings.</Note>
-      <Note>For TP warehouses (Brooklyn, Seven Hills, Hayward, Dallas), email is blocked when flagged items are present to prevent accidentally ordering short-dated product. GoGoMeds is exempt from this rule.</Note>
-    </Section>
-
-    <Section id="ndc" title="Generic PO Translator" color="#06B6D4">
-      <p style={{ marginBottom: 12 }}>Turns vendor PO PDFs (or a McKesson export) into validated Acumatica POs. It extracts NDCs, matches them to GEN- inventory IDs via the Generic Current NDCs OData, and lets you create the POs in Acumatica. Two tabs at the top: <span style={{ fontWeight: 500, color: "var(--color-text-primary)" }}>PO Translator</span> and <span style={{ fontWeight: 500, color: "var(--color-text-primary)" }}>Price Check</span>.</p>
-
-      <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 8, marginBottom: 6, fontSize: 13 }}>PO Translator tab</div>
-      <Step n="1" color="#06B6D4">Pick the vendor type: Keysource / Anda / Bloodworth / TopRX (PDF), McKesson (PDF + Export CSV), or GoGoMeds Crossovers (PDF).</Step>
-      <Step n="2" color="#06B6D4">Drop the PO PDF(s). The parser pulls NDC, quantity, description, PO number, and order date. It handles the wrapped-column Keysource/McKesson exports where the NDC and numbers spill onto separate lines.</Step>
-      <Step n="3" color="#06B6D4">Review the grid: OData match status, GEN- ID, UOM, qty, unit cost, and Δ% vs our average cost (red if the PO price is higher). Fix qty/price inline if needed.</Step>
-      <Step n="4" color="#06B6D4">Download CSV, or "Add to tracker" to append the lines to the receiving tracker, or "Create POs in Acumatica". After a successful create you can also Add to tracker from the results modal.</Step>
-      <Note>McKesson pricing comes only from the Export CSV's "Est. Net Price". If a line is in the PDF but not in the CSV, its price is left blank (it won't fall back to the PDF price) and it's flagged in MCK Warnings — fill it in manually before creating.</Note>
-      <Note>"Add to tracker" writes to the correct FuzeRX/GGM Google Sheet tab by warehouse. Expected BOH is a live formula (Pack Size {"×"} Pkg Qty); it appends to the true last row and is filter-proof.</Note>
-
-      <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 16, marginBottom: 6, fontSize: 13 }}>Price Check tab</div>
-      <Step n="1" color="#06B6D4">Search one item by NDC or by Mfr No (GEN- inventory ID).</Step>
-      <Step n="2" color="#06B6D4">It shows the item, our average cost per unit and per package, then you type a quoted price per unit to see how much more (red) or less (green) expensive it is vs our cost.</Step>
-    </Section>
-
-    <Section id="cycle" title="Cycle counting" color="#14B8A6">
-      <p style={{ marginBottom: 12 }}>Compares physical inventory counts (from warehouse SFTP BOH reports or CSV uploads) against Acumatica stock levels to identify discrepancies.</p>
-      <Step n="1" color="#14B8A6">Upload or paste your physical count data: either an SFTP BOH report from the warehouse, or a CSV with NDCs and counted quantities.</Step>
-      <Step n="2" color="#14B8A6">Upload a Stock Items export from Acumatica (cached locally so you only need to do this once until the data changes).</Step>
-      <Step n="3" color="#14B8A6">Select the warehouse and click Process. The tool matches items by NDC and shows the variance between physical count and system quantity.</Step>
-      <Step n="4" color="#14B8A6">Download the discrepancy report as a CSV for review or adjustment in Acumatica.</Step>
-    </Section>
-
-    <Section id="trackers" title="Short-dating and backorder trackers" color="#E879F9">
-      <p style={{ marginBottom: 12 }}>These two tools work identically but pull different data from Acumatica.</p>
-      <p style={{ marginBottom: 8 }}><span style={{ fontWeight: 500, color: "var(--color-text-primary)" }}>Short-Dating</span> shows items approaching expiration with their best-known dating. Use it to identify products that need to be sold, returned, or disposed of before they expire.</p>
-      <p style={{ marginBottom: 12 }}><span style={{ fontWeight: 500, color: "var(--color-text-primary)" }}>Backorders</span> shows items that are backordered from vendors with recovery dates and open quantities. Use it to track when stock will be available again.</p>
-      <Step n="1" color="#E879F9">Click "Sync Data" to pull the latest data from Acumatica. Results are cached locally.</Step>
-      <Step n="2" color="#E879F9">Filter by vendor or search for specific items. Data is displayed in a sortable table.</Step>
-      <Step n="3" color="#E879F9">Click "Generate Email Drafts" to create vendor-specific email drafts asking about better dating availability (short-dating) or recovery ETA updates (backorders).</Step>
-      <Note>Both tools fetch from dedicated Acumatica Generic Inquiries that surface the relevant item status data.</Note>
-    </Section>
-
-    <Section id="hills" title="Hills and Pawtree tracker" color="#10B981">
-      <p style={{ marginBottom: 12 }}>Tracks all open purchase orders for Hill's and Pawtree vendors. Shows PO number, date ordered, vendor, and warehouse with editable ETA and notes fields that sync across your team.</p>
-      <Step n="1" color="#10B981">Data loads automatically from a dedicated Acumatica GI that shows open and pending-approval POs for Hill's (VID0024) and Pawtree (VID0040).</Step>
-      <Step n="2" color="#10B981">Add ETA dates and notes for each PO. These are saved to KV storage and sync with other users every 10 seconds.</Step>
-      <Step n="3" color="#10B981">Filter by vendor (Hills vs Pawtree) or warehouse (CA, NJ, Pawtree). The table color-codes POs by age.</Step>
-      <Note>PO age coloring: green = recent, yellow = 5+ days, orange = 10+ days, red = 15+ days since ordered.</Note>
-    </Section>
-
-    <Section id="fuze" title="Fuze tracker" color="#F59E0B">
-      <p style={{ marginBottom: 12 }}>Tracks shipments processed by Fuze Health (your 3PL) across Brooklyn, Seven Hills, and Hayward warehouses. Shows PO details, tracking numbers, and received/landed status.</p>
-      <Step n="1" color="#F59E0B">Select a warehouse tab. Data loads from a connected Google Sheet that Fuze maintains.</Step>
-      <Step n="2" color="#F59E0B">Filter by vendor, search for specific POs or tracking numbers, or filter by status (pending, received, landed).</Step>
-      <Step n="3" color="#F59E0B">Stats cards at the top show total items, received count, landed count, and pending count for a quick overview.</Step>
-      <Note>This tool does not require Acumatica login. Data comes directly from the shared Fuze tracking sheets.</Note>
-    </Section>
-
-    <Section id="truck" title="Hills Truckloader" color="#D97706">
-      <p style={{ marginBottom: 12 }}>Automates the entire Hill's truck ordering workflow: pull replenishment needs from Acumatica, calculate pallet quantities, optimize items into 42,500 lb trucks, find fill items from Netstock, and export CSVs for import.</p>
-
-      <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 16, marginBottom: 6, fontSize: 13 }}>Data sources</div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <span style={{ background: "#E1F5EE", color: "#085041", padding: "3px 10px", borderRadius: 6, fontSize: 11, fontWeight: 500 }}>Acumatica GI (live)</span>
-        <span style={{ background: "#FAEEDA", color: "#633806", padding: "3px 10px", borderRadius: 6, fontSize: 11, fontWeight: 500 }}>Hills Master (upload once)</span>
-        <span style={{ background: "#FAECE7", color: "#712B13", padding: "3px 10px", borderRadius: 6, fontSize: 11, fontWeight: 500 }}>Netstock DOH (fill only)</span>
-      </div>
-
-      <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 16, marginBottom: 6, fontSize: 13 }}>Workflow</div>
-      <Step n="1" color="#D97706">Upload Hills Master spreadsheet (first time only, saved to cloud storage). This provides pallet weights and cases per pallet for every Hill's item.</Step>
-      <Step n="2" color="#D97706">Select warehouse (HILL-CP-CA) and click Fetch Replenishment. The tool queries a custom Acumatica GI that finds items below reorder point, then filters client-side using the formula: QtyAvail + OnPO {"<="} ReorderPoint to match Prepare Replenishment exactly.</Step>
-      <Step n="3" color="#D97706">The order table auto-calculates: Case Need = MaxQty - QtyAvail - OnPO, rounded up to full pallets using Hills Master data. Review quantities, edit Case Need if needed.</Step>
-      <Step n="4" color="#D97706">Click Optimize Trucks. The bin-packing algorithm sorts items heaviest-first, then fits each into the truck with the least remaining space. Target is 42,500 lbs per truck. Items over one truck's capacity are automatically split by pallet count.</Step>
-      <Step n="5" color="#D97706">If a truck is under 35,000 lbs, use Fill Suggestions. Upload a Netstock DOH export, click Build Suggestions. The tool cross-references Acumatica's Whse Replenish for replenishment class (A/B/C only), excludes already-ordered items, and sorts by DOH+DOO ascending.</Step>
-      <Step n="6" color="#D97706">The fill page shows a split layout: suggestions on the left with Days/Pal and +Days columns for easy mental math, and a sticky panel on the right showing truck status and items you've added. Adjust pallets, click + to add, then re-optimize.</Step>
-      <Step n="7" color="#D97706">Export CSVs per truck (Inventory ID, Warehouse, Order Qty format) for Acumatica import.</Step>
-
-      <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 16, marginBottom: 6, fontSize: 13 }}>The Acumatica GI</div>
-      <Note>The "PURCH - Replenishment Needs" GI joins INItemSite (reorder settings), INSiteStatus (live stock), and InventoryItem (descriptions). Conditions: QtyAvail {"<="} MinQty AND MinQty {">"} 0 AND ItemStatus = Active AND warehouse is HILL-CP-CA. Exposed via OData. The GI returns all items below reorder point (~66); the website further filters to ~37 that genuinely need ordering by accounting for stock already on PO.</Note>
-
-      <div style={{ fontWeight: 500, color: "var(--color-text-primary)", marginTop: 20, marginBottom: 10, fontSize: 13 }}>Deep dive walkthrough</div>
-      <TruckloaderWalkthrough />
-    </Section>
-
-    <Section id="rules" title="Shipping rules" color="#6B7280">
-      <p style={{ marginBottom: 12 }}>Configure vendor-specific shipping cost rules used by the PO tools. Rules are saved in your browser.</p>
-      <Note>Rule format examples: "message:Free Shipping" for always-free vendors, "min:5000; message:Free Shipping; else:Not Free Shipping" for minimum order thresholds, "range:0-99.99=15%; range:100-1499.99=8%; min:1500; message:Free Shipping" for tiered percentage-based fees. Rules can be added, edited, or removed per vendor.</Note>
-    </Section>
-
-    <Section id="po-recon" title="PO Reconciliation (Settings)" color="#6366F1">
-      <p style={{ marginBottom: 12 }}>The safety net for POs created directly in Acumatica (not through the hub), so they still land on the FuzeRX / GGM receiving trackers. Also catches POs you ran through the Translator but forgot to Add to Tracker. Found under Settings {">"} PO Reconciliation.</p>
-      <Step n="1" color="#6366F1">Click "Check &amp; sync trackers" (or let the nightly job run — see below).</Step>
-      <Step n="2" color="#6366F1">It pulls the HD PO Tracker GIs (TP + GGM), keeps the last 6 days, and routes each warehouse to its receiving tab (Brooklyn / Seven Hills / Hayward / Dallas / KY / AZ).</Step>
-      <Step n="3" color="#6366F1">It reads each tab's existing PO refs live, then adds any PO whose Vendor Ref isn't already there. POs already present are skipped; lines with a blank Vendor Ref are skipped and reported.</Step>
-      <Step n="4" color="#6366F1">It re-reads each tab to verify the additions landed, and shows a running log the whole time.</Step>
-      <Note>Runs automatically every night at 8 PM. Generics are included (with NDC from the PO line's Alternate ID); Expected Arrival is left blank for Vetcove Generics and Bloodworth. Match key is Vendor Ref, so manual POs must have one.</Note>
-      <Note>To confirm the nightly job is healthy, open /api/cron/po-recon — a good response is {"{ \"ok\": true, ... }"}. If it says the Acumatica cron credentials are missing, set them in Vercel.</Note>
-    </Section>
-  </div>;
-}
-/* ═══════ TRUCKLOADER TOOL ═══════ */
 function TruckloaderTool(props) {
   var toast = props.toast, ok = props.ok, lp = props.lp, cred = props.cred, gmail = props.gmail;
   var TOOL_COLOR = "#D97706";
@@ -10007,7 +9872,7 @@ function OOSTracker(props) {
       </div>
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search..." style={Object.assign({}, S.inp, { padding: "8px 14px", width: 200 })} />
-        <select value={whFilter} onChange={function(e) { setWhFilter(e.target.value); }} style={Object.assign({}, S.sel, { padding: "8px 12px" })}><option value="all">All Warehouses</option>{warehouses.map(function(w) { return <option key={w} value={w}>{w}</option>; })}</select>
+        <select value={whFilter} onChange={function(e) { setWhFilter(e.target.value); }} style={Object.assign({}, S.sel, { padding: "8px 30px 8px 12px" })}><option value="all">All Warehouses</option>{warehouses.map(function(w) { return <option key={w} value={w}>{w}</option>; })}</select>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 12, color: "#9CA3AF" }}>{filtered.length} of {data.length} items</span>
         <CacheStatus lastFetchedAt={orderMapLastFetched} cacheHit={orderMapCacheHit} refreshing={orderMapLoading} color={TOOL_COLOR} onRefresh={function() { loadOrderMap(true); }} />
@@ -12228,6 +12093,10 @@ export default function Hub() {
       var qp = new URLSearchParams(window.location.search).get("page");
       if (qp) return qp;
     }
+    // Honor the "Landing tab" preference; "last" (or unset) falls back to the
+    // last page the user was on.
+    var pr = sGet("app-prefs") || {};
+    if (pr.landingPage && pr.landingPage !== "last") return pr.landingPage;
     var s = sGet("active-page"); return s || "TP-NY";
   }), page = _p[0], setPage = _p[1];
   function setPagePersist(p) { setPage(p); sSet("active-page", p); }
@@ -12242,6 +12111,8 @@ export default function Hub() {
   var _vch = useState({}), vendorChannels = _vch[0], setVendorChannels = _vch[1];
   var _sideCol = useState(function() { return sGet("sidebar-collapsed") || {}; }), sideCollapsed = _sideCol[0], setSideCollapsed = _sideCol[1];
   var _sideHide = useState(false), sidebarHidden = _sideHide[0], setSidebarHidden = _sideHide[1];
+  var _prefs = useState(function() { return sGet("app-prefs") || {}; }), appPrefs = _prefs[0], setAppPrefs = _prefs[1];
+  function updatePrefs(key, val) { var u = Object.assign({}, appPrefs); u[key] = val; setAppPrefs(u); sSet("app-prefs", u); }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
   function updateShipRules(newRules) { setShipRules(newRules); sSet("shipping-rules-v2", newRules); kvPost("shipping-rules-v2", newRules).catch(function() {}); }
@@ -12408,8 +12279,8 @@ export default function Hub() {
   );
 
   var isWH = page in WH;
-  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : page === "vendor-settings" ? "#6366F1" : page === "po-recon" ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "how-to" ? "#6B7280" : page === "hub-architecture" ? "#6366F1" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
-  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : page === "vendor-settings" ? "Vendor Settings" : page === "po-recon" ? "PO Reconciliation" : page === "forecasting" ? "Forecasting" : page === "how-to" ? "How-To Guide" : page === "hub-architecture" ? "Hub Architecture" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Vendor Settings";
+  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings") ? "#6366F1" : page === "po-recon" ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "hub-architecture" ? "#6366F1" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
+  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings") ? "Settings" : page === "po-recon" ? "PO Reconciliation" : page === "forecasting" ? "Forecasting" : page === "hub-architecture" ? "Hub Architecture" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
 
   function SideLink(p) {
     var active = page === p.id && !showLogin;
@@ -12418,7 +12289,22 @@ export default function Hub() {
 
   return (
     <div style={{ fontFamily: "'Varela Round',sans-serif", background: "#F8F9FB", color: "#374151", minHeight: "100vh", display: "flex" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#F8F9FB}::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:3px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.08)}input:focus,select:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.12)}tr:hover td{background:rgba(59,130,246,0.02)}`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#F8F9FB}::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:3px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.08)}input:focus,select:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.12)}tr:hover td{background:rgba(59,130,246,0.02)}
+/* animated checkbox: the box eases, the checkmark pops + draws in */
+@keyframes checkPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.hub-check{transition:background 0.2s ease,border-color 0.2s ease,transform 0.12s ease}
+.hub-check:active{transform:scale(0.9)}
+/* every check-toggle in the app draws its checkmark the same way (scoped to the
+   exact checkmark polyline so unrelated SVGs are untouched) */
+svg polyline[points="20 6 9 17 4 12"]{stroke-dasharray:28;animation:checkDraw 0.3s ease forwards,checkPop 0.26s cubic-bezier(0.34,1.56,0.64,1)}
+@keyframes checkDraw{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+input[type=checkbox].hub-native{accent-color:#6366F1;transition:transform 0.12s ease}
+input[type=checkbox].hub-native:active{transform:scale(0.85)}
+/* dropdown morph: native selects + custom menus ease open */
+select.morph-select{appearance:none;-webkit-appearance:none;background:#F8F9FB url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center;border:1px solid #E5E7EB;border-radius:9px;padding:9px 30px 9px 12px;font-size:13px;color:#374151;cursor:pointer;outline:none;transition:border-color 0.18s ease,box-shadow 0.18s ease}
+select.morph-select:hover{border-color:#C7CBD1}
+@keyframes menuMorph{from{opacity:0;transform:translateY(-6px) scaleY(0.92);transform-origin:top}to{opacity:1;transform:translateY(0) scaleY(1);transform-origin:top}}
+.morph-menu{animation:menuMorph 0.16s cubic-bezier(0.22,1,0.36,1);transform-origin:top}`}</style>
 
       <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", display: "flex", flexDirection: "column", padding: sidebarHidden ? 0 : "20px 0", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease", position: "relative" }}>
         <div style={{ padding: "0 20px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -12439,7 +12325,10 @@ export default function Hub() {
           ];
           return sections.map(function(sec, si) {
             var hasActive = sec.items.some(function(item) { return page === item.id && !showLogin; });
-            var isCollapsed = sideCollapsed[sec.key] && !hasActive;
+            // Default-collapse all sections when the preference is on, unless the
+            // user has explicitly expanded this one (sideCollapsed[key] === false).
+            var prefCollapsed = appPrefs.collapseSections && sideCollapsed[sec.key] !== false;
+            var isCollapsed = (sideCollapsed[sec.key] || prefCollapsed) && !hasActive;
             return <div key={sec.key} style={{ borderTop: si > 0 ? "1px solid rgba(255,255,255,0.06)" : "none", paddingTop: si > 0 ? 8 : 0 }}>
               <div onClick={function() { toggleSection(sec.key); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 20px", cursor: "pointer", userSelect: "none" }}>
                 <span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1px" }}>{sec.label}</span>
@@ -12451,28 +12340,18 @@ export default function Hub() {
         })()}
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8 }}>
           <div style={{ padding: "8px 20px" }}><span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1px" }}>Settings</span></div>
-          <div onClick={function() { setPagePersist("vendor-settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "vendor-settings" && !showLogin ? 500 : 400, color: page === "vendor-settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "vendor-settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconMail /> Vendor Settings</div>
-          <div onClick={function() { setPagePersist("po-recon"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "po-recon" && !showLogin ? 500 : 400, color: page === "po-recon" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "po-recon" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> PO Reconciliation</div>
-          <div onClick={function() { setPagePersist("how-to"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "how-to" && !showLogin ? 500 : 400, color: page === "how-to" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "how-to" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> How-To Guide</div>
-          <div onClick={function() { setPagePersist("hub-architecture"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "hub-architecture" && !showLogin ? 500 : 400, color: page === "hub-architecture" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "hub-architecture" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> Hub Architecture</div>
+          <div onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconGear /> Settings</div>
+          <div onClick={function() { setPagePersist("po-recon"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "po-recon" && !showLogin ? 500 : 400, color: page === "po-recon" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "po-recon" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> PO Reconciliation</div>
+          <div onClick={function() { setPagePersist("hub-architecture"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "hub-architecture" && !showLogin ? 500 : 400, color: page === "hub-architecture" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "hub-architecture" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> Hub Architecture</div>
         </div>
         <div style={{ flex: 1 }} />
         <div style={{ padding: "0 12px" }}>
-          <div style={{ padding: "12px 14px", background: ok ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)", borderRadius: 10, border: "1px solid " + (ok ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.15)") }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Dot color={ok ? "#34D399" : "#F87171"} /><span style={{ fontSize: 12, color: ok ? "#34D399" : "#F87171", fontWeight: 500 }}>{ok ? "Connected" : "Not Connected"}</span></div>
-            {ok && cred.username && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 4, paddingLeft: 16 }}>{cred.username}</div>}
-            <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-              <button onClick={function() { setShowLogin(true); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flex: 1, background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "4px 10px", fontSize: 11, fontWeight: 500, cursor: "pointer" }}><IconKey /> {ok ? "Update" : "Login"}</button>
-              {ok && <button onClick={logout} style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "4px 10px", fontSize: 11, fontWeight: 500, cursor: "pointer" }}>Logout</button>}
-            </div>
-          </div>
-          <div style={{ padding: "12px 14px", marginTop: 8, background: gmail ? "rgba(59,130,246,0.1)" : "rgba(100,116,139,0.08)", borderRadius: 10, border: "1px solid " + (gmail ? "rgba(59,130,246,0.15)" : "rgba(100,116,139,0.1)") }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><IconGmail /><span style={{ fontSize: 12, color: gmail ? "#60A5FA" : "rgba(255,255,255,0.4)", fontWeight: 500 }}>{gmail ? "Gmail Connected" : "Gmail Not Connected"}</span></div>
-            {gmail && gmail.email && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 4, paddingLeft: 22 }}>{gmail.email}</div>}
-            <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-              <button onClick={connectGmail} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flex: 1, background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "4px 10px", fontSize: 11, fontWeight: 500, cursor: "pointer" }}><IconGmail /> {gmail ? "Reconnect" : "Connect"}</button>
-              {gmail && <button onClick={disconnectGmail} style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "4px 10px", fontSize: 11, fontWeight: 500, cursor: "pointer" }}>Disconnect</button>}
-            </div>
+          <div onClick={function() { setPagePersist("settings"); setShowLogin(false); }} title="Open Settings → Connections" style={{ padding: "12px 14px", background: "rgba(255,255,255,0.04)", borderRadius: 10, border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", transition: "background 0.15s" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Dot color={ok ? "#34D399" : "#F87171"} /><span style={{ fontSize: 12, color: ok ? "#34D399" : "#F87171", fontWeight: 500 }}>{ok ? "Acumatica connected" : "Acumatica not connected"}</span></div>
+            {ok && cred.username && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 3, paddingLeft: 16 }}>{cred.username}</div>}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}><IconGmail /><span style={{ fontSize: 12, color: gmail ? "#60A5FA" : "rgba(255,255,255,0.4)", fontWeight: 500 }}>{gmail ? "Gmail connected" : "Gmail not connected"}</span></div>
+            {gmail && gmail.email && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 3, paddingLeft: 22 }}>{gmail.email}</div>}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5, marginTop: 10, fontSize: 11, fontWeight: 600, color: "#93bbfc" }}><IconGear /> Manage in Settings →</div>
           </div>
         </div>
       </div>
@@ -12503,9 +12382,8 @@ export default function Hub() {
           {!showLogin && page === "vendor-inventory" && <VendorInventoryTool toast={showToast} />}
           {!showLogin && page === "hills-master" && <HillsMasterTool toast={showToast} />}
           {!showLogin && page === "forecasting" && <ForecastingTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
-          {!showLogin && (page === "vendor-settings" || page === "vendor-contacts" || page === "rules") && <VendorSettingsPage contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
+          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules") && <SettingsPage cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
           {!showLogin && page === "po-recon" && <PoReconPage cred={cred} ok={ok} lp={promptLogin} toast={showToast} />}
-          {!showLogin && page === "how-to" && <HowToGuide toast={showToast} />}
           {!showLogin && page === "hub-architecture" && <HubArchitecture />}
         </div>
       </div>
