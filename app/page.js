@@ -1,6 +1,25 @@
 "use client";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 
+/* Animate a row's collapse (fade + shrink) from a clicked control, then run the
+   real removal. Finds the nearest <tr>/list row and plays .collapsing on it. */
+function collapseThenRemove(e, fn) {
+  try {
+    var el = e && e.currentTarget;
+    var row = el;
+    while (row && row !== document.body) {
+      var tag = (row.tagName || "").toLowerCase();
+      if (tag === "tr" || row.getAttribute("data-row") === "1") break;
+      row = row.parentElement;
+    }
+    if (!row || row === document.body) { fn(); return; }
+    var h = row.getBoundingClientRect().height;
+    row.style.maxHeight = h + "px";
+    row.classList.add("collapsing");
+    setTimeout(fn, 300);
+  } catch (err) { fn(); }
+}
+
 /* ═══════ STORAGE (localStorage) ═══════ */
 function sGet(k) {
   try {
@@ -1794,7 +1813,7 @@ function WHT(props) {
       {flagCount > 0 && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "14px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}><IconAlert /><span style={{ fontSize: 13, color: "#DC2626", flex: 1 }}><strong>Flagged:</strong>{flags.s.length > 0 && " " + flags.s.length + " Short-Dating"}{flags.so.length > 0 && " " + flags.so.length + " Sell-Off"}</span>{flags.s.length > 0 && <button disabled={!ok || acuRemoveLoading} onClick={function() { var shortPairs = flags.s.map(function(idx) { var r = data[idx]; return { orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }; }); removeFromAcumatica(shortPairs); }} title={!ok ? "Acumatica credentials required" : "Remove all short-dating lines from their POs in Acumatica. POs must be On Hold."} style={Object.assign({}, S.btn(), { padding: "6px 12px", fontSize: 12, background: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", borderColor: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", opacity: (!ok || acuRemoveLoading) ? 0.7 : 1, cursor: (!ok || acuRemoveLoading) ? "not-allowed" : "pointer" })}>{acuRemoveLoading ? <><Spinner /> Removing...</> : "Remove All Short-Dating from POs"}</button>}</div>}
       {sdExemptEntries.length > 0 && <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
         <div onClick={function() { setShowExempt(!showExempt); }} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13, color: "#4F46E5", fontWeight: 600 }}><span>{showExempt ? "▾" : "▸"}</span><span>Short-dating exemptions {"·"} {isGGM ? "GoGoMeds" : "Fuze"} ({sdExemptEntries.length})</span></div>
-        {showExempt && <div style={{ marginTop: 8 }}>{sdExemptEntries.map(function(it) { return <div key={it.invId} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, padding: "5px 0", borderTop: "1px solid rgba(99,102,241,0.12)" }}><span style={{ fontFamily: "monospace", minWidth: 90, color: "#4F46E5" }}>{it.invId}</span><span style={{ flex: 1, color: "#374151" }}>{it.desc || "—"}</span>{!it.onPO && <span style={{ fontSize: 10, color: "#9CA3AF", fontStyle: "italic" }}>not on a current PO</span>}<button onClick={function() { toggleSdExempt(it.invId); }} title="Remove this exemption" style={{ background: "transparent", border: "1px solid #D1D5DB", color: "#6B7280", borderRadius: 4, padding: "2px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Remove</button></div>; })}</div>}
+        {showExempt && <div style={{ marginTop: 8 }}>{sdExemptEntries.map(function(it) { return <div key={it.invId} data-row="1" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, padding: "5px 0", borderTop: "1px solid rgba(99,102,241,0.12)" }}><span style={{ fontFamily: "monospace", minWidth: 90, color: "#4F46E5" }}>{it.invId}</span><span style={{ flex: 1, color: "#374151" }}>{it.desc || "—"}</span>{!it.onPO && <span style={{ fontSize: 10, color: "#9CA3AF", fontStyle: "italic" }}>not on a current PO</span>}<button onClick={function(e) { collapseThenRemove(e, function() { toggleSdExempt(it.invId); }); }} title="Remove this exemption" style={{ background: "transparent", border: "1px solid #D1D5DB", color: "#6B7280", borderRadius: 4, padding: "2px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Remove</button></div>; })}</div>}
       </div>}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
         <input style={Object.assign({}, S.inp, { maxWidth: 260 })} placeholder="Search..." value={search} onChange={function(e) { setSearch(e.target.value); }} />
@@ -6619,7 +6638,7 @@ function GGMTracker(props) {
 // App Preferences. Receives state + handlers from the main component as props.
 function SettingsPage(props) {
   var S = useMemo(function() { return makeStyles("#6366F1"); }, []);
-  var _sub = useState("connections"), sub = _sub[0], setSub = _sub[1];
+  var _sub = useState(props.initialSub || "connections"), sub = _sub[0], setSub = _sub[1];
 
   var cred = props.cred, setCred = props.setCred, ok = props.ok, gmail = props.gmail;
   var login = props.login, logout = props.logout, loginLoading = props.loginLoading;
@@ -6629,71 +6648,75 @@ function SettingsPage(props) {
   var TABS = [
     { id: "connections", label: "Connections" },
     { id: "vendor", label: "Vendor Settings" },
-    { id: "prefs", label: "App Preferences" },
+    { id: "porecon", label: "PO Reconciliation" },
+    { id: "architecture", label: "Hub Architecture" },
+    { id: "prefs", label: "Hub Preferences" },
   ];
 
   function tabBtn(t) {
     var active = sub === t.id;
     return <button key={t.id} onClick={function() { setSub(t.id); }} style={{
       padding: "8px 16px", border: "none", borderRadius: 9, fontSize: 13, cursor: "pointer",
-      fontWeight: active ? 600 : 500, color: active ? "#fff" : "#6B7280",
-      background: active ? "#6366F1" : "#F3F4F6", transition: "background 0.18s, color 0.18s",
+      fontWeight: active ? 600 : 500, color: active ? "#fff" : "var(--text-muted,#6B7280)",
+      background: active ? "#6366F1" : "var(--chip,#F3F4F6)", transition: "background 0.18s, color 0.18s",
     }}>{t.label}</button>;
   }
 
   // ---- Connections sub-tab ----
   function connectionsPane() {
-    var card = { background: "#fff", border: "1px solid #EEF0F3", borderRadius: 14, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" };
+    var card = { background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" };
     var pill = function(good, text) { return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: good ? "#059669" : "#DC2626", background: good ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.08)", padding: "4px 10px", borderRadius: 999 }}><span style={{ width: 7, height: 7, borderRadius: 7, background: good ? "#10B981" : "#EF4444", display: "inline-block" }} />{text}</span>; };
     var inBtn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "#6366F1", color: "#fff", border: "none", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer" };
-    var ghostBtn = { background: "#fff", color: "#374151", border: "1px solid #E5E7EB", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 500, cursor: "pointer" };
+    var redBtn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "#DC2626", color: "#fff", border: "none", borderRadius: 9, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer" };
     return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16, maxWidth: 820 }}>
       {/* Acumatica */}
       <div style={card}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "#111827" }}><IconKey /> Acumatica</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--text,#111827)" }}><IconKey /> Acumatica</div>
           {pill(ok, ok ? "Connected" : "Not connected")}
         </div>
-        <p style={{ fontSize: 12.5, color: "#6B7280", margin: "0 0 14px", lineHeight: 1.5 }}>Your Acumatica login, shared across every tool in the hub. Read-only to Acumatica except where a tool explicitly creates a PO or an on-hold adjustment.</p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div>
-            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 600, display: "block", marginBottom: 4 }}>Username</label>
-            <input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" />
-          </div>
-          <div>
-            <label style={{ fontSize: 12, color: "#6B7280", fontWeight: 600, display: "block", marginBottom: 4 }}>Password</label>
-            <input type="password" style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "9px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" />
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-            <button onClick={login} disabled={loginLoading} style={Object.assign({}, inBtn, { opacity: loginLoading ? 0.7 : 1, cursor: loginLoading ? "wait" : "pointer" })}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying…</> : (ok ? "Update login" : "Connect")}</button>
-            {ok && <button onClick={logout} style={ghostBtn}>Log out</button>}
-          </div>
-          {ok && cred.username && <div style={{ fontSize: 11.5, color: "#9CA3AF" }}>Signed in as {cred.username}</div>}
-        </div>
+        <p style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)", margin: "0 0 14px", lineHeight: 1.5 }}>Your Acumatica login, shared across every tool in the hub. Read-only to Acumatica except where a tool explicitly creates a PO or an on-hold adjustment.</p>
+        {ok
+          ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {cred.username && <div style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)" }}>Signed in as <b style={{ color: "var(--text,#111827)" }}>{cred.username}</b></div>}
+              <button onClick={logout} style={redBtn}>Log out</button>
+            </div>
+          : <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div>
+                <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 600, display: "block", marginBottom: 4 }}>Username</label>
+                <input autoComplete="off" style={{ background: "var(--input,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 12px", color: "var(--text,#374151)", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 600, display: "block", marginBottom: 4 }}>Password</label>
+                <input type="password" autoComplete="new-password" style={{ background: "var(--input,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 12px", color: "var(--text,#374151)", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" }} value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" />
+              </div>
+              <button onClick={login} disabled={loginLoading} style={Object.assign({}, inBtn, { opacity: loginLoading ? 0.7 : 1, cursor: loginLoading ? "wait" : "pointer", marginTop: 4 })}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying…</> : "Connect"}</button>
+            </div>}
       </div>
       {/* Gmail */}
       <div style={card}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "#111827" }}><IconGmail /> Gmail</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--text,#111827)" }}><IconGmail /> Gmail</div>
           {pill(!!gmail, gmail ? "Connected" : "Not connected")}
         </div>
-        <p style={{ fontSize: 12.5, color: "#6B7280", margin: "0 0 14px", lineHeight: 1.5 }}>Used only to create vendor email <b>drafts</b> for your review — the hub never sends mail on its own.</p>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={connectGmail} style={inBtn}><IconGmail /> {gmail ? "Reconnect" : "Connect Gmail"}</button>
-          {gmail && <button onClick={disconnectGmail} style={ghostBtn}>Disconnect</button>}
-        </div>
-        {gmail && gmail.email && <div style={{ fontSize: 11.5, color: "#9CA3AF", marginTop: 10 }}>Connected as {gmail.email}</div>}
+        <p style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)", margin: "0 0 14px", lineHeight: 1.5 }}>Used only to create vendor email <b>drafts</b> for your review — the hub never sends mail on its own.</p>
+        {gmail
+          ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {gmail.email && <div style={{ fontSize: 12.5, color: "var(--text-muted,#6B7280)" }}>Connected as <b style={{ color: "var(--text,#111827)" }}>{gmail.email}</b></div>}
+              <button onClick={disconnectGmail} style={redBtn}>Log out of Gmail</button>
+            </div>
+          : <button onClick={connectGmail} style={inBtn}><IconGmail /> Connect Gmail</button>}
       </div>
     </div>;
   }
 
-  // ---- App Preferences sub-tab ----
+  // ---- Hub Preferences sub-tab ----
   function prefRow(key, title, desc) {
     var on = !!(prefs && prefs[key]);
-    return <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid #F1F2F4" }}>
+    return <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" }}>
       <div style={{ maxWidth: 480 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 600, color: "#111827" }}>{title}</div>
-        <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2, lineHeight: 1.45 }}>{desc}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }}>{title}</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2, lineHeight: 1.45 }}>{desc}</div>
       </div>
       <button onClick={function() { updatePrefs(key, !on); }} role="switch" aria-checked={on} style={{
         flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
@@ -6705,13 +6728,27 @@ function SettingsPage(props) {
   }
   function prefsPane() {
     var landing = (prefs && prefs.landingPage) || "last";
+    var dark = !!(prefs && prefs.darkMode);
     return <div style={{ maxWidth: 680 }}>
-      <div style={{ background: "#fff", border: "1px solid #EEF0F3", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+      <div style={{ background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+        {/* Dark mode — toggled via the main app's handler so it can run the wipe */}
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" }}>
+          <div style={{ maxWidth: 480 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }}>Dark mode</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2, lineHeight: 1.45 }}>Switch the whole hub to a dark theme. Your choice is saved until you turn it back.</div>
+          </div>
+          <button onClick={function(e) { props.toggleDark && props.toggleDark(e, !dark); }} role="switch" aria-checked={dark} style={{
+            flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
+            background: dark ? "#6366F1" : "#D1D5DB", transition: "background 0.22s ease", padding: 0,
+          }}>
+            <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
+          </button>
+        </div>
         {prefRow("collapseSections", "Start with sidebar sections collapsed", "Open the hub with the sidebar groups folded up, so the nav stays short until you expand a group.")}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0" }}>
           <div style={{ maxWidth: 420 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: "#111827" }}>Landing tab</div>
-            <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2, lineHeight: 1.45 }}>Which page the hub opens to when you first load it.</div>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }}>Landing tab</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2, lineHeight: 1.45 }}>Which page the hub opens to when you first load it.</div>
           </div>
           <select className="morph-select" value={landing} onChange={function(e) { updatePrefs("landingPage", e.target.value); }} style={{ flexShrink: 0 }}>
             <option value="last">Last page I was on</option>
@@ -6722,7 +6759,7 @@ function SettingsPage(props) {
           </select>
         </div>
       </div>
-      <p style={{ fontSize: 11.5, color: "#9CA3AF", marginTop: 12 }}>Preferences are saved to this browser.</p>
+      <p style={{ fontSize: 11.5, color: "var(--text-muted,#9CA3AF)", marginTop: 12 }}>Preferences are saved to this browser.</p>
     </div>;
   }
 
@@ -6731,6 +6768,8 @@ function SettingsPage(props) {
     <div>
       {sub === "connections" && connectionsPane()}
       {sub === "vendor" && <VendorSettingsPage contacts={props.contacts} updateContacts={props.updateContacts} channels={props.channels} updateChannels={props.updateChannels} shipRules={props.shipRules} updateShipRules={props.updateShipRules} toast={props.toast} />}
+      {sub === "porecon" && <PoReconPage cred={props.cred} ok={props.ok} lp={props.promptLogin} toast={props.toast} />}
+      {sub === "architecture" && <HubArchitecture />}
       {sub === "prefs" && prefsPane()}
     </div>
   </div>;
@@ -10360,7 +10399,7 @@ function VendorSettingsPage(props) {
 
             <td style={Object.assign({}, S.td, { textAlign: "center" })}>{isEditing ? <div style={{ display: "flex", gap: 4, justifyContent: "center", alignItems: "center" }}>
               <button onClick={function() { saveEdit(vendor); }} style={Object.assign({}, S.btn(), { padding: "4px 10px", fontSize: 11 })}>Save</button>
-              <button onClick={function() { removeVendor(vendor); }} style={{ background: "#DC2626", color: "#FFFFFF", border: "none", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Delete</button>
+              <button onClick={function(e) { var msg = "Remove " + vendor + "?\n\nThis will delete its email, channel, and shipping rule."; if (!confirm(msg)) return; collapseThenRemove(e, function() { var uc = Object.assign({}, contacts); delete uc[vendor]; updateContacts(uc); if (updateChannels) { var uch = Object.assign({}, channels); delete uch[vendor]; updateChannels(uch); } if (updateShipRules) { var ur = Object.assign({}, shipRules); delete ur[vendor]; updateShipRules(ur); } toast("Removed " + vendor); }); }} style={{ background: "#DC2626", color: "#FFFFFF", border: "none", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Delete</button>
               <button onClick={function() { setEditing(null); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4, marginLeft: 4 }} title="Exit edit mode">{"✕"}</button>
             </div> : <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
               <button onClick={function() { setEditing(vendor); setEditEmail(email); setEditChannel(ch); setEditRule(rule); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#9CA3AF", fontSize: 14, padding: 4 }} title="Edit">{"✎"}</button>
@@ -12113,6 +12152,31 @@ export default function Hub() {
   var _sideHide = useState(false), sidebarHidden = _sideHide[0], setSidebarHidden = _sideHide[1];
   var _prefs = useState(function() { return sGet("app-prefs") || {}; }), appPrefs = _prefs[0], setAppPrefs = _prefs[1];
   function updatePrefs(key, val) { var u = Object.assign({}, appPrefs); u[key] = val; setAppPrefs(u); sSet("app-prefs", u); }
+  var dark = !!appPrefs.darkMode;
+  // Apply/persist the dark theme to <html> so it covers the whole app, and run a
+  // circular "wipe" reveal from the toggle when it changes.
+  useEffect(function() {
+    if (typeof document === "undefined") return;
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  }, [dark]);
+  function toggleDark(e, next) {
+    if (typeof document !== "undefined" && document.body) {
+      // wipe overlay that expands from the click point
+      var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
+      var oy = e && e.clientY != null ? e.clientY : 60;
+      var ov = document.createElement("div");
+      var toDark = next;
+      ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + (toDark ? "#0E1117" : "#F4F6FA") + ";clip-path:circle(0px at " + ox + "px " + oy + "px);transition:clip-path 0.6s cubic-bezier(0.65,0,0.35,1);";
+      document.body.appendChild(ov);
+      var r = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 40;
+      requestAnimationFrame(function() { requestAnimationFrame(function() { ov.style.clipPath = "circle(" + r + "px at " + ox + "px " + oy + "px)"; }); });
+      // flip the theme mid-wipe, then fade the overlay out
+      setTimeout(function() { updatePrefs("darkMode", toDark); }, 300);
+      setTimeout(function() { ov.style.transition = "opacity 0.3s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); }, 320); }, 640);
+    } else {
+      updatePrefs("darkMode", next);
+    }
+  }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
   function updateShipRules(newRules) { setShipRules(newRules); sSet("shipping-rules-v2", newRules); kvPost("shipping-rules-v2", newRules).catch(function() {}); }
@@ -12279,8 +12343,8 @@ export default function Hub() {
   );
 
   var isWH = page in WH;
-  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings") ? "#6366F1" : page === "po-recon" ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "hub-architecture" ? "#6366F1" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
-  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings") ? "Settings" : page === "po-recon" ? "PO Reconciliation" : page === "forecasting" ? "Forecasting" : page === "hub-architecture" ? "Hub Architecture" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
+  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
+  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "Settings" : page === "forecasting" ? "Forecasting" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
 
   function SideLink(p) {
     var active = page === p.id && !showLogin;
@@ -12290,21 +12354,36 @@ export default function Hub() {
   return (
     <div style={{ fontFamily: "'Varela Round',sans-serif", background: "#F8F9FB", color: "#374151", minHeight: "100vh", display: "flex" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#F8F9FB}::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:3px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.08)}input:focus,select:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.12)}tr:hover td{background:rgba(59,130,246,0.02)}
+/* ---- DARK MODE ---- the app is built from thousands of hardcoded light colors,
+   so dark mode inverts the main content pane (keeping hues via hue-rotate) and
+   then un-inverts media/canvas/SVG so photos and the architecture map stay true. */
+html[data-theme="dark"]{background:#0E1117}
+html[data-theme="dark"] .app-main{filter:invert(0.93) hue-rotate(180deg);background:#0E1117}
+html[data-theme="dark"] .app-main img,
+html[data-theme="dark"] .app-main canvas,
+html[data-theme="dark"] .app-main svg,
+html[data-theme="dark"] .app-main video,
+html[data-theme="dark"] .app-main .no-invert{filter:invert(1) hue-rotate(180deg)}
+html[data-theme="dark"] .app-main ::-webkit-scrollbar-track{background:#111}
 /* animated checkbox: the box eases, the checkmark pops + draws in */
-@keyframes checkPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
 .hub-check{transition:background 0.2s ease,border-color 0.2s ease,transform 0.12s ease}
 .hub-check:active{transform:scale(0.9)}
-/* every check-toggle in the app draws its checkmark the same way (scoped to the
-   exact checkmark polyline so unrelated SVGs are untouched) */
-svg polyline[points="20 6 9 17 4 12"]{stroke-dasharray:28;animation:checkDraw 0.3s ease forwards,checkPop 0.26s cubic-bezier(0.34,1.56,0.64,1)}
-@keyframes checkDraw{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+/* every check-toggle draws its checkmark smoothly: one easing, the stroke draws
+   on while the mark settles from a slight scale (scoped to the exact checkmark
+   polyline so unrelated SVGs are untouched) */
+svg polyline[points="20 6 9 17 4 12"]{stroke-dasharray:24;stroke-dashoffset:24;transform-box:fill-box;transform-origin:center;animation:checkIn 0.34s cubic-bezier(0.25,0.9,0.3,1) forwards}
+@keyframes checkIn{0%{stroke-dashoffset:24;transform:scale(0.82)}100%{stroke-dashoffset:0;transform:scale(1)}}
 input[type=checkbox].hub-native{accent-color:#6366F1;transition:transform 0.12s ease}
 input[type=checkbox].hub-native:active{transform:scale(0.85)}
 /* dropdown morph: native selects + custom menus ease open */
 select.morph-select{appearance:none;-webkit-appearance:none;background:#F8F9FB url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center;border:1px solid #E5E7EB;border-radius:9px;padding:9px 30px 9px 12px;font-size:13px;color:#374151;cursor:pointer;outline:none;transition:border-color 0.18s ease,box-shadow 0.18s ease}
 select.morph-select:hover{border-color:#C7CBD1}
 @keyframes menuMorph{from{opacity:0;transform:translateY(-6px) scaleY(0.92);transform-origin:top}to{opacity:1;transform:translateY(0) scaleY(1);transform-origin:top}}
-.morph-menu{animation:menuMorph 0.16s cubic-bezier(0.22,1,0.36,1);transform-origin:top}`}</style>
+.morph-menu{animation:menuMorph 0.16s cubic-bezier(0.22,1,0.36,1);transform-origin:top}
+/* delete / collapse: a removed row fades and collapses its own height before it
+   leaves the DOM. Applied via the collapseThenRemove() helper. */
+.collapsing{overflow:hidden!important;animation:collapseOut 0.32s cubic-bezier(0.4,0,0.2,1) forwards;pointer-events:none}
+@keyframes collapseOut{0%{opacity:1;transform:translateX(0)}35%{opacity:0;transform:translateX(-10px)}100%{opacity:0;transform:translateX(-10px);max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}`}</style>
 
       <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", display: "flex", flexDirection: "column", padding: sidebarHidden ? 0 : "20px 0", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease", position: "relative" }}>
         <div style={{ padding: "0 20px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -12341,27 +12420,16 @@ select.morph-select:hover{border-color:#C7CBD1}
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8 }}>
           <div style={{ padding: "8px 20px" }}><span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1px" }}>Settings</span></div>
           <div onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconGear /> Settings</div>
-          <div onClick={function() { setPagePersist("po-recon"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "po-recon" && !showLogin ? 500 : 400, color: page === "po-recon" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "po-recon" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> PO Reconciliation</div>
-          <div onClick={function() { setPagePersist("hub-architecture"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "hub-architecture" && !showLogin ? 500 : 400, color: page === "hub-architecture" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "hub-architecture" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> Hub Architecture</div>
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ padding: "0 12px" }}>
-          <div onClick={function() { setPagePersist("settings"); setShowLogin(false); }} title="Open Settings → Connections" style={{ padding: "12px 14px", background: "rgba(255,255,255,0.04)", borderRadius: 10, border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", transition: "background 0.15s" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Dot color={ok ? "#34D399" : "#F87171"} /><span style={{ fontSize: 12, color: ok ? "#34D399" : "#F87171", fontWeight: 500 }}>{ok ? "Acumatica connected" : "Acumatica not connected"}</span></div>
-            {ok && cred.username && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 3, paddingLeft: 16 }}>{cred.username}</div>}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}><IconGmail /><span style={{ fontSize: 12, color: gmail ? "#60A5FA" : "rgba(255,255,255,0.4)", fontWeight: 500 }}>{gmail ? "Gmail connected" : "Gmail not connected"}</span></div>
-            {gmail && gmail.email && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 3, paddingLeft: 22 }}>{gmail.email}</div>}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5, marginTop: 10, fontSize: 11, fontWeight: 600, color: "#93bbfc" }}><IconGear /> Manage in Settings →</div>
-          </div>
-        </div>
       </div>
 
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
+      <div className="app-main" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
         <div style={{ padding: "16px 32px", borderBottom: "0.5px solid #E5E7EB", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#FFFFFF" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {sidebarHidden && <button onClick={function() { setSidebarHidden(false); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", color: "#6B7280", display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4 }} title="Show sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg></button>}
             {!showLogin && <Dot color={activeColor} />}<span style={{ fontSize: 18, fontWeight: 500, color: "#1F2937" }}>{showLogin ? "Acumatica Login" : activeLabel}</span>{isWH && !showLogin && <span style={{ fontSize: 11, background: activeColor + "15", color: activeColor, padding: "3px 10px", borderRadius: 6, fontWeight: 500 }}>{page}</span>}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{!ok && !showLogin && <span style={{ fontSize: 12, color: "#DC2626", display: "flex", alignItems: "center", gap: 4 }}><IconLock /> View only</span>}<span style={{ fontSize: 12, color: "#6B7280" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{!ok && !showLogin && <span style={{ fontSize: 12, color: "#DC2626", display: "flex", alignItems: "center", gap: 4 }}><IconLock /> View only</span>}{!gmail && <button onClick={connectGmail} title="Gmail not connected — click to connect" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 999, padding: "4px 10px 4px 8px", cursor: "pointer", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}><IconGmail /><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16, borderRadius: 999, background: "#EF4444" }}><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg></span></button>}<span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div>
         </div>
         <div style={{ padding: 32, flex: 1 }}>
           {showLogin && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 400 }}><div style={{ background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 12, padding: 32, width: 400, textAlign: "center" }}><div style={{ width: 56, height: 56, borderRadius: 14, background: "rgba(59,130,246,0.15)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><IconKey /></div><h2 style={{ fontSize: 20, fontWeight: 700, color: "#1F2937", margin: "0 0 4px" }}>Acumatica Login</h2><p style={{ color: "#9CA3AF", fontSize: 11, margin: "0 0 24px" }}>Shared across all tools</p><div style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 12 }}><div><label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 4 }}>Username</label><input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" /></div><div><label style={{ fontSize: 12, color: "#6B7280", fontWeight: 500, display: "block", marginBottom: 4 }}>Password</label><input style={{ background: "#F8F9FB", border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 12px", color: "#374151", fontSize: 13, outline: "none", width: "100%" }} type="password" value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" /></div><button onClick={login} disabled={loginLoading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", background: "#3B82F6", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 13, fontWeight: 600, cursor: loginLoading ? "wait" : "pointer", marginTop: 8, opacity: loginLoading ? 0.7 : 1 }}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying...</> : "Connect"}</button></div></div></div>}
@@ -12382,9 +12450,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           {!showLogin && page === "vendor-inventory" && <VendorInventoryTool toast={showToast} />}
           {!showLogin && page === "hills-master" && <HillsMasterTool toast={showToast} />}
           {!showLogin && page === "forecasting" && <ForecastingTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
-          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules") && <SettingsPage cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
-          {!showLogin && page === "po-recon" && <PoReconPage cred={cred} ok={ok} lp={promptLogin} toast={showToast} />}
-          {!showLogin && page === "hub-architecture" && <HubArchitecture />}
+          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "connections"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} toggleDark={toggleDark} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
         </div>
       </div>
 
