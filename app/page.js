@@ -6613,6 +6613,187 @@ function GGMTracker(props) {
 }
 
 /* ═══════ HOW-TO GUIDE ═══════ */
+/* ═══════ HUB ARCHITECTURE (interactive bubble map) ═══════ */
+// Self-contained: no external libs. Columns left→right: external systems →
+// data stores → API routes → tools you click → scheduled automation.
+// Click a bubble to focus it: panel shows what it is + what it connects to,
+// with an expandable "how it works / why / gotchas". Data compiled from the
+// actual codebase (routes, GIs, sheets, external systems, crons, tools).
+var HUB_ARCH_LAYERS = [
+  { id: "external", label: "External systems", x: 0.11 },
+  { id: "store", label: "Data stores / cache", x: 0.30 },
+  { id: "route", label: "API routes", x: 0.52 },
+  { id: "tool", label: "Tools you click", x: 0.74 },
+  { id: "auto", label: "Automation (crons)", x: 0.92 },
+];
+var HUB_ARCH_LC = { external: "#6366F1", store: "#0891B2", route: "#64748B", tool: "#2563EB", auto: "#D97706" };
+var HUB_ARCH_NODES = [
+  { id: "acumatica", layer: "external", r: 21, label: "Acumatica ERP", summary: "The ERP system of record for POs, inventory and pricing. The hub reads it via ~25 Generic Inquiries (OData) and writes POs via the contract-based REST API.", how: "Reads: Generic Inquiries exposed via OData (short-dating, backorder, replenishment, pricing, discontinued, cross-refs, etc.). Writes: contract-based REST API to create/check/delete POs and post inventory adjustments. Auth = username/password (your login, or service-account env creds for crons).", why: "Acumatica is Vetcove's source of truth for purchasing and inventory \u2014 everything the hub does reflects or changes it.", gotcha: "A per-warehouse KV lock (acu-lock) stops two Acumatica sessions colliding. Inventory adjustments are created ON HOLD (never auto-released). Locations are vendor-scoped: e.g. CT-FL only exists under the right vendor." },
+  { id: "snowflake", layer: "external", r: 19, label: "Snowflake", summary: "Vetcove's data warehouse. The hub reads live vendor-inventory and OOS data from it (read-only, key-pair auth).", how: "SQL REST API with key-pair (JWT) auth. Reads from PERSONAL.TIMOTHY: VENDORINVENTORY (rebuilt by a stored proc) and the two real-time OOS views.", why: "Snowflake has fresher, richer vendor-inventory data than Acumatica for out-of-stock detection (reads the live staging scrape).", gotcha: "Hub connects as role HD_PROCUREMENT_ROLE \u2014 new objects need SELECT granted to it. OOS views read staging, so they're fresher than the Hex dashboard's dim by several hours." },
+  { id: "google", layer: "external", r: 18, label: "Google (Sheets + Gmail)", summary: "Google Sheets hold the per-warehouse trackers; Gmail is used to create vendor email drafts.", how: "Sheets: service-account reads published CSV / Sheets API. Gmail: OAuth refresh token to create drafts. Tracker sheets are per-warehouse (NY, OH, CA, TX, LI, SD, OTC, GGM-KY/AZ, CT-FL).", why: "The team maintains tracking data in shared Google Sheets; email drafts let you review before sending.", gotcha: "GOOGLE_SA_PRIVATE_KEY must be base64 (a literal \\n breaks the PEM decoder). The hub creates drafts, never sends." },
+  { id: "slack", layer: "external", r: 13, label: "Slack", summary: "Receives backorder alert messages via an incoming webhook.", how: "SLACK_BACKORDER_WEBHOOK_URL \u2014 the backorder-check cron posts a formatted message.", why: "Pushes daily backorder status to the team channel without anyone opening the hub.", gotcha: "" },
+  { id: "edi", layer: "external", r: 13, label: "EDI / Make.com", summary: "Created POs are transmitted to vendors (TrueCommerce EDI) via a webhook; Make.com orchestrates.", how: "EDI_WEBHOOK_URL receives the PO payload from acumatica-process-pos; a Make.com scenario relays it to TrueCommerce EDI.", why: "Automates sending POs to vendors electronically instead of manual entry.", gotcha: "" },
+  { id: "kv", layer: "store", r: 18, label: "Upstash KV (Redis)", summary: "Key-value cache + coordination. Holds cached data, notes, email overrides, and the Acumatica concurrency lock.", how: "Upstash Redis REST API (KV_REST_API_URL/TOKEN). Stores vendor-inventory cache, OOS notes/miss-counts, truckloader email overrides, pallet data, and acu-lock:<warehouse>.", why: "Avoids re-querying slow sources on every load, shares state between tools, and serializes Acumatica access.", gotcha: "Company deployment uses the copper-grass store (ace-narwhal-84881). A read-only token breaks writes (the PO lock). Integration vars are prefixed INVENTORY_HUB_KV_*; the code falls back to them." },
+  { id: "gsheets", layer: "store", r: 15, label: "Tracker Google Sheets", summary: "Per-warehouse shared sheets holding short-dating / backorder / tracking rows the team edits by hand.", how: "One sheet per warehouse (TRACKER_SHEET_URL_*). Read via published CSV; some written via the Sheets API (tracker-append).", why: "The operational source the team maintains; the hub reads and appends to them.", gotcha: "A blank/mismatched header row makes a sheet parse as empty (caused the Brooklyn Fuze tracker outage)." },
+  { id: "ooshist", layer: "store", r: 12, label: "OOS History Sheet", summary: "A Google Sheet that accumulates a daily OOS snapshot for trend history.", how: "The oos-history cron appends one row per day (OOS_HISTORY_SHEET_ID).", why: "Keeps a historical record of OOS counts that Snowflake's live views don't retain.", gotcha: "" },
+  { id: "r_acumatica", layer: "route", r: 16, label: "/api/acumatica", summary: "The main Acumatica read gateway \u2014 runs ~25 Generic Inquiries by name and maps their columns to labels.", how: "POST { type } picks a GI (OData), fetches it, and maps flexible column names to labels. Also acquires/releases the KV lock for write flows.", why: "One configurable route backs most read-driven tools (trackers, pricing, discontinued, replenishment).", gotcha: "Field mapping is forgiving: add a label + candidate keys and it picks up the GI column whatever its exact name." },
+  { id: "r_po", layer: "route", r: 14, label: "PO create / check / delete routes", summary: "Create POs, check if they exist, remove lines, clean up placeholders \u2014 the write side of Acumatica.", how: "acumatica-create-po, -check-po, -find-delete-po, -remove-po-lines, -po-import-create, -process-pos. Contract-based REST.", why: "The PO Tools and Generic PO Translator turn vendor files into real Acumatica POs.", gotcha: "cleanCode() strips hidden whitespace (incl. U+00A0) from IDs; vendor-scoped Locations must match the vendor." },
+  { id: "r_adjust", layer: "route", r: 11, label: "/api/acumatica-inventory-adjustment", summary: "Creates an inventory adjustment in Acumatica, ON HOLD (created + saved, never released).", how: "PUTs one InventoryAdjustment with Hold:true. Branch = VETCOVE.", why: "Cycle Counting pushes counts to Acumatica for a human to review and release.", gotcha: "Deliberately never released \u2014 a person releases it in Acumatica." },
+  { id: "r_lock", layer: "route", r: 11, label: "/api/acumatica-lock", summary: "Per-warehouse advisory lock in KV so two Acumatica operations don't collide.", how: "SET NX EX 120 on acu-lock:<wh>, with acquire / release / status actions.", why: "Acumatica sessions collide if two PO operations run at once; the lock serializes them.", gotcha: "'Someone is running an operation' = lock held. A read-only KV token makes acquire fail and falsely report busy." },
+  { id: "r_vendinv", layer: "route", r: 13, label: "/api/vendor-inventory", summary: "Reads vendor inventory from Snowflake (with KV cache); can rebuild via a stored proc on refresh.", how: "?refresh=1 CALLs REFRESH_VENDORINVENTORY then reads; otherwise a strict cache read. Writes the shared KV cache.", why: "Feeds the Vendor Inventory tab and the Cycle Counting picker with current stock.", gotcha: "'Real-time' = rebuild-on-demand from staging, then read. Snowflake is fetched only on explicit actions." },
+  { id: "r_oos", layer: "route", r: 13, label: "OOS routes", summary: "Read the two real-time OOS Snowflake views (top + per-warehouse) and the totals.", how: "oos-vendor-report (SNOWFLAKE_OOS_TABLE), oos-allwhse-nos-oos (SNOWFLAKE_OOS_ALLWHSE_TABLE), oos-total-items-ever.", why: "Back the OOS Tracker's two tables and per-vendor tabs.", gotcha: "Table names are env-configurable \u2014 repointed from static tables to the real-time views without a code change." },
+  { id: "r_sheets", layer: "route", r: 12, label: "/api/sheets + tracker-read / append", summary: "Read and append the per-warehouse tracker Google Sheets.", how: "sheets (published CSV read), tracker-read / tracker-append (Sheets API). Header auto-detected.", why: "Trackers, the Fuze/GGM/Caretria tabs, and short-dating/backorder read from here.", gotcha: "Header detection scans the first 10 rows for Supplier/Manufacturer + NDC; a blank header = empty parse." },
+  { id: "r_gmail", layer: "route", r: 11, label: "Gmail routes", summary: "OAuth + draft creation for vendor emails.", how: "gmail-auth, gmail-callback (OAuth), gmail-drafts (create draft).", why: "Short-dating / backorder / Hills / CP email flows create a Gmail draft for review.", gotcha: "Creates drafts only \u2014 you review and send." },
+  { id: "r_kv", layer: "route", r: 11, label: "/api/kv", summary: "Generic KV read/write proxy, secret-gated.", how: "GET/POST with an x-kv-secret header. Backs notes, overrides and caches.", why: "Lets the browser read/write shared state without exposing the KV token.", gotcha: "401 without the NEXT_PUBLIC_KV_SECRET header." },
+  { id: "r_parse", layer: "route", r: 10, label: "/api/parse-xlsx + po-import", summary: "Parse uploaded vendor files (xlsx / PDF) into structured PO lines.", how: "parse-xlsx (spreadsheets), po-import (PDF parsers incl. the Caretria dual-format).", why: "Turns messy vendor PO files into clean lines the PO tools can create.", gotcha: "Caretria has two PDF layouts; the parser handles both. GGM PO1027's NDC format is a known edge case." },
+  { id: "t_po", layer: "tool", r: 15, label: "PO Tools", summary: "Per-warehouse PO creation (Brooklyn, Seven Hills, Hayward, Dallas, GoGoMeds).", how: "Fetch vendor data \u2192 build PO lines \u2192 create in Acumatica \u2192 add to the receiving tracker.", why: "The core purchasing workflow, one tool per fulfillment warehouse.", gotcha: "Uses the KV lock around Acumatica writes." },
+  { id: "t_trans", layer: "tool", r: 13, label: "Generic PO Translator", summary: "Turns a vendor PO file (PDF/xlsx) into an Acumatica PO, by vendor type.", how: "Parse file \u2192 look up the pricing GI by vendor type \u2192 create PO. Handles Caretria, GGM, TP, etc.", why: "Vendors send POs in many formats; this normalizes them.", gotcha: "A description-mismatch highlight flags PO vs Acumatica name differences (incl. tablet/capsule)." },
+  { id: "t_cycle", layer: "tool", r: 12, label: "Cycle Counting", summary: "Count stock and push an on-hold inventory adjustment to Acumatica.", how: "Pull vendor inventory \u2192 enter counts \u2192 create an adjustment ON HOLD. Daily auto-wipe.", why: "Reconcile physical counts to Acumatica without auto-committing.", gotcha: "Auto-refreshes vendor inventory before Generate if it's stale for the day." },
+  { id: "t_truck", layer: "tool", r: 13, label: "Hills Truckloader", summary: "Builds optimized truck loads of Hills replenishment and drafts vendor emails / EDI.", how: "Fetch the replenishment GI \u2192 optimize pallets onto trucks \u2192 fill suggestions \u2192 EDI + draft.", why: "Plans full-truck Hills orders efficiently.", gotcha: "Now CA-only (FL/TX/NJ removed). 'Add fill to trucks' is incremental; 'Re-edit Order' re-optimizes fully." },
+  { id: "t_oos", layer: "tool", r: 14, label: "OOS Tracker", summary: "Out-of-stock items per vendor (FuzeRx, GoGoMeds, CGP, Phillips) from the real-time Snowflake views.", how: "Two tables (top + per-warehouse) from the Snowflake views, plus order/recovery context from sheets & open POs.", why: "Shows what's OOS right now so the team can reroute / reorder.", gotcha: "Reads staging \u2192 fresher than the Hex dashboard. The Phillips tab is Easton-only until CO/SC land in Snowflake." },
+  { id: "t_track", layer: "tool", r: 13, label: "Trackers (Short-Dating / Backorder / Fuze / GGM / Caretria)", summary: "Per-warehouse views of short-dating and backorder items, with vendor email drafts.", how: "Read tracker sheets + Acumatica GIs; search by Inventory ID / description; create emails.", why: "Day-to-day monitoring of dating and backorder status by warehouse.", gotcha: "Email subjects include the vendor name; Clipper emails include the Vendor Alt ID column." },
+  { id: "t_vendinv", layer: "tool", r: 12, label: "Vendor Inventory", summary: "Current vendor stock from Snowflake, with an Active column and refresh.", how: "Reads /api/vendor-inventory (cache or rebuild). A shared refresh freshens Cycle Counting too.", why: "One place to see live vendor stock levels.", gotcha: "Snowflake is only fetched on explicit refresh/generate actions." },
+  { id: "t_disc", layer: "tool", r: 11, label: "Discontinued", summary: "Discontinued / supersession items per vendor (Fuze, GGM, CGP, CT).", how: "Reads the per-vendor DiscontinuedSupersession GIs; a weekly cron caches them.", why: "Tracks items being dropped or replaced so the catalog stays current.", gotcha: "" },
+  { id: "t_forecast", layer: "tool", r: 11, label: "Forecasting", summary: "Generics demand forecasting across vendors.", how: "Growth models (e.g. last-month \u00d7 growth) over historical demand.", why: "Plan generic purchasing ahead of need.", gotcha: "" },
+  { id: "t_hillsmaster", layer: "tool", r: 11, label: "Hills Master / Hills & Pawtree", summary: "Pallet weights + units-per-pallet data for Hills items; feeds the Truckloader directly.", how: "Edit pallet data inline (saved to KV); the Truckloader reads it live.", why: "Keeps truck-load math accurate as Hills packaging changes.", gotcha: "Edits here take effect in the Truckloader immediately (shared KV key)." },
+  { id: "c_vendinv", layer: "auto", r: 11, label: "vendor-inventory-cache (3\u00d7/day)", summary: "Rebuilds the vendor-inventory cache 3\u00d7 daily (02:25, 10:25, 22:25 UTC).", how: "Calls the refresh then writes the KV cache.", why: "Keeps the cache warm so tools load fast.", gotcha: "" },
+  { id: "c_backorder", layer: "auto", r: 10, label: "backorder-check (daily 12:00)", summary: "Posts the daily backorder status to Slack.", how: "Reads backorder data \u2192 formats \u2192 Slack webhook.", why: "Proactive team alert without opening the hub.", gotcha: "" },
+  { id: "c_ooshist", layer: "auto", r: 10, label: "oos-history (daily 23:30)", summary: "Appends the daily OOS snapshot to the history sheet.", how: "Reads OOS \u2192 appends a row to the Google Sheet.", why: "Builds OOS trend history over time.", gotcha: "" },
+  { id: "c_disc", layer: "auto", r: 9, label: "discontinued crons", summary: "Caches discontinued data daily plus a weekly Friday refresh.", how: "discontinued-cache (daily 10:00), discontinued-weekly (Fri 13:00).", why: "Keeps the Discontinued tool fast and current.", gotcha: "" },
+  { id: "c_recon", layer: "auto", r: 9, label: "po-recon + po-eod-clear + prewarm", summary: "Nightly PO reconciliation, end-of-day lock clear, and cache prewarm.", how: "po-recon (04:00), po-eod-clear (08:00), prewarm-cache (11:00).", why: "Keeps PO data reconciled and clears stale locks.", gotcha: "" },
+];
+var HUB_ARCH_EDGES = [
+  ["r_acumatica", "acumatica"], ["r_acumatica", "kv"],
+  ["r_po", "acumatica"], ["r_adjust", "acumatica"], ["r_lock", "kv"],
+  ["r_vendinv", "snowflake"], ["r_vendinv", "kv"], ["r_oos", "snowflake"],
+  ["r_sheets", "google"], ["r_sheets", "gsheets"], ["r_gmail", "google"], ["r_kv", "kv"], ["r_parse", "edi"], ["r_po", "edi"],
+  ["t_po", "r_po"], ["t_po", "r_lock"], ["t_po", "r_acumatica"],
+  ["t_trans", "r_parse"], ["t_trans", "r_po"], ["t_trans", "r_acumatica"],
+  ["t_cycle", "r_adjust"], ["t_cycle", "r_vendinv"], ["t_cycle", "r_lock"],
+  ["t_truck", "r_acumatica"], ["t_truck", "r_po"], ["t_truck", "r_gmail"], ["t_truck", "edi"], ["t_truck", "t_hillsmaster"],
+  ["t_oos", "r_oos"], ["t_oos", "r_sheets"], ["t_oos", "r_acumatica"], ["t_oos", "kv"],
+  ["t_track", "r_sheets"], ["t_track", "r_acumatica"], ["t_track", "r_gmail"],
+  ["t_vendinv", "r_vendinv"], ["t_disc", "r_acumatica"], ["t_forecast", "r_acumatica"], ["t_hillsmaster", "r_kv"], ["t_truck", "kv"],
+  ["c_vendinv", "r_vendinv"], ["c_vendinv", "kv"],
+  ["c_backorder", "r_sheets"], ["c_backorder", "slack"],
+  ["c_ooshist", "r_oos"], ["c_ooshist", "ooshist"], ["c_ooshist", "google"],
+  ["c_disc", "r_acumatica"], ["c_disc", "kv"], ["c_recon", "acumatica"], ["c_recon", "kv"],
+  ["gsheets", "google"], ["ooshist", "google"],
+];
+
+function HubArchitecture(props) {
+  var wrapRef = useRef(null);
+  var _sel = useState(null), sel = _sel[0], setSel = _sel[1];
+  var _q = useState(""), q = _q[0], setQ = _q[1];
+  var _expanded = useState(false), expanded = _expanded[0], setExpanded = _expanded[1];
+  var _dims = useState({ w: 1100, h: 700 }), dims = _dims[0], setDims = _dims[1];
+
+  var nodeById = useMemo(function() { var m = {}; HUB_ARCH_NODES.forEach(function(n) { m[n.id] = n; }); return m; }, []);
+  var layout = useMemo(function() {
+    var byLayer = {}; HUB_ARCH_LAYERS.forEach(function(l) { byLayer[l.id] = []; });
+    HUB_ARCH_NODES.forEach(function(n) { byLayer[n.layer].push(n); });
+    var pos = {};
+    HUB_ARCH_LAYERS.forEach(function(l) {
+      var list = byLayer[l.id], n = list.length;
+      list.forEach(function(nd, i) { pos[nd.id] = { x: l.x, y: (i + 1) / (n + 1) }; });
+    });
+    return pos;
+  }, []);
+
+  useEffect(function() {
+    function measure() {
+      if (!wrapRef.current) return;
+      var w = wrapRef.current.clientWidth || 1000;
+      setDims({ w: w, h: Math.max(600, Math.min(860, w * 0.66)) });
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return function() { window.removeEventListener("resize", measure); };
+  }, []);
+
+  var neighbors = useMemo(function() {
+    if (!sel) return {};
+    var s = {}; s[sel] = true;
+    HUB_ARCH_EDGES.forEach(function(e) { if (e[0] === sel) s[e[1]] = true; if (e[1] === sel) s[e[0]] = true; });
+    return s;
+  }, [sel]);
+
+  function px(n) { return layout[n.id].x * dims.w; }
+  function py(n) { return layout[n.id].y * dims.h; }
+  function matchQ(n) { if (!q) return false; return (n.label + " " + n.summary).toLowerCase().indexOf(q.toLowerCase()) >= 0; }
+  var selNode = sel ? nodeById[sel] : null;
+  var selLayerLabel = selNode ? (HUB_ARCH_LAYERS.filter(function(l) { return l.id === selNode.layer; })[0] || {}).label : "";
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div>
+        <p style={{ color: "#6B7280", fontSize: 13, margin: "0 0 10px" }}>Every database, link, Google Sheet, Generic Inquiry, and tool in the hub, and how they connect. Click a bubble to focus it — the panel shows what it is and what it connects to, with a “how it works / why / gotchas” you can expand. Columns go left→right: external systems → data stores → API routes → the tools you click → scheduled automation.</p>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search nodes…" style={{ padding: "7px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, width: 220 }} />
+          {sel && <button onClick={function() { setSel(null); setExpanded(false); }} style={{ padding: "7px 12px", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 12, background: "#fff", cursor: "pointer" }}>✕ Clear focus</button>}
+          <div style={{ display: "flex", gap: 12, marginLeft: "auto", flexWrap: "wrap" }}>
+            {HUB_ARCH_LAYERS.map(function(l) {
+              return <div key={l.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#6B7280" }}><span style={{ width: 10, height: 10, borderRadius: 10, background: HUB_ARCH_LC[l.id], display: "inline-block" }} />{l.label}</div>;
+            })}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+        <div ref={wrapRef} style={{ flex: 1, minWidth: 0, border: "1px solid #EEF0F3", borderRadius: 12, background: "linear-gradient(180deg,#FBFCFE,#F6F8FB)", overflow: "hidden" }}>
+          <svg width={dims.w} height={dims.h} style={{ display: "block" }}>
+            {HUB_ARCH_LAYERS.map(function(l) {
+              return <text key={"ll" + l.id} x={l.x * dims.w} y={18} textAnchor="middle" fontSize={11} fontWeight={600} fill={HUB_ARCH_LC[l.id]} opacity={0.8}>{l.label}</text>;
+            })}
+            {HUB_ARCH_EDGES.map(function(e, i) {
+              var a = nodeById[e[0]], b = nodeById[e[1]];
+              if (!a || !b) return null;
+              var active = sel && (e[0] === sel || e[1] === sel);
+              var dim = sel && !active;
+              return <line key={"e" + i} x1={px(a)} y1={py(a)} x2={px(b)} y2={py(b)} stroke={active ? HUB_ARCH_LC[a.layer] : "#CBD5E1"} strokeWidth={active ? 2 : 1} opacity={dim ? 0.06 : (active ? 0.8 : 0.35)} />;
+            })}
+            {HUB_ARCH_NODES.map(function(n) {
+              var cx = px(n), cy = py(n);
+              var isSel = sel === n.id, isNbr = sel && neighbors[n.id], dim = sel && !isSel && !isNbr, hit = matchQ(n);
+              var col = HUB_ARCH_LC[n.layer];
+              return (
+                <g key={n.id} style={{ cursor: "pointer" }} onClick={function() { setSel(n.id); setExpanded(false); }}>
+                  <circle cx={cx} cy={cy} r={n.r} fill={col} opacity={dim ? 0.12 : (isSel ? 1 : 0.82)} stroke={hit || isSel ? "#111827" : "#fff"} strokeWidth={hit ? 3 : (isSel ? 2.5 : 1.5)} />
+                  <text x={cx} y={cy + n.r + 11} textAnchor="middle" fontSize={9.5} fill={dim ? "#C7CDD6" : "#374151"} fontWeight={isSel ? 700 : 500} style={{ pointerEvents: "none" }}>{n.label.length > 26 ? n.label.slice(0, 24) + "…" : n.label}</text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+        <div style={{ width: 300, flexShrink: 0 }}>
+          {!selNode
+            ? <div style={{ padding: 16, border: "1px dashed #E5E7EB", borderRadius: 12, color: "#9CA3AF", fontSize: 13, textAlign: "center" }}>Click a bubble to see how it works and what it connects to.</div>
+            : <div style={{ padding: 16, border: "1px solid #EEF0F3", borderRadius: 12, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                  <span style={{ width: 12, height: 12, borderRadius: 12, background: HUB_ARCH_LC[selNode.layer], display: "inline-block", flexShrink: 0 }} />
+                  <span style={{ fontSize: 15, fontWeight: 700, color: "#111827" }}>{selNode.label}</span>
+                </div>
+                <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.5, color: "#9CA3AF", marginBottom: 8, fontWeight: 600 }}>{selLayerLabel}</div>
+                <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5, margin: "0 0 12px" }}>{selNode.summary}</p>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "#6B7280", marginBottom: 6 }}>Connects to</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                  {Object.keys(neighbors).filter(function(id) { return id !== sel; }).map(function(id) {
+                    var nn = nodeById[id]; if (!nn) return null;
+                    return <button key={id} onClick={function() { setSel(id); setExpanded(false); }} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 20, border: "1px solid " + HUB_ARCH_LC[nn.layer], color: HUB_ARCH_LC[nn.layer], background: "#fff", cursor: "pointer" }}>{nn.label.length > 22 ? nn.label.slice(0, 20) + "…" : nn.label}</button>;
+                  })}
+                </div>
+                {(selNode.how || selNode.why || selNode.gotcha) && <button onClick={function() { setExpanded(!expanded); }} style={{ fontSize: 12, padding: "6px 10px", borderRadius: 8, border: "1px solid #E5E7EB", background: expanded ? "#F3F4F6" : "#fff", cursor: "pointer", width: "100%", fontWeight: 600, color: "#374151" }}>{expanded ? "− Hide how it works" : "+ How it works / why / gotchas"}</button>}
+                {expanded && <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+                  {selNode.how && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#2563EB", marginBottom: 2 }}>HOW IT WORKS</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.how}</div></div>}
+                  {selNode.why && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#059669", marginBottom: 2 }}>WHY</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.why}</div></div>}
+                  {selNode.gotcha && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#D97706", marginBottom: 2 }}>GOTCHAS</div><div style={{ fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>{selNode.gotcha}</div></div>}
+                </div>}
+              </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function HowToGuide(props) {
   var toast = props.toast;
   var TOOL_COLOR = "#6B7280";
@@ -11937,8 +12118,8 @@ export default function Hub() {
   );
 
   var isWH = page in WH;
-  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : page === "vendor-settings" ? "#6366F1" : page === "po-recon" ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "how-to" ? "#6B7280" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
-  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : page === "vendor-settings" ? "Vendor Settings" : page === "po-recon" ? "PO Reconciliation" : page === "forecasting" ? "Forecasting" : page === "how-to" ? "How-To Guide" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Vendor Settings";
+  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : page === "vendor-settings" ? "#6366F1" : page === "po-recon" ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "how-to" ? "#6B7280" : page === "hub-architecture" ? "#6366F1" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
+  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : page === "vendor-settings" ? "Vendor Settings" : page === "po-recon" ? "PO Reconciliation" : page === "forecasting" ? "Forecasting" : page === "how-to" ? "How-To Guide" : page === "hub-architecture" ? "Hub Architecture" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Vendor Settings";
 
   function SideLink(p) {
     var active = page === p.id && !showLogin;
@@ -11983,6 +12164,7 @@ export default function Hub() {
           <div onClick={function() { setPagePersist("vendor-settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "vendor-settings" && !showLogin ? 500 : 400, color: page === "vendor-settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "vendor-settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconMail /> Vendor Settings</div>
           <div onClick={function() { setPagePersist("po-recon"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "po-recon" && !showLogin ? 500 : 400, color: page === "po-recon" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "po-recon" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> PO Reconciliation</div>
           <div onClick={function() { setPagePersist("how-to"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "how-to" && !showLogin ? 500 : 400, color: page === "how-to" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "how-to" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> How-To Guide</div>
+          <div onClick={function() { setPagePersist("hub-architecture"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", fontWeight: page === "hub-architecture" && !showLogin ? 500 : 400, color: page === "hub-architecture" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "hub-architecture" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconCSV /> Hub Architecture</div>
         </div>
         <div style={{ flex: 1 }} />
         <div style={{ padding: "0 12px" }}>
@@ -12034,6 +12216,7 @@ export default function Hub() {
           {!showLogin && (page === "vendor-settings" || page === "vendor-contacts" || page === "rules") && <VendorSettingsPage contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
           {!showLogin && page === "po-recon" && <PoReconPage cred={cred} ok={ok} lp={promptLogin} toast={showToast} />}
           {!showLogin && page === "how-to" && <HowToGuide toast={showToast} />}
+          {!showLogin && page === "hub-architecture" && <HubArchitecture />}
         </div>
       </div>
 
