@@ -2590,11 +2590,11 @@ function CycleCountTool(props) {
   // but differ by NDC are tracked as separate check rows (checking one won't check both).
   function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
   // Include/hold choices for rows with a warning: { key: true|false }. Unset = default:
-  // inactive items are held out (their counts are stale), open-PO items stay in.
+  // inactive items and shared-stock groups are held out, open-PO items stay in.
   var _includes = useState(function() { return sGet("cc-includes") || {}; }), includes = _includes[0], setIncludes = _includes[1];
   useEffect(function() { sSet("cc-includes", includes); }, [includes]);
-  function ccHasWarn(r) { return !!(r.inactive || r.openPos); }
-  function ccIncluded(r) { var v = includes[ccApprKey(r)]; return v === undefined ? !r.inactive : v; }
+  function ccHasWarn(r) { return !!(r.inactive || r.openPos || r.shared); }
+  function ccIncluded(r) { var v = includes[ccApprKey(r)]; return v === undefined ? !(r.inactive || r.shared) : v; }
   // Clear everything the tool holds (same as the Clear button). Also used by the
   // daily auto-wipe so the tool starts empty each new day. Pass reloadVendor=true
   // (the Clear button does) to immediately re-pull Vendor Inventory from the cache
@@ -3100,6 +3100,27 @@ function CycleCountTool(props) {
         });
       }
 
+      function ccReported(sku, row) { return isSftp && sftpMap.hasOwnProperty(sku) ? sftpMap[sku] : (parseFloat(row["Reported Qty"]) || 0); }
+      // NDCs of the same item where at least one is switched off but still has stock.
+      // Pharmacy Admin books an off NDC's stock under a sister NDC, so each line looks
+      // wrong by itself (one far over, one far under) and only the total means anything.
+      // Adjusting just one of them would create a real error, so they are held together.
+      var byItem = {}, sharedMap = {};
+      Object.keys(skuMap).forEach(function(sku) {
+        var id = String(skuMap[sku]["Manufacturer Number"] || "").trim();
+        if (id) (byItem[id] = byItem[id] || []).push(sku);
+      });
+      Object.keys(byItem).forEach(function(id) {
+        var lines = byItem[id].map(function(sku) {
+          return { sku: sku, off: ccIsInactive(skuMap[sku]), reported: ccReported(sku, skuMap[sku]), stock: parseFloat(skuMap[sku]["Stock Qty"]) || 0 };
+        });
+        var offWithStock = lines.some(function(l) { return l.off && (l.reported > 0 || l.stock !== 0); });
+        if (!offWithStock || !lines.some(function(l) { return !l.off; })) return;
+        var used = lines.filter(function(l) { return l.reported !== 0 || l.stock !== 0; });
+        var sum = function(k) { return Math.round(used.reduce(function(t, l) { return t + l[k]; }, 0) * 10) / 10; };
+        sharedMap[id] = { lines: used, reported: sum("reported"), stock: sum("stock") };
+      });
+
       // Build Inventory ID → Sales Unit + Base Unit maps from cached stock items
       var salesUnitMap = {};
       var baseUnitMap = {};
@@ -3150,6 +3171,7 @@ function CycleCountTool(props) {
         var pos = quantity > 0 ? openPoMap[invId] : null;
         output.push({
           inactive: ccIsInactive(vendorRow),
+          shared: sharedMap[invId] || null,
           openPos: pos ? Object.keys(pos).map(function(po) { return { po: po, left: pos[po].left, received: pos[po].received }; }) : null,
           inventoryId: invId,
           warehouse: wh,
@@ -3348,6 +3370,7 @@ function CycleCountTool(props) {
       removes: removes,
       nInactive: rows.filter(function(r) { return r.inactive; }).length,
       nOpenPo: rows.filter(function(r) { return r.openPos; }).length,
+      nShared: rows.filter(function(r) { return r.shared; }).length,
       nHeld: results.filter(function(r) { return !ccIncluded(r); }).length,
     });
   }
@@ -3565,15 +3588,18 @@ function CycleCountTool(props) {
       }
       var inactiveCount = results.filter(function(r) { return r.inactive; }).length;
       var openPoCount = results.filter(function(r) { return r.openPos; }).length;
-      var hasWarn = inactiveCount > 0 || openPoCount > 0;
+      var sharedItems = {}; results.forEach(function(r) { if (r.shared) sharedItems[r.inventoryId] = 1; });
+      var sharedCount = Object.keys(sharedItems).length;
+      var hasWarn = inactiveCount > 0 || openPoCount > 0 || sharedCount > 0;
       return <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 300px)" })}>
         {hasDoh && flaggedCount > 0 && <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "rgba(220,38,38,0.04)", borderBottom: "1px solid rgba(220,38,38,0.15)", fontSize: 12, color: "var(--text-muted,#6B7280)" }}>
           <span style={{ color: "#DC2626", fontWeight: 600 }}>{"⚠"} {flaggedCount} flagged ({"|"}DoS{"|"} {">"} 14 days or unknown DRR)</span>
           <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"·"}</span>
           <span>Check to approve for CC upload; leave unchecked to route to CC check.</span>
         </div>}
-        {(inactiveCount > 0 || openPoCount > 0) && <div style={{ padding: "10px 14px", background: "rgba(217,119,6,0.06)", borderBottom: "1px solid rgba(217,119,6,0.2)", fontSize: 12, color: "var(--text-muted,#6B7280)", lineHeight: 1.6 }}>
+        {hasWarn && <div style={{ padding: "10px 14px", background: "rgba(217,119,6,0.06)", borderBottom: "1px solid rgba(217,119,6,0.2)", fontSize: 12, color: "var(--text-muted,#6B7280)", lineHeight: 1.6 }}>
           {inactiveCount > 0 && <div><strong style={{ color: "#D97706" }}>{"⚠"} {inactiveCount} inactive in Pharmacy Admin</strong> {"·"} counts may be stale, so {inactiveCount === 1 ? "it is" : "they are"} left out of the adjustment unless you tick Include.</div>}
+          {sharedCount > 0 && <div><strong style={{ color: "#D97706" }}>{"⚠"} {sharedCount} {sharedCount === 1 ? "item" : "items"} with stock split across NDCs</strong> {"·"} one NDC is off, so its stock may be sitting under a sister NDC. All of its rows are left out together. Turn the vendor supply on, wait, then Refresh and Generate again.</div>}
           {openPoCount > 0 && <div><strong style={{ color: "#D97706" }}>{"⚠"} {openPoCount} with an open PO here</strong> {"·"} if the pharmacy already counted that stock, adjusting now and receiving later counts it twice. Untick Include to hold {openPoCount === 1 ? "it" : "one"} back.</div>}
         </div>}
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
@@ -3606,9 +3632,13 @@ function CycleCountTool(props) {
             var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "var(--text-2,#374151)");
             var warned = ccHasWarn(r), included = ccIncluded(r);
             return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft, opacity: included ? 1 : 0.55 }}>
-              {hasWarn && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{warned ? <input type="checkbox" className="hub-native" checked={included} title={included ? "Untick to leave this row out" : "Tick to include this row anyway"} onChange={function() { var u = Object.assign({}, includes); u[ccApprKey(r)] = !included; setIncludes(u); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
+              {hasWarn && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{warned ? <input type="checkbox" className="hub-native" checked={included} title={included ? "Untick to leave this row out" : "Tick to include this row anyway"} onChange={function() { var u = Object.assign({}, includes); (r.shared ? results.filter(function(x) { return x.shared && x.inventoryId === r.inventoryId; }) : [r]).forEach(function(x) { u[ccApprKey(x)] = !included; }); setIncludes(u); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
               {hasWarn && <td style={Object.assign({}, S.td, { fontSize: 12, color: "var(--warn-text,#B45309)", minWidth: 150 })}>
                 {r.inactive && <div style={{ fontWeight: 600 }}>Inactive</div>}
+                {r.shared && <div title={r.shared.lines.map(function(l) { return l.sku + (l.off ? " (off)" : "") + ": reported " + l.reported + ", stock " + l.stock; }).join("\n")} style={{ cursor: "help" }}>
+                  <strong>Shared stock</strong>: {r.shared.reported.toLocaleString()} reported vs {r.shared.stock.toLocaleString()} in stock across {r.shared.lines.length} NDCs
+                  {r.shared.lines.filter(function(l) { return !results.some(function(x) { return x.ndcClean === l.sku; }); }).map(function(l) { return <div key={l.sku}>Not in your list: {l.sku}{l.off ? " (off)" : ""}</div>; })}
+                </div>}
                 {r.openPos && r.openPos.map(function(p) { return <div key={p.po}><strong>{p.po}</strong>: {p.left} not received{p.received > 0 ? " (" + p.received + " received)" : ""}</div>; })}
               </td>}
               {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
@@ -3639,8 +3669,9 @@ function CycleCountTool(props) {
           <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Net qty change</span><span style={{ fontWeight: 600, color: adjConfirm.totalQty < 0 ? "#DC2626" : "#059669" }}>{adjConfirm.totalQty > 0 ? "+" : ""}{adjConfirm.totalQty}</span></div>
           <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Status on create</span><span style={{ fontWeight: 600, color: "#D97706" }}>On Hold (not released)</span></div>
         </div>
-        {(adjConfirm.nInactive > 0 || adjConfirm.nOpenPo > 0 || adjConfirm.nHeld > 0) && <div style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--warn-text,#B45309)", marginBottom: 14, lineHeight: 1.6 }}>
+        {(adjConfirm.nInactive > 0 || adjConfirm.nShared > 0 || adjConfirm.nOpenPo > 0 || adjConfirm.nHeld > 0) && <div style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--warn-text,#B45309)", marginBottom: 14, lineHeight: 1.6 }}>
           {adjConfirm.nInactive > 0 && <div>{"⚠"} Includes {adjConfirm.nInactive} inactive {adjConfirm.nInactive === 1 ? "item" : "items"}. Counts may be stale.</div>}
+          {adjConfirm.nShared > 0 && <div>{"⚠"} Includes {adjConfirm.nShared} {adjConfirm.nShared === 1 ? "row" : "rows"} whose stock is shared with an NDC that is off. Check the item total in Acumatica first.</div>}
           {adjConfirm.nOpenPo > 0 && <div>{"⚠"} Includes {adjConfirm.nOpenPo} {adjConfirm.nOpenPo === 1 ? "item" : "items"} with an open PO at this warehouse. Check for double-counting.</div>}
           {adjConfirm.nHeld > 0 && <div>{adjConfirm.nHeld} warned {adjConfirm.nHeld === 1 ? "row is" : "rows are"} left out.</div>}
         </div>}
