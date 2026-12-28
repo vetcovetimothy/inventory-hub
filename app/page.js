@@ -468,8 +468,8 @@ function makeStyles(accent) {
     },
     inp: { background: "var(--input,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 14px", color: "var(--text,#1F2937)", fontSize: 13, outline: "none", width: "100%" },
     sel: { background: "var(--input,#F9FAFB) url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>\") no-repeat right 10px center", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "9px 30px 9px 14px", color: "var(--text,#1F2937)", fontSize: 13, outline: "none", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none", transition: "border-color 0.18s ease, box-shadow 0.18s ease" },
-    th: { padding: "10px 16px", textAlign: "left", background: "var(--th-bg,#F9FAFB)", color: "var(--text-faint,#9CA3AF)", fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "1px solid var(--border,#E5E7EB)", position: "sticky", top: 0, zIndex: 2 },
-    td: { padding: "14px 16px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", color: "var(--text-2,#374151)", fontSize: 13 },
+    th: { padding: "min(10px,var(--row-y,99px)) 16px", textAlign: "left", background: "var(--th-bg,#F9FAFB)", color: "var(--text-faint,#9CA3AF)", fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "1px solid var(--border,#E5E7EB)", position: "sticky", top: 0, zIndex: 2 },
+    td: { padding: "min(14px,var(--row-y,99px)) 16px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", color: "var(--text-2,#374151)", fontSize: 13 },
     badge: function(t) {
       var base = { display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 500 };
       // [light-bg, text/dark-fg, rgb] — in dark mode we use a translucent tint of
@@ -1864,8 +1864,8 @@ function WHT(props) {
         </div>}
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 260px)" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
-          <thead><tr><th style={Object.assign({}, S.th, { width: 32 })}></th>{["InventoryID", "SKU", "Description", "Qty", "Vendor", "PO #"].concat(!isGGM ? ["Reorder", "Max", "Lead", "Min", "OnHand", "Avail"] : []).concat(["Price", "Total", "Flag"]).map(function(h) { var isSorted = poSort.col === h; return <th key={h} onClick={function() { setPoSort(isSorted ? { col: h, dir: poSort.dir === "asc" ? "desc" : "asc" } : { col: h, dir: h === "Qty" || h === "Price" || h === "Total" || h === "Avail" || h === "OnHand" || h === "Reorder" || h === "Max" || h === "Lead" || h === "Min" ? "desc" : "asc" }); }} style={Object.assign({}, S.th, { cursor: "pointer", userSelect: "none" })}>{h === "InventoryID" ? "Inv ID" : h}{isSorted ? (poSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}<th style={Object.assign({}, S.th, { width: 175 })}></th></tr></thead>
-          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "var(--text-2,#374151)"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; var rowKey = (r.OrderNbr || "") + "::" + String(r.InventoryID || "").trim().toUpperCase(); return <tr key={i} data-rowkey={rowKey} data-po={r.OrderNbr || ""} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "var(--text-muted,#6B7280)", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
+          <thead><tr><th style={Object.assign({}, S.th, { width: 20, padding: "min(10px,var(--row-y,99px)) 0 min(10px,var(--row-y,99px)) 16px" })}></th>{["InventoryID", "SKU", "Description", "Qty", "Vendor", "PO #"].concat(!isGGM ? ["Reorder", "Max", "Lead", "Min", "OnHand", "Avail"] : []).concat(["Price", "Total", "Flag"]).map(function(h) { var isSorted = poSort.col === h; return <th key={h} onClick={function() { setPoSort(isSorted ? { col: h, dir: poSort.dir === "asc" ? "desc" : "asc" } : { col: h, dir: h === "Qty" || h === "Price" || h === "Total" || h === "Avail" || h === "OnHand" || h === "Reorder" || h === "Max" || h === "Lead" || h === "Min" ? "desc" : "asc" }); }} style={Object.assign({}, S.th, { cursor: "pointer", userSelect: "none" })}>{h === "InventoryID" ? "Inv ID" : h}{isSorted ? (poSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}<th style={Object.assign({}, S.th, { width: 175 })}></th></tr></thead>
+          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "var(--text-2,#374151)"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; var rowKey = (r.OrderNbr || "") + "::" + String(r.InventoryID || "").trim().toUpperCase(); return <tr key={i} data-rowkey={rowKey} data-po={r.OrderNbr || ""} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { width: 20, padding: "min(8px,var(--row-y,99px)) 0 min(8px,var(--row-y,99px)) 16px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "min(8px,var(--row-y,99px)) 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "var(--text-muted,#6B7280)", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
         </table>
       </div></div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
     </div>}
@@ -1907,8 +1907,8 @@ function WHT(props) {
       })()}
       {data.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
-          <thead><tr><th style={Object.assign({}, S.th, { width: 40 })}></th>{[{ k: "vendor", l: "Vendor" }, { k: "po", l: "PO #" }, { k: "total", l: "Total", right: true }, { k: "shipping", l: "Shipping" }, { k: null, l: "Vendor Reference", w: 200 }, { k: null, l: "Price Check", w: 100 }].map(function(h) { var isSorted = shipSort.col === h.k; return <th key={h.l} onClick={h.k ? function() { setShipSort(isSorted ? { col: h.k, dir: shipSort.dir === "asc" ? "desc" : "asc" } : { col: h.k, dir: h.k === "total" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, h.right ? { textAlign: "right" } : {}, h.w ? { width: h.w } : {}, h.k ? { cursor: "pointer", userSelect: "none" } : {})}>{h.l}{isSorted ? (shipSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}</tr></thead>
-          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.5 : 1, background: isDone ? "transparent" : "var(--row-active,rgba(99,102,241,0.045))", transition: "opacity 0.2s, background 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid var(--text-faint,#D1D5DB)", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
+          <thead><tr><th style={Object.assign({}, S.th, { width: 24, padding: "min(10px,var(--row-y,99px)) 0 min(10px,var(--row-y,99px)) 16px" })}></th>{[{ k: "vendor", l: "Vendor" }, { k: "po", l: "PO #" }, { k: "total", l: "Total", right: true }, { k: "shipping", l: "Shipping" }, { k: null, l: "Vendor Reference", w: 200 }, { k: null, l: "Price Check", w: 100 }].map(function(h) { var isSorted = shipSort.col === h.k; return <th key={h.l} onClick={h.k ? function() { setShipSort(isSorted ? { col: h.k, dir: shipSort.dir === "asc" ? "desc" : "asc" } : { col: h.k, dir: h.k === "total" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, h.right ? { textAlign: "right" } : {}, h.w ? { width: h.w } : {}, h.k ? { cursor: "pointer", userSelect: "none" } : {})}>{h.l}{isSorted ? (shipSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}</tr></thead>
+          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.5 : 1, background: isDone ? "transparent" : "var(--row-active,rgba(99,102,241,0.045))", transition: "opacity 0.2s, background 0.2s" }}><td style={Object.assign({}, S.td, { width: 24, padding: "min(8px,var(--row-y,99px)) 0 min(8px,var(--row-y,99px)) 16px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid var(--text-faint,#D1D5DB)", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
         </table>
       </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
 
@@ -1921,11 +1921,11 @@ function WHT(props) {
           </div>
           <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, overflow: "auto", maxHeight: 360, marginBottom: 16 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600, width: 220 }}>Channel</th></tr></thead>
+              <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600, width: 220 }}>Channel</th></tr></thead>
               <tbody>{acuCategorize.vendors.map(function(vname) {
                 return <tr key={vname} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
-                  <td style={{ padding: "8px 12px", color: "var(--text,#1F2937)" }}>{vname}</td>
-                  <td style={{ padding: "8px 12px" }}>
+                  <td style={{ padding: "min(8px,var(--row-y,99px)) 12px", color: "var(--text,#1F2937)" }}>{vname}</td>
+                  <td style={{ padding: "min(8px,var(--row-y,99px)) 12px" }}>
                     <select className="morph-select" value={acuCategorize.pending[vname] || ""} onChange={function(ev) { var p = Object.assign({}, acuCategorize.pending); p[vname] = ev.target.value; setAcuCategorize(Object.assign({}, acuCategorize, { pending: p })); }} style={{ padding: "5px 8px", fontSize: 12, width: "100%", borderRadius: 6, border: "1px solid #D1D5DB" }}>
                       <option value="">— select —</option>
                       <option value="Email">Email</option>
@@ -1989,13 +1989,13 @@ function WHT(props) {
             </div>
             <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, maxHeight: 320, overflow: "auto", marginBottom: 16 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "center", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "center", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Action</th></tr></thead>
+                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>PO #</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "center", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Channel</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "center", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Action</th></tr></thead>
                 <tbody>{p.map(function(row, i) {
                   var actionText, actionColor;
                   if (row.channel === "Email") { actionText = "Release + Email"; actionColor = "#059669"; }
                   else if (row.channel === "TrueCommerce EDI") { actionText = "Release + Send to EDI"; actionColor = "#2563EB"; }
                   else { actionText = "Vendor Ref only"; actionColor = "#C2410C"; }
-                  return <tr key={i} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}><td style={{ padding: "6px 12px", color: "var(--text,#1F2937)" }}>{row.vendorName}</td><td style={{ padding: "6px 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.vendorRef}</td><td style={{ padding: "6px 12px", textAlign: "center", color: "var(--text-muted,#6B7280)", fontSize: 11 }}>{row.channel}</td><td style={{ padding: "6px 12px", textAlign: "center", color: actionColor, fontWeight: 600 }}>{actionText}</td></tr>;
+                  return <tr key={i} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: "var(--text,#1F2937)" }}>{row.vendorName}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.vendorRef}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", textAlign: "center", color: "var(--text-muted,#6B7280)", fontSize: 11 }}>{row.channel}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", textAlign: "center", color: actionColor, fontWeight: 600 }}>{actionText}</td></tr>;
                 })}</tbody>
               </table>
             </div>
@@ -2033,10 +2033,10 @@ function WHT(props) {
               <div style={{ overflow: "auto", maxHeight: "22vh", border: "1px solid #FDE68A", borderRadius: 6 }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5 }}>
                   <thead><tr style={{ background: "var(--tint-amber,#FEF3C7)", position: "sticky", top: 0 }}>
-                    <th style={{ padding: "6px 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>PO #</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>Inventory ID</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>Description</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>UOM</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>PO #</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>Inventory ID</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>Description</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>UOM</th>
                   </tr></thead>
                   <tbody>{r.pkgWarnings.map(function(w, wi) {
                     return <tr key={wi} style={{ borderTop: "1px solid #FDE68A" }}>
@@ -2051,7 +2051,7 @@ function WHT(props) {
             </div>}
             <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, overflow: "auto", maxHeight: "55vh" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>PO #</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Channel</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Result</th><th style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Tracker</th></tr></thead>
+                <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", position: "sticky", top: 0 }}><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>PO #</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Vendor Ref</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Channel</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Result</th><th style={{ padding: "min(8px,var(--row-y,99px)) 12px", textAlign: "left", borderBottom: "1px solid var(--border,#E5E7EB)", color: "var(--text-muted,#6B7280)", fontWeight: 600 }}>Tracker</th></tr></thead>
                 <tbody>{rs.map(function(row, i) {
                   var resultText, resultColor;
                   if (row.ok && row.emailed) { resultText = "✓ Released + Emailed"; resultColor = "#059669"; }
@@ -2074,7 +2074,7 @@ function WHT(props) {
                   else if (ts.skipped > 0) { trackerText = "✓ already on tracker"; trackerColor = "#059669"; }
                   else { trackerText = "—"; }
                   var pkgUnknownN = ts && ts.pkgUnknown ? ts.pkgUnknown : 0;
-                  return <tr key={i} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}><td style={{ padding: "6px 12px", color: "var(--text,#1F2937)", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "6px 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.requestedVendorRef || ""}</td><td style={{ padding: "6px 12px", color: "var(--text-muted,#6B7280)", fontSize: 11 }}>{row.channel || ""}</td><td style={{ padding: "6px 12px", color: resultColor, fontWeight: 600 }}>{resultText}{row.emailError && row.emailError.errorDetails ? <div style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)", fontWeight: 400, marginTop: 2 }}>{row.emailError.errorDetails.map(function(e) { return e.message; }).join("; ")}</div> : null}</td><td style={{ padding: "6px 12px", color: trackerColor, fontWeight: 600, fontSize: 11 }}>{trackerLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted,#6B7280)", fontWeight: 400 }}><span style={{ width: 12, height: 12, border: "2px solid #0891B2", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} /> adding…</span> : trackerText}{pkgUnknownN > 0 ? <div style={{ fontSize: 10, color: "var(--warn-text,#B45309)", fontWeight: 700, marginTop: 2 }}>{"⚠ " + pkgUnknownN + " pack size unknown (wrote 1)"}</div> : null}</td></tr>;
+                  return <tr key={i} style={{ borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: "var(--text,#1F2937)", fontFamily: "monospace" }}>{row.orderNbr}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{row.requestedVendorRef || ""}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: "var(--text-muted,#6B7280)", fontSize: 11 }}>{row.channel || ""}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: resultColor, fontWeight: 600 }}>{resultText}{row.emailError && row.emailError.errorDetails ? <div style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)", fontWeight: 400, marginTop: 2 }}>{row.emailError.errorDetails.map(function(e) { return e.message; }).join("; ")}</div> : null}</td><td style={{ padding: "min(6px,var(--row-y,99px)) 12px", color: trackerColor, fontWeight: 600, fontSize: 11 }}>{trackerLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted,#6B7280)", fontWeight: 400 }}><span style={{ width: 12, height: 12, border: "2px solid #0891B2", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} /> adding…</span> : trackerText}{pkgUnknownN > 0 ? <div style={{ fontSize: 10, color: "var(--warn-text,#B45309)", fontWeight: 700, marginTop: 2 }}>{"⚠ " + pkgUnknownN + " pack size unknown (wrote 1)"}</div> : null}</td></tr>;
                 })}</tbody>
               </table>
             </div>
@@ -2463,7 +2463,7 @@ function HillsMasterTool(props) {
 
   var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
   var filtered = search ? items.filter(function(it) { var s = search.toLowerCase(); return (it.id || "").toLowerCase().indexOf(s) >= 0 || (it.description || "").toLowerCase().indexOf(s) >= 0; }) : items;
-  var th = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", background: "var(--panel-2,#F9FAFB)" };
+  var th = { textAlign: "left", padding: "min(8px,var(--row-y,99px)) 10px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", background: "var(--panel-2,#F9FAFB)" };
   var td = { padding: "4px 6px", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "middle" };
   var inp = { width: "100%", maxWidth: 220, border: "1px solid #D1D5DB", borderRadius: 5, padding: "3px 6px", fontSize: 12, fontFamily: "inherit", background: "var(--panel,#fff)", outline: "none" };
   var inpNum = Object.assign({}, inp, { textAlign: "right", fontFamily: "monospace", maxWidth: 90 });
@@ -2485,7 +2485,7 @@ function HillsMasterTool(props) {
     </div>
 
     {loading ? <div style={{ padding: 40, textAlign: "center", color: "var(--text-faint,#9CA3AF)" }}>Loading…</div>
-      : items.length === 0 ? <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No Hills Master data yet. Re-upload a sheet from Hill's, or add rows manually.</div>
+      : items.length === 0 ? <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed var(--border,#E5E7EB)", borderRadius: 10 }}>No Hills Master data yet. Re-upload a sheet from Hill's, or add rows manually.</div>
       : <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "auto", maxHeight: "68vh" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
           <thead><tr>
@@ -2499,7 +2499,7 @@ function HillsMasterTool(props) {
             {filtered.map(function(it) {
               var idx = items.indexOf(it);
               var editing = editingIdx === idx;
-              var cellTxt = { padding: "8px 10px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" };
+              var cellTxt = { padding: "min(8px,var(--row-y,99px)) 10px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" };
               if (editing) {
                 return <tr key={idx} style={{ background: "var(--tint-amber,#FFFBEB)" }}>
                   <td style={td}><input value={it.id} onChange={function(e) { updateCell(idx, "id", e.target.value); }} style={Object.assign({}, inp, { fontFamily: "monospace", fontWeight: 600 })} /></td>
@@ -5271,11 +5271,11 @@ function POImportTool(props) {
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 6 }}>Parsed PO message</div>
           <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 16 }}>Auto-compiled from parsed POs — only items <strong>at or above the Δ% Unit Cost Threshold</strong>. Copy the whole message, paste it where you need it, then click <strong>Done</strong> on each row once it's handled.</p>
           {(!pcMsgList || pcMsgList.length === 0) ? (
-            <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No parsed items yet. Parse a PO in the PO Translator and the lines show up here.</div>
+            <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed var(--border,#E5E7EB)", borderRadius: 10 }}>No parsed items yet. Parse a PO in the PO Translator and the lines show up here.</div>
           ) : (function() {
             function fmtPct(d) { return d == null ? "" : (d > 0 ? "+" : "") + d + "%"; }
-            var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
-            var td = { padding: "10px 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
+            var th = { textAlign: "left", padding: "min(10px,var(--row-y,99px)) 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
+            var td = { padding: "min(10px,var(--row-y,99px)) 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
             // Group the message items by warehouse.
             var groups = {};
             pcMsgList.forEach(function(it) { var w = (it.warehouse || "Unspecified").trim() || "Unspecified"; if (!groups[w]) groups[w] = []; groups[w].push(it); });
@@ -5337,7 +5337,7 @@ function POImportTool(props) {
       {subTab === "netnew" && <div>
         <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, marginBottom: 16 }}>GEN- items found on the Acumatica <strong>Net New Item List</strong> when you parsed a PO. Copy the whole message, send it in Slack, then click <strong>Done</strong> on each row once it's handled.</p>
         {(!netNewList || netNewList.length === 0) ? (
-          <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No net-new items flagged. Parse a PO with a brand-new GEN- item and it'll show up here.</div>
+          <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed var(--border,#E5E7EB)", borderRadius: 10 }}>No net-new items flagged. Parse a PO with a brand-new GEN- item and it'll show up here.</div>
         ) : (() => {
           var sorted = netNewList.slice().sort(function(a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
           // Tab-separated rows (a header row + one row per item). Slack detects
@@ -5346,8 +5346,8 @@ function POImportTool(props) {
           var combinedMsg = ["Inventory ID\tNDC\tDescription"].concat(sorted.map(function(it) {
             return it.inventoryId + "\t" + (it.ndc || "") + "\t" + (it.description || "");
           })).join("\n");
-          var th = { textAlign: "left", padding: "10px 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
-          var td = { padding: "10px 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
+          var th = { textAlign: "left", padding: "min(10px,var(--row-y,99px)) 14px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap" };
+          var td = { padding: "min(10px,var(--row-y,99px)) 14px", fontSize: 13, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
           return <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, padding: "10px 14px", background: "var(--tint-sky,#F0F9FF)", border: "1px solid #BAE6FD", borderRadius: 10 }}>
               <span style={{ fontSize: 13, color: "#0C4A6E", fontWeight: 600 }}>{sorted.length} item{sorted.length === 1 ? "" : "s"} in this message</span>
@@ -5563,17 +5563,17 @@ function POImportTool(props) {
           </div>
           <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12, tableLayout: "auto" }}>
             <thead><tr>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", whiteSpace: "nowrap" })}>OData Status</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", minWidth: 108, whiteSpace: "nowrap" })}>NDC</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", minWidth: 92, whiteSpace: "nowrap" })}>GEN- Inventory ID</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", minWidth: 150 })}>Description (Acumatica)</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", whiteSpace: "nowrap" })}>UOM</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", minWidth: 150 })}>Drug Name (PO)</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", textAlign: "center" })}>Qty</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", textAlign: "right", whiteSpace: "nowrap" })}>Unit Cost</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", textAlign: "right", whiteSpace: "nowrap" })}>Line Total</th>
-              <th style={Object.assign({}, S.th, { padding: "9px 10px", textAlign: "right", whiteSpace: "nowrap" })}>Avg Unit Cost</th>
-              <th onClick={function() { setDeltaSort(deltaSort === "desc" ? "asc" : deltaSort === "asc" ? null : "desc"); }} style={Object.assign({}, S.th, { padding: "9px 10px", textAlign: "right", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" })}>{"Δ% Unit Cost"}{deltaSort === "desc" ? " ▾" : deltaSort === "asc" ? " ▴" : ""}</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", whiteSpace: "nowrap" })}>OData Status</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", minWidth: 108, whiteSpace: "nowrap" })}>NDC</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", minWidth: 92, whiteSpace: "nowrap" })}>GEN- Inventory ID</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", minWidth: 150 })}>Description (Acumatica)</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", whiteSpace: "nowrap" })}>UOM</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", minWidth: 150 })}>Drug Name (PO)</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", textAlign: "center" })}>Qty</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", textAlign: "right", whiteSpace: "nowrap" })}>Unit Cost</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", textAlign: "right", whiteSpace: "nowrap" })}>Line Total</th>
+              <th style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", textAlign: "right", whiteSpace: "nowrap" })}>Avg Unit Cost</th>
+              <th onClick={function() { setDeltaSort(deltaSort === "desc" ? "asc" : deltaSort === "asc" ? null : "desc"); }} style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", textAlign: "right", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" })}>{"Δ% Unit Cost"}{deltaSort === "desc" ? " ▾" : deltaSort === "asc" ? " ▴" : ""}</th>
             </tr></thead>
             <tbody>{sortedActiveResults.map(function(r, i) {
               var editedQty = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty;
@@ -5589,15 +5589,15 @@ function POImportTool(props) {
                 : descMM ? "rgba(147,51,234,0.08)"
                 : (r.ndcFound ? "transparent" : "rgba(239,68,68,0.04)");
               return <tr key={i} style={{ background: rowBg }}>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px" })}><span style={S.badge(r.ndcFound ? "success" : "danger")}>{r.ndcFound ? <><IconCheck /> Match</> : <><IconAlert /> Missing</>}</span>{descMM ? <span title="PO drug name doesn't match the Acumatica description — verify the NDC mapped to the right item" style={{ display: "inline-block", marginLeft: 6, fontSize: 10, fontWeight: 700, color: "#7E22CE", background: "rgba(147,51,234,0.12)", border: "1px solid rgba(147,51,234,0.3)", borderRadius: 4, padding: "1px 5px", whiteSpace: "nowrap" }}>⚠ Desc?</span> : null}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 12 })}>{r.ndc}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 12, color: r.inventoryId ? "#059669" : "#9CA3AF" })}>{r.inventoryId || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word", color: descMM ? "#7E22CE" : undefined, fontWeight: descMM ? 600 : undefined })}>{r.acumaticaDesc || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", whiteSpace: "nowrap", color: r.uom ? "#06B6D4" : "#9CA3AF" })}>{r.uom || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", color: descMM ? "#7E22CE" : "var(--text-muted,#6B7280)", fontWeight: descMM ? 600 : undefined, minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.drugName || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "var(--text,#374151)", background: qtyChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" value={screenshotQtys[r.ndc] != null ? screenshotQtys[r.ndc] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[r.ndc] = e.target.value; setScreenshotQtys(updated); }} /></td>
-                <td style={Object.assign({}, S.td, { padding: "8px 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" step="0.01" value={editedPrices[r.ndc] != null ? editedPrices[r.ndc] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[r.ndc] = e.target.value; setEditedPrices(updated); }} /></td>
-                <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap" })}>{extCost ? "$" + extCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px" })}><span style={S.badge(r.ndcFound ? "success" : "danger")}>{r.ndcFound ? <><IconCheck /> Match</> : <><IconAlert /> Missing</>}</span>{descMM ? <span title="PO drug name doesn't match the Acumatica description — verify the NDC mapped to the right item" style={{ display: "inline-block", marginLeft: 6, fontSize: 10, fontWeight: 700, color: "#7E22CE", background: "rgba(147,51,234,0.12)", border: "1px solid rgba(147,51,234,0.3)", borderRadius: 4, padding: "1px 5px", whiteSpace: "nowrap" }}>⚠ Desc?</span> : null}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 12 })}>{r.ndc}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 12, color: r.inventoryId ? "#059669" : "#9CA3AF" })}>{r.inventoryId || "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word", color: descMM ? "#7E22CE" : undefined, fontWeight: descMM ? 600 : undefined })}>{r.acumaticaDesc || "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", whiteSpace: "nowrap", color: r.uom ? "#06B6D4" : "#9CA3AF" })}>{r.uom || "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", color: descMM ? "#7E22CE" : "var(--text-muted,#6B7280)", fontWeight: descMM ? 600 : undefined, minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.drugName || "—"}</td>
+                <td style={Object.assign({}, S.td, { padding: "min(8px,var(--row-y,99px)) 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "var(--text,#374151)", background: qtyChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" value={screenshotQtys[r.ndc] != null ? screenshotQtys[r.ndc] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[r.ndc] = e.target.value; setScreenshotQtys(updated); }} /></td>
+                <td style={Object.assign({}, S.td, { padding: "min(8px,var(--row-y,99px)) 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" step="0.01" value={editedPrices[r.ndc] != null ? editedPrices[r.ndc] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[r.ndc] = e.target.value; setEditedPrices(updated); }} /></td>
+                <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", textAlign: "right", whiteSpace: "nowrap" })}>{extCost ? "$" + extCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
                 {(function() {
                   var hasAvg = r.avgCost != null && r.avgCost > 0;
                   // Need a real UOM conversion factor from Acumatica to compare per-unit.
@@ -5611,7 +5611,7 @@ function POImportTool(props) {
                     ? Object.assign({}, S.td, { textAlign: "center", padding: "8px 10px" })
                     : Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", color: pctColor, fontWeight: pct != null && pct >= 20 ? 600 : 400 });
                   return <>
-                    <td style={Object.assign({}, S.td, { padding: "11px 10px", textAlign: "right", whiteSpace: "nowrap", color: hasAvg ? "var(--text-2,#374151)" : "#9CA3AF" })}>{avgPerPkg != null ? "$" + avgPerPkg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : (noConv ? "—" : "—")}</td>
+                    <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", textAlign: "right", whiteSpace: "nowrap", color: hasAvg ? "var(--text-2,#374151)" : "#9CA3AF" })}>{avgPerPkg != null ? "$" + avgPerPkg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : (noConv ? "—" : "—")}</td>
                     <td style={pctTdStyle}>
                       {noConv ? <span title="No UOM conversion in Acumatica for this item — add it so unit cost can be compared" style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "var(--tint-amber,#FEF3C7)", color: "var(--warn-text,#92400E)", padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.2, border: "1px solid #FCD34D" }}>{"⚠ No UOM conv"}</span>
                         : pct == null ? <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"—"}</span>
@@ -5640,28 +5640,28 @@ function POImportTool(props) {
             {posList.length > 0 && <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, overflow: "hidden", marginBottom: blockedList.length > 0 ? 12 : 16 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                 <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", borderBottom: "1px solid var(--border,#E5E7EB)" }}>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>File</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Description</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor Ref</th>
-                  <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Warehouse</th>
-                  <th style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Lines</th>
-                  <th style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Total</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>File</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Description</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor Ref</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Warehouse</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Lines</th>
+                  <th style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Total</th>
                 </tr></thead>
                 <tbody>{posList.map(function(p, i) {
                   return <tr key={i} style={{ borderBottom: i < posList.length - 1 ? "1px solid #F3F4F6" : "none" }}>
-                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", fontSize: 11 }}>{(p.file || "").split("/").pop()}</td>
-                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)" }}>{p.vendorId}</td>
-                    <td style={{ padding: "8px 10px", color: p.description ? "var(--text-2,#374151)" : "#9CA3AF", fontStyle: p.description ? "normal" : "italic" }}>{p.description || "(blank)"}</td>
-                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{p.vendorRef}</td>
-                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)" }}>{p.location}</td>
-                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{p.lineCount}</td>
-                    <td style={{ padding: "8px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>${(p.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", fontSize: 11 }}>{(p.file || "").split("/").pop()}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)" }}>{p.vendorId}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: p.description ? "var(--text-2,#374151)" : "#9CA3AF", fontStyle: p.description ? "normal" : "italic" }}>{p.description || "(blank)"}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{p.vendorRef}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)" }}>{p.location}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{p.lineCount}</td>
+                    <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>${(p.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>;
                 })}</tbody>
                 <tfoot><tr style={{ background: "var(--panel-2,#F9FAFB)", borderTop: "1px solid var(--border,#E5E7EB)" }}>
-                  <td colSpan={6} style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Grand total:</td>
-                  <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color: "var(--text,#1F2937)" }}>${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td colSpan={6} style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Grand total:</td>
+                  <td style={{ padding: "min(8px,var(--row-y,99px)) 10px", textAlign: "right", fontWeight: 700, color: "var(--text,#1F2937)" }}>${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr></tfoot>
               </table>
             </div>}
@@ -5720,19 +5720,19 @@ function POImportTool(props) {
               <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, overflow: "hidden" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                   <thead><tr style={{ background: "var(--panel-2,#F9FAFB)", borderBottom: "1px solid var(--border,#E5E7EB)" }}>
-                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Order Nbr</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor Ref</th>
-                    <th style={{ padding: "6px 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Description</th>
-                    <th style={{ padding: "6px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Lines</th>
-                    <th style={{ padding: "6px 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Total</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Order Nbr</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Vendor Ref</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Description</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Lines</th>
+                    <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "right", fontWeight: 600, color: "var(--text-muted,#6B7280)" }}>Total</th>
                   </tr></thead>
                   <tbody>{succeeded.map(function(s, i) {
                     return <tr key={i} style={{ borderBottom: i < succeeded.length - 1 ? "1px solid #F3F4F6" : "none" }}>
-                      <td style={{ padding: "6px 10px", color: "var(--text,#1F2937)", fontWeight: 600, fontFamily: "monospace" }}>{s.orderNbr || "?"}</td>
-                      <td style={{ padding: "6px 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{s.vendorRef}</td>
-                      <td style={{ padding: "6px 10px", color: s.description ? "var(--text-2,#374151)" : "#9CA3AF", fontStyle: s.description ? "normal" : "italic" }}>{s.description || "(blank)"}</td>
-                      <td style={{ padding: "6px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{s.lineCount}</td>
-                      <td style={{ padding: "6px 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>${(s.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: "min(6px,var(--row-y,99px)) 10px", color: "var(--text,#1F2937)", fontWeight: 600, fontFamily: "monospace" }}>{s.orderNbr || "?"}</td>
+                      <td style={{ padding: "min(6px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", fontFamily: "monospace" }}>{s.vendorRef}</td>
+                      <td style={{ padding: "min(6px,var(--row-y,99px)) 10px", color: s.description ? "var(--text-2,#374151)" : "#9CA3AF", fontStyle: s.description ? "normal" : "italic" }}>{s.description || "(blank)"}</td>
+                      <td style={{ padding: "min(6px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>{s.lineCount}</td>
+                      <td style={{ padding: "min(6px,var(--row-y,99px)) 10px", color: "var(--text-2,#374151)", textAlign: "right" }}>${(s.orderTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     </tr>;
                   })}</tbody>
                 </table>
@@ -6773,12 +6773,12 @@ function SettingsPage(props) {
   function prefsPane() {
     var landing = (prefs && prefs.landingPage) || "last";
     var dark = !!(prefs && prefs.darkMode);
-    return <div style={{ maxWidth: 840 }}>
+    return <div style={{ maxWidth: 820 }}>
       {/* Logins / connections first */}
       {sectionHeading("Logins")}
       <div style={{ marginBottom: 24 }}>{connectionsPane()}</div>
       {sectionHeading("Preferences")}
-      <div style={{ maxWidth: 680, background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+      <div style={{ background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
         {/* Dark mode — toggled via the main app's handler so it can run the wipe */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" }}>
           <div style={{ maxWidth: 480 }}>
@@ -6801,10 +6801,8 @@ function SettingsPage(props) {
           </div>
           <select className="morph-select" value={landing} onChange={function(e) { updatePrefs("landingPage", e.target.value); }} style={{ flexShrink: 0 }}>
             <option value="last">Last page I was on</option>
-            <option value="oos-tracker">OOS Tracker</option>
-            <option value="truckloader">Hills Truckloader</option>
-            <option value="po-import">Generic PO Translator</option>
-            <option value="vendor-inventory">Vendor Inventory</option>
+            <optgroup label="PO Tools">{Object.entries(WH).map(function(e) { return <option key={e[0]} value={e[0]}>{e[1].full}</option>; })}</optgroup>
+            <optgroup label="Tools">{[["po-import", "Generic PO Translator"], ["hills-pawtree", "Hills & Pawtree"], ["truckloader", "Hills Truckloader"], ["oos-tracker", "OOS Tracker"], ["fuze-tracker", "Fuze Tracker"], ["ggm-tracker", "GGM Tracker"], ["caretria-tracker", "Caretria Tracker"], ["forecasting", "Forecasting"], ["short-dating", "Short-Dating"], ["backorder", "Backorders"], ["backorder-resolver", "Backorder Resolver"], ["discontinued", "Discontinued"], ["vendor-inventory", "Vendor Inventory"], ["cycle-count", "Cycle Counting"], ["hills-master", "Hills Master"]].map(function(o) { return <option key={o[0]} value={o[0]}>{o[1]}</option>; })}</optgroup>
           </select>
         </div>
       </div>
@@ -7210,8 +7208,8 @@ function HubArchitecture(props) {
         // body — one flat elegant color (no gradient)
         ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.rNow, 0, Math.PI * 2);
         ctx.fillStyle = meta.fill; ctx.globalAlpha = isDim2 ? 0.28 : 1; ctx.fill();
-        ctx.lineWidth = hitQ ? 3 : (isF2 ? 2.5 : 0);
-        if (ctx.lineWidth > 0) { ctx.strokeStyle = hitQ ? "#fff" : "rgba(255,255,255,0.85)"; ctx.globalAlpha = isDim2 ? 0.25 : 1; ctx.stroke(); }
+        var ring = hitQ ? 3 : (isF2 ? 2.5 : 0);   // canvas ignores lineWidth = 0, so test our own value
+        if (ring > 0) { ctx.lineWidth = ring; ctx.strokeStyle = hitQ ? "#fff" : "rgba(255,255,255,0.85)"; ctx.globalAlpha = isDim2 ? 0.25 : 1; ctx.stroke(); }
         ctx.globalAlpha = 1;
         // label — always inside the bubble (bubble was sized to fit it)
         drawLabel(ctx, nd, isDim2);
@@ -7258,7 +7256,7 @@ function HubArchitecture(props) {
       <div>
         <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tabs you click</b> sit in the center, and everything that supports and feeds them — data stores, Google Sheets, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to nudge them; hover one to light up what it connects to; click to pin it and read how it works. <b>Thicker links with two moving dots</b> are writes / pushes (a tab sending data out), not just reads.</p>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search bubbles…" style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, width: 220 }} />
+          <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search bubbles…" style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, width: 220, background: "var(--input,#F9FAFB)", color: "var(--text,#374151)", outline: "none" }} />
           {sel && <button onClick={function() { setSel(null); setExpanded(false); }} style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 12, background: "var(--panel,#fff)", cursor: "pointer" }}>✕ Unpin</button>}
           <div style={{ display: "flex", gap: 12, marginLeft: "auto", flexWrap: "wrap" }}>
             {HUB_ARCH_ORDER.map(function(k) {
@@ -7268,12 +7266,12 @@ function HubArchitecture(props) {
         </div>
       </div>
       <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-        <div ref={wrapRef} style={{ flex: 1, minWidth: 0, border: "1px solid var(--border,#EEF0F3)", borderRadius: 16, background: "var(--arch-bg, radial-gradient(1200px 500px at 50% 30%, #FBFCFE, #EEF2F8))", overflow: "hidden", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6)" }}>
+        <div ref={wrapRef} style={{ flex: 1, minWidth: 0, border: "1px solid var(--border,#EEF0F3)", borderRadius: 16, background: "var(--arch-bg,#F4F7FB)", overflow: "hidden" }}>
           <canvas ref={canvasRef} style={{ display: "block", width: "100%" }} />
         </div>
         <div style={{ width: 300, flexShrink: 0 }}>
           {!selNode
-            ? <div style={{ padding: 18, border: "1px dashed #E5E7EB", borderRadius: 14, color: "var(--text-faint,#9CA3AF)", fontSize: 13, textAlign: "center" }}>Hover a bubble to light up its connections. Click one to pin it here and read how it works, why it exists, and its gotchas.</div>
+            ? <div style={{ padding: 18, border: "1px dashed var(--border,#E5E7EB)", borderRadius: 14, color: "var(--text-faint,#9CA3AF)", fontSize: 13, textAlign: "center" }}>Hover a bubble to light up its connections. Click one to pin it here and read how it works, why it exists, and its gotchas.</div>
             : <div style={{ padding: 16, border: "1px solid #EEF0F3", borderRadius: 14, background: "var(--panel,#fff)", boxShadow: "0 4px 16px rgba(0,0,0,0.06)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                   <span style={{ width: 13, height: 13, borderRadius: 13, background: selMeta.fill, display: "inline-block", flexShrink: 0, boxShadow: "0 0 0 4px " + selMeta.glow }} />
@@ -8468,7 +8466,7 @@ function TruckloaderTool(props) {
                     <input type="number" min="0" value={a.pallets} onChange={function(e) { setAssignmentPallets(t.label, a.inventoryID, e.target.value); }} style={{ width: 54, padding: "4px 6px", textAlign: "right", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, fontSize: 13, fontFamily: "inherit" }} />
                   </td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontWeight: 600 })}>{a.lbs ? a.lbs.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " lbs" : "—"}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function(e) { var id = a.inventoryID; var doRemove = function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }; var row = closestRow(e); var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { slideRemove(row ? [row] : [], function() { doRemove(); setConfirmRemove(null); }); } }); return; } collapseThenRemove(e, doRemove); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "min(8px,var(--row-y,99px)) 4px" })}><button onClick={function(e) { var id = a.inventoryID; var doRemove = function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }; var row = closestRow(e); var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { slideRemove(row ? [row] : [], function() { doRemove(); setConfirmRemove(null); }); } }); return; } collapseThenRemove(e, doRemove); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
                 </tr>;
               })}</tbody>
             </table>
@@ -8499,7 +8497,7 @@ function TruckloaderTool(props) {
                   if (h === "On Hand" || h === "Days/Pal" || h === "Order Qty" || h === "Total Lbs") align = "right";
                   var sortable = h !== "";
                   var isSorted = fillSort && fillSort.col === h;
-                  return <th key={h} onClick={sortable ? function() { setFillSort(!isSorted ? { col: h, dir: "desc" } : fillSort.dir === "desc" ? { col: h, dir: "asc" } : null); } : undefined} style={Object.assign({}, S.th, { padding: "8px 6px", fontSize: 10, textAlign: align, cursor: sortable ? "pointer" : "default", userSelect: "none" }, h === "+Days" ? { color: "#A78BFA" } : {}, h === "= New DOH" ? { color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)" } : {}, (h === "Pallets" || h === "Order Qty" || h === "Total Lbs" || h === "") ? { background: "var(--tint-green,#F0FDF4)" } : {})}>{h}{isSorted ? (fillSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>;
+                  return <th key={h} onClick={sortable ? function() { setFillSort(!isSorted ? { col: h, dir: "desc" } : fillSort.dir === "desc" ? { col: h, dir: "asc" } : null); } : undefined} style={Object.assign({}, S.th, { padding: "min(8px,var(--row-y,99px)) 6px", fontSize: 10, textAlign: align, cursor: sortable ? "pointer" : "default", userSelect: "none" }, h === "+Days" ? { color: "#A78BFA" } : {}, h === "= New DOH" ? { color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)" } : {}, (h === "Pallets" || h === "Order Qty" || h === "Total Lbs" || h === "") ? { background: "var(--tint-green,#F0FDF4)" } : {})}>{h}{isSorted ? (fillSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>;
                 })}
               </tr></thead>
               <tbody>{sortedFillList().slice(0, 150).map(function(f, fi, arr) {
@@ -8513,17 +8511,17 @@ function TruckloaderTool(props) {
                 var addDays = c.addDays;
                 var newDoh = c.newDoh;
                 return <tr key={fi} style={{ background: urgBg }}>
-                  <td onClick={function() { navigator.clipboard.writeText(f.productCode); toast("Copied: " + f.productCode); }} style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, padding: "6px 6px", cursor: "pointer", whiteSpace: "nowrap" })} title="Click to copy">{f.productCode}</td>
-                  <td style={Object.assign({}, S.td, { maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "6px 6px", fontSize: 11 })} title={f.description}>{f.description}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, padding: "6px 6px", fontSize: 11 })}>{f.replenClass}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11 })}>{f.onHand}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11, color: "var(--text-faint,#9CA3AF)" })}>{(dailySales > 0 && f.unitsPerPallet > 0) ? Math.round(f.unitsPerPallet / dailySales) : "—"}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, color: urgCol, padding: "6px 6px", fontSize: 11 })}>{f.combined}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 600, color: "#A78BFA" })}>{addDays == null ? "—" : "+" + addDays}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "6px 6px", fontSize: 11, fontWeight: 700, color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)" })}>{newDoh == null ? "—" : newDoh}</td>
+                  <td onClick={function() { navigator.clipboard.writeText(f.productCode); toast("Copied: " + f.productCode); }} style={Object.assign({}, S.td, { fontFamily: "monospace", fontSize: 11, fontWeight: 600, padding: "min(6px,var(--row-y,99px)) 6px", cursor: "pointer", whiteSpace: "nowrap" })} title="Click to copy">{f.productCode}</td>
+                  <td style={Object.assign({}, S.td, { maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11 })} title={f.description}>{f.description}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11 })}>{f.replenClass}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11 })}>{f.onHand}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11, color: "var(--text-faint,#9CA3AF)" })}>{(dailySales > 0 && f.unitsPerPallet > 0) ? Math.round(f.unitsPerPallet / dailySales) : "—"}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", fontWeight: 700, color: urgCol, padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11 })}>{f.combined}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11, fontWeight: 600, color: "#A78BFA" })}>{addDays == null ? "—" : "+" + addDays}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11, fontWeight: 700, color: "#7C3AED", background: "var(--tint-purple,#F5F3FF)" })}>{newDoh == null ? "—" : newDoh}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", width: 44, padding: "4px 2px" })}><input type="number" min="1" value={curPals} onChange={function(e) { var u = Object.assign({}, fillPals); u[f.productCode] = Math.max(1, parseInt(e.target.value) || 1); setFillPals(u); }} style={Object.assign({}, S.inp, { width: 38, textAlign: "center", padding: "2px 2px", fontSize: 11 })} /></td>
-                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 12, fontWeight: 700, color: "#059669" })}>{f.unitsPerPallet > 0 ? (curPals * f.unitsPerPallet) : "—"}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 6px", fontSize: 11, fontWeight: 600 })}>{rowLbs > 0 ? rowLbs.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 12, fontWeight: 700, color: "#059669" })}>{f.unitsPerPallet > 0 ? (curPals * f.unitsPerPallet) : "—"}</td>
+                  <td style={Object.assign({}, S.td, { textAlign: "right", padding: "min(6px,var(--row-y,99px)) 6px", fontSize: 11, fontWeight: 600 })}>{rowLbs > 0 ? rowLbs.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "center", width: 36, padding: "4px 2px" })}><button onClick={function() { addFillToOrder(f, fillPals[f.productCode] || sugPals || 1); }} style={{ background: "#059669", color: "#fff", border: "none", borderRadius: 6, padding: "3px 7px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>+</button></td>
                 </tr>;
               })}</tbody>
@@ -8965,8 +8963,8 @@ function VendorInventoryTool(props) {
   });
 
   function arrow(col) { if (sortState.col !== col) return ""; return sortState.dir === "asc" ? " ▲" : " ▼"; }
-  var th = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)", cursor: "pointer", userSelect: "none" };
-  var td = { padding: "7px 10px", fontSize: 12.5, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", whiteSpace: "nowrap" };
+  var th = { textAlign: "left", padding: "min(8px,var(--row-y,99px)) 10px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)", cursor: "pointer", userSelect: "none" };
+  var td = { padding: "min(7px,var(--row-y,99px)) 10px", fontSize: 12.5, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", whiteSpace: "nowrap" };
   var thR = Object.assign({}, th, { textAlign: "right" });
   var tdR = Object.assign({}, td, { textAlign: "right" });
   function num(v) { var n = parseFloat(v); return isNaN(n) ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 0 }); }
@@ -9079,7 +9077,7 @@ function VendorInventoryTool(props) {
         {loading && !rows ? (
           <div style={{ padding: "40px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14 }}><Spinner color={TOOL} size={20} /> Loading vendor inventory from Snowflake…</div>
         ) : !rows || rows.length === 0 ? (
-          <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No vendor inventory loaded.</div>
+          <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed var(--border,#E5E7EB)", borderRadius: 10 }}>No vendor inventory loaded.</div>
         ) : (
       <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "auto", maxHeight: "72vh" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
@@ -9254,8 +9252,8 @@ function DiscontinuedTool(props) {
 
   function sortArrow(col) { if (sortState.col !== col) return ""; return sortState.dir === "asc" ? " ▲" : " ▼"; }
 
-  var th = { textAlign: "left", padding: "8px 12px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)", cursor: "pointer", userSelect: "none" };
-  var td = { padding: "8px 12px", fontSize: 12.5, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
+  var th = { textAlign: "left", padding: "min(8px,var(--row-y,99px)) 12px", fontSize: 11, fontWeight: 700, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--border,#E5E7EB)", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)", cursor: "pointer", userSelect: "none" };
+  var td = { padding: "min(8px,var(--row-y,99px)) 12px", fontSize: 12.5, color: "var(--text,#1F2937)", borderBottom: "1px solid var(--border-soft,#F3F4F6)", verticalAlign: "top" };
   var TOOL = "#DC2626";
 
   return <div>
@@ -9279,7 +9277,7 @@ function DiscontinuedTool(props) {
     {loading && rows.length === 0 ? (
       <div style={{ padding: "40px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14 }}><Spinner color={TOOL} size={20} /> Loading discontinued items…</div>
     ) : rows.length === 0 ? (
-      <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed #E5E7EB", borderRadius: 10 }}>No discontinued items for this vendor.</div>
+      <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-faint,#9CA3AF)", fontSize: 14, border: "1px dashed var(--border,#E5E7EB)", borderRadius: 10 }}>No discontinued items for this vendor.</div>
     ) : (
       <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 10, overflow: "auto", maxHeight: "70vh" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--panel,#fff)" }}>
@@ -11987,7 +11985,7 @@ function ForecastingTool(props) {
                     return <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>{out}</span>;
                   })()}</td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontVariantNumeric: "tabular-nums" })}>{anchors.final1 >= 0 ? fcFmt(row[anchors.final1]) : ""}</td>
-                  <td style={Object.assign({}, S.td, { padding: "6px 10px" })}>
+                  <td style={Object.assign({}, S.td, { padding: "min(6px,var(--row-y,99px)) 10px" })}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <select value={rowMethod[k] || ""} onChange={function (e) { setRowM(k, e.target.value); }} style={Object.assign({}, S.sel, { padding: "5px 8px", fontSize: 12 })}>
                         <option value="">Use Global Strat</option>
@@ -12007,7 +12005,7 @@ function ForecastingTool(props) {
                     var isManual = overridden && man != null && String(man).trim() !== "";
                     var comp = computedForMonth(row, num);
                     var cellVal = overridden ? (man == null ? "" : man) : (comp == null ? "" : comp);
-                    return <td key={c} style={Object.assign({}, S.td, { textAlign: "right", padding: "6px 10px" })}>
+                    return <td key={c} style={Object.assign({}, S.td, { textAlign: "right", padding: "min(6px,var(--row-y,99px)) 10px" })}>
                       <input data-fc={ri + "-" + ci} value={cellVal} onChange={function (e) { setManualM(k, num, e.target.value); }} onKeyDown={function (e) { fcCellKey(e, ri, ci); }} placeholder={comp == null ? "-" : ""} style={{ width: 84, textAlign: "right", padding: "6px 8px", borderRadius: 8, fontSize: 13, fontVariantNumeric: "tabular-nums", border: "1px solid " + (isManual ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: isManual ? "var(--tint-sky,#F0F9FF)" : "var(--panel-2,#F9FAFB)", color: "var(--text,#1F2937)", outline: "none" }} />
                     </td>;
                   })}
@@ -12215,6 +12213,12 @@ function PoReconPage(props) {
   );
 }
 
+// Every sidebar section set to the same collapsed state.
+function allSections(val) {
+  var u = {}; ["po", "generic", "hills", "oos", "tracking", "inventory"].forEach(function(k) { u[k] = val; });
+  return u;
+}
+
 export default function Hub() {
   var _p = useState(function() {
     if (typeof window !== "undefined") {
@@ -12237,7 +12241,11 @@ export default function Hub() {
   var _sr = useState(function() { var saved = sGet("shipping-rules-v2"); return saved || Object.assign({}, DEFAULT_SHIP_RULES); }), shipRules = _sr[0], setShipRules = _sr[1];
   var _vc = useState(Object.assign({}, CONTACTS)), vendorContacts = _vc[0], setVendorContacts = _vc[1];
   var _vch = useState({}), vendorChannels = _vch[0], setVendorChannels = _vch[1];
-  var _sideCol = useState(function() { return sGet("sidebar-collapsed") || {}; }), sideCollapsed = _sideCol[0], setSideCollapsed = _sideCol[1];
+  var _sideCol = useState(function() {
+    // "Start with sidebar sections collapsed" wins over whatever was left open last time.
+    if ((sGet("app-prefs") || {}).collapseSections) return allSections(true);
+    return sGet("sidebar-collapsed") || {};
+  }), sideCollapsed = _sideCol[0], setSideCollapsed = _sideCol[1];
   var _sideHide = useState(false), sidebarHidden = _sideHide[0], setSidebarHidden = _sideHide[1];
   var _prefs = useState(function() {
     var p = sGet("app-prefs") || {};
@@ -12286,10 +12294,9 @@ export default function Hub() {
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
   // "Start collapsed" preference: also act on it now so the change is visible —
   // collapse every section when turned on, expand them all when turned off.
-  var SIDEBAR_SECTION_KEYS = ["po", "generic", "hills", "oos", "tracking", "inventory"];
   function toggleCollapsePref(val) {
     updatePrefs("collapseSections", val);
-    var u = {}; SIDEBAR_SECTION_KEYS.forEach(function(k) { u[k] = val; });
+    var u = allSections(val);
     setSideCollapsed(u); sSet("sidebar-collapsed", u);
   }
   function updateShipRules(newRules) { setShipRules(newRules); sSet("shipping-rules-v2", newRules); kvPost("shipping-rules-v2", newRules).catch(function() {}); }
@@ -12484,7 +12491,7 @@ html[data-theme="dark"]{
   --text:#E6E8EF;--text-2:#C7CBD6;--text-muted:#9BA1B0;--text-faint:#767D8E;
   --th-bg:#20242F;--row-hover:rgba(255,255,255,0.04);--row-active:rgba(255,255,255,0.055);--err-text:#F87171;--warn-text:#FBBF24;--shadow:rgba(0,0,0,0.4);
   --badge-success-bg:rgba(16,185,129,0.15);--badge-success-fg:#34D399;--badge-danger-bg:rgba(239,68,68,0.15);--badge-danger-fg:#F87171;--badge-warning-bg:rgba(217,119,6,0.18);--badge-warning-fg:#FBBF24;--badge-purple-bg:rgba(124,58,237,0.2);--badge-purple-fg:#A78BFA;--badge-blue-bg:rgba(37,99,235,0.2);--badge-blue-fg:#60A5FA;--badge-exempt-bg:rgba(99,102,241,0.2);--badge-exempt-fg:#A5B4FC;--badge-default-bg:rgba(255,255,255,0.08);--badge-default-fg:#9BA1B0;
-  --arch-bg:radial-gradient(1200px 500px at 50% 30%,#232735,#1A1D29);
+  --arch-bg:#1F2330;
   /* tinted-card fills: dark translucent versions so stat cards / info panels
      read on the dark theme instead of glowing white */
   --tint-blue:rgba(59,130,246,0.12);--tint-green:rgba(16,185,129,0.12);--tint-amber:rgba(217,119,6,0.14);--tint-red:rgba(239,68,68,0.12);--tint-purple:rgba(139,92,246,0.14);--tint-sky:rgba(14,165,233,0.12);
@@ -12496,8 +12503,8 @@ html[data-theme="dark"] .app-main ::-webkit-scrollbar-thumb{background:#3A4052}
    don't glow on the dark panels */
 html[data-theme="dark"] .app-main input::placeholder{color:#6B7280}
 /* compact table rows preference */
-.app-main.compact-rows td{padding-top:7px !important;padding-bottom:7px !important}
-.app-main.compact-rows th{padding-top:6px !important;padding-bottom:6px !important}
+.app-main.compact-rows{--row-y:5px}
+.app-main.compact-rows td .copycell{padding:2px 8px !important}
 /* CopyCell boxes: callers pass a light-mode (dark) text color that becomes
    invisible on the dark box. In dark mode force readable text + a distinct,
    slightly-raised surface. Flag colors (red/amber) still show via !important
@@ -12573,7 +12580,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {sidebarHidden && <button onClick={function() { setSidebarHidden(false); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", color: "var(--text-muted,#6B7280)", display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4 }} title="Show sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg></button>}
             {!showLogin && <Dot color={activeColor} />}<span style={{ fontSize: 18, fontWeight: 500, color: "var(--text,#1F2937)" }}>{showLogin ? "Acumatica Login" : activeLabel}</span>{isWH && !showLogin && <span style={{ fontSize: 11, background: activeColor + "15", color: activeColor, padding: "3px 10px", borderRadius: 6, fontWeight: 500 }}>{page}</span>}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{!ok && !showLogin && <span style={{ fontSize: 12, color: "#DC2626", display: "flex", alignItems: "center", gap: 4 }}><IconLock /> View only</span>}{!gmail && <button onClick={connectGmail} title="Gmail not connected — click to connect" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 999, padding: "4px 10px 4px 8px", cursor: "pointer", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}><IconGmail /><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16, borderRadius: 999, background: "#EF4444" }}><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg></span></button>}<span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{!ok && !showLogin && <span style={{ fontSize: 12, color: "#DC2626", display: "flex", alignItems: "center", gap: 4 }}><IconLock /> View only</span>}{!gmail && <button onClick={connectGmail} title="Gmail not connected — click to connect" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 999, padding: "4px 10px 4px 8px", color: "var(--text,#1F2937)", cursor: "pointer", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}><IconGmail /><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16, borderRadius: 999, background: "#EF4444" }}><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg></span></button>}<span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div>
         </div>
         <div style={{ padding: 32, flex: 1 }}>
           {showLogin && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 400 }}><div style={{ background: "var(--panel,#FFFFFF)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 12, padding: 32, width: 400, textAlign: "center" }}><div style={{ width: 56, height: 56, borderRadius: 14, background: "rgba(59,130,246,0.15)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><IconKey /></div><h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)", margin: "0 0 4px" }}>Acumatica Login</h2><p style={{ color: "var(--text-faint,#9CA3AF)", fontSize: 11, margin: "0 0 24px" }}>Shared across all tools</p><div style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 12 }}><div><label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 4 }}>Username</label><input style={{ background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "8px 12px", color: "var(--text-2,#374151)", fontSize: 13, outline: "none", width: "100%" }} value={cred.username} onChange={function(e) { setCred({ username: e.target.value, password: cred.password }); }} placeholder="your.username" /></div><div><label style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, display: "block", marginBottom: 4 }}>Password</label><input style={{ background: "var(--panel-2,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "8px 12px", color: "var(--text-2,#374151)", fontSize: 13, outline: "none", width: "100%" }} type="password" value={cred.password} onChange={function(e) { setCred({ username: cred.username, password: e.target.value }); }} placeholder="••••••••" /></div><button onClick={login} disabled={loginLoading} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", background: "#3B82F6", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 13, fontWeight: 600, cursor: loginLoading ? "wait" : "pointer", marginTop: 8, opacity: loginLoading ? 0.7 : 1 }}>{loginLoading ? <><Spinner color="#fff" size={14} /> Verifying...</> : "Connect"}</button></div></div></div>}
