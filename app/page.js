@@ -41,7 +41,12 @@ function collapseThenRemove(e, fn) {
     }
     if (!row || row === document.body) { fn(); return; }
     row.classList.add("tree-fall");
-    setTimeout(fn, 520);
+    setTimeout(function() {
+      // strip the class first: with index-keyed lists React reuses this DOM node
+      // after the data change, and a leftover .tree-fall keeps it collapsed.
+      row.classList.remove("tree-fall");
+      fn();
+    }, 520);
   } catch (err) { fn(); }
 }
 
@@ -1321,20 +1326,27 @@ function WHT(props) {
           var k = (row.OrderNbr || "") + "::" + inv;
           return !removedKeys.has(k);
         });
-        var commit = function() { setData(nextData); try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {} };
         // Tree-fall squash: animate the removed rows out (anticipation + squash),
-        // then drop them from the data so the rest snap together.
+        // then drop them from the data so the rest snap together. The table uses
+        // index keys, so React REUSES these <tr> DOM nodes after setData — strip
+        // the .tree-fall class on commit or the reused rows stay stuck collapsed
+        // (that was the leftover blank space).
+        var fallen = [];
+        var commit = function() {
+          fallen.forEach(function(tr) { tr.classList.remove("tree-fall"); });
+          setData(nextData);
+          try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {}
+        };
         var animated = false;
         try {
           if (typeof document !== "undefined") {
             var rowsEls = document.querySelectorAll("tr[data-rowkey]");
-            var toFall = [];
             rowsEls.forEach(function(tr) {
               var rk = tr.getAttribute("data-rowkey"), po = tr.getAttribute("data-po");
-              if ((rk && removedKeys.has(rk)) || (po && deletedPOs.has(po))) toFall.push(tr);
+              if ((rk && removedKeys.has(rk)) || (po && deletedPOs.has(po))) fallen.push(tr);
             });
-            if (toFall.length) {
-              toFall.forEach(function(tr) { tr.classList.add("tree-fall"); });
+            if (fallen.length) {
+              fallen.forEach(function(tr) { tr.classList.add("tree-fall"); });
               animated = true;
               setTimeout(commit, 520);
             }
