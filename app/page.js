@@ -1874,7 +1874,7 @@ function WHT(props) {
       {data.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 40 })}></th>{[{ k: "vendor", l: "Vendor" }, { k: "po", l: "PO #" }, { k: "total", l: "Total", right: true }, { k: "shipping", l: "Shipping" }, { k: null, l: "Vendor Reference", w: 200 }, { k: null, l: "Price Check", w: 100 }].map(function(h) { var isSorted = shipSort.col === h.k; return <th key={h.l} onClick={h.k ? function() { setShipSort(isSorted ? { col: h.k, dir: shipSort.dir === "asc" ? "desc" : "asc" } : { col: h.k, dir: h.k === "total" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, h.right ? { textAlign: "right" } : {}, h.w ? { width: h.w } : {}, h.k ? { cursor: "pointer", userSelect: "none" } : {})}>{h.l}{isSorted ? (shipSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}</tr></thead>
-          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.45 : 1, transition: "opacity 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
+          <tbody>{Object.keys(vendorGroups).sort(function(a, b) { var aDone = (shipNotes[a] || {}).done ? 1 : 0; var bDone = (shipNotes[b] || {}).done ? 1 : 0; if (aDone !== bDone) return aDone - bDone; if (shipSort.col) { var pa = a.split(" || "), pb = b.split(" || "); var va, vb; if (shipSort.col === "vendor") { va = pa[0] || ""; vb = pb[0] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "po") { va = pa[1] || ""; vb = pb[1] || ""; return shipSort.dir === "desc" ? vb.localeCompare(va) : va.localeCompare(vb); } else if (shipSort.col === "total") { va = vendorTotals[a] || 0; vb = vendorTotals[b] || 0; return shipSort.dir === "desc" ? vb - va : va - vb; } else if (shipSort.col === "shipping") { var ra = SHIP_RULES[pa[0]] || ""; var rb = SHIP_RULES[pb[0]] || ""; var sa = ra ? (evalShip(ra, vendorTotals[a]) === "Free Shipping" ? 1 : 0) : -1; var sb = rb ? (evalShip(rb, vendorTotals[b]) === "Free Shipping" ? 1 : 0) : -1; return shipSort.dir === "desc" ? sb - sa : sa - sb; } } return a.localeCompare(b); }).map(function(key) { var parts = key.split(" || "), v = parts[0], po = parts[1] || ""; var t = vendorTotals[key], rl = SHIP_RULES[v] || "", st = rl ? evalShip(rl, t) : "No Rule", isFree = st === "Free Shipping"; var sn = shipNotes[key] || {}; var vl = getVendorLabel(v); var rows = vendorGroups[key] || []; var checkedCount = rows.filter(function(r) { return priceChecked[key + ":" + r.SKUNDC]; }).length; var isDone = sn.done; return <tr key={key} style={{ opacity: isDone ? 0.5 : 1, background: isDone ? "transparent" : "var(--row-active,rgba(99,102,241,0.045))", transition: "opacity 0.2s, background 0.2s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var updated = Object.assign({}, shipNotes); var willBeDone = !isDone; var next = Object.assign({}, sn, { done: willBeDone }); if (!willBeDone) { next.addedToTracker = false; } updated[key] = next; setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} style={{ width: 24, height: 24, borderRadius: 6, border: isDone ? "2px solid #059669" : "2px solid var(--text-faint,#D1D5DB)", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button></td><td style={Object.assign({}, S.td, { color: "var(--text,#1F2937)", textDecoration: isDone ? "line-through" : "none" })}><div>{v}</div>{vl && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: vl === "Truecommerce" ? "var(--tint-blue,#EFF6FF)" : "var(--tint-amber,#FFF7ED)", color: vl === "Truecommerce" ? "#2563EB" : "#C2410C", fontWeight: 600, display: "inline-block", marginTop: 4 }}>{vl}</span>}</td><td style={Object.assign({}, S.td, { color: "var(--text-2,#374151)" })}>{po || <input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #" value={sn.po || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { po: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} />}</td><td style={Object.assign({}, S.td, { textAlign: "right" })}>${t.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}><span style={S.badge(isFree ? "success" : "danger")}>{isFree ? <IconCheck /> : <IconAlert />}{st}</span></td><td style={S.td}><input style={Object.assign({}, S.inp, { padding: "6px 10px" })} placeholder="Paste PO #..." value={sn.notes || ""} onChange={function(e) { var updated = Object.assign({}, shipNotes); updated[key] = Object.assign({}, sn, { notes: e.target.value }); setShipNotes(updated); persist(data, emailSent, runBy, runTime, updated); }} /></td><td style={Object.assign({}, S.td, { textAlign: "center" })}><button onClick={function() { setPriceCheckKey(key); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 10px", fontSize: 11 })}>{checkedCount === rows.length && rows.length > 0 ? <><IconCheck /> All</> : checkedCount > 0 ? checkedCount + "/" + rows.length : "Review"}</button></td></tr>; })}</tbody>
         </table>
       </div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
 
@@ -2226,11 +2226,11 @@ function WHT(props) {
             <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, textTransform: "uppercase" }}>Attachments ({(function() { var sel = emailSelected || {}; var count = poGroups.filter(function(g) { return emailSelected === null || sel[g.key] !== false; }).length; return count; })()}/{poGroups.length})</div>
             <button onClick={function() { var allSelected = emailSelected === null || poGroups.every(function(g) { return emailSelected[g.key] !== false; }); var updated = {}; poGroups.forEach(function(g) { updated[g.key] = allSelected ? false : true; }); setEmailSelected(allSelected ? updated : null); }} style={Object.assign({}, S.btn("ghost"), { padding: "4px 12px", fontSize: 11 })}>{emailSelected === null || poGroups.every(function(g) { return emailSelected[g.key] !== false; }) ? "Deselect All" : "Select All"}</button>
           </div>
-          {poGroups.map(function(g) { var count = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).length; var isChecked = emailSelected === null || emailSelected[g.key] !== false; return <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: isChecked ? "var(--panel-2,#F8F9FB)" : "transparent", borderRadius: 8, marginBottom: 4, border: isChecked ? "1px solid #E5E7EB" : "1px solid transparent", transition: "all 0.15s", opacity: isChecked ? 1 : 0.5 }}>
-            <div onClick={function() { var updated = Object.assign({}, emailSelected || {}); if (emailSelected === null) { poGroups.forEach(function(gg) { updated[gg.key] = true; }); } updated[g.key] = !isChecked; setEmailSelected(updated); }} style={{ width: 18, height: 18, borderRadius: 4, border: isChecked ? "2px solid " + cfg.color : "2px solid #D1D5DB", background: isChecked ? cfg.color : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", cursor: "pointer" }}>
+          {poGroups.map(function(g) { var count = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).length; var isChecked = emailSelected === null || emailSelected[g.key] !== false; return <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: isChecked ? "var(--panel-2,#F8F9FB)" : "transparent", borderRadius: 8, marginBottom: 4, border: isChecked ? "1px solid var(--border,#E5E7EB)" : "1px solid transparent", transition: "all 0.15s", opacity: isChecked ? 1 : 0.5 }}>
+            <div onClick={function() { var updated = Object.assign({}, emailSelected || {}); if (emailSelected === null) { poGroups.forEach(function(gg) { updated[gg.key] = true; }); } updated[g.key] = !isChecked; setEmailSelected(updated); }} style={{ width: 18, height: 18, borderRadius: 4, border: isChecked ? "2px solid " + cfg.color : "2px solid var(--text-faint,#D1D5DB)", background: isChecked ? cfg.color : "var(--input,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", cursor: "pointer" }}>
               {isChecked && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
             </div>
-            <span onClick={function(e) { e.stopPropagation(); try { var XLSX = require("xlsx"); var xlsCols = isGGM ? ["Inventory ID", "SKU", "Description", "Qty", "Vendor", "UOM", "Price", "Total"] : ["Inventory ID", "SKU", "Description", "Qty", "Vendor", "PO #", "Reorder", "Max", "Lead", "Min", "On Hand", "Avail", "UOM", "Price", "Total"]; var rows = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).map(function(r) { return isGGM ? [r.InventoryID, r.SKUNDC, r.Description, r.OrderQty, r.VendorName, r.UOM, r.Price, r.TotalPrice] : [r.InventoryID, r.SKUNDC, r.Description, r.OrderQty, r.VendorName, r.OrderNbr, r.ReorderPoint, r.MaxQty, r.LeadTime, r.MinOrderQty, r.OnHandQty, r.QtyAvailable, r.UOM, r.Price, r.TotalPrice]; }); var ws = XLSX.utils.aoa_to_sheet([xlsCols].concat(rows)); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "PO Data"); XLSX.writeFile(wb, g.filename); toast("Downloaded " + g.label + " (" + rows.length + " rows)"); } catch (err) { toast("Download error: " + err.message, "error"); } }} style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: "#3B82F6", background: "rgba(59,130,246,0.1)", borderRadius: 6, padding: 4 }} title="Download this file"><IconDL /></span><span onClick={function() { var updated = Object.assign({}, emailSelected || {}); if (emailSelected === null) { poGroups.forEach(function(gg) { updated[gg.key] = true; }); } updated[g.key] = !isChecked; setEmailSelected(updated); }} style={{ fontSize: 12, color: isChecked ? "#4B5563" : "#9CA3AF", cursor: "pointer", flex: 1 }}>{g.filename}</span>
+            <span onClick={function(e) { e.stopPropagation(); try { var XLSX = require("xlsx"); var xlsCols = isGGM ? ["Inventory ID", "SKU", "Description", "Qty", "Vendor", "UOM", "Price", "Total"] : ["Inventory ID", "SKU", "Description", "Qty", "Vendor", "PO #", "Reorder", "Max", "Lead", "Min", "On Hand", "Avail", "UOM", "Price", "Total"]; var rows = data.filter(function(r) { return r.VendorName === g.vendor && String(r.OrderNbr || "").trim() === g.orderNbr; }).map(function(r) { return isGGM ? [r.InventoryID, r.SKUNDC, r.Description, r.OrderQty, r.VendorName, r.UOM, r.Price, r.TotalPrice] : [r.InventoryID, r.SKUNDC, r.Description, r.OrderQty, r.VendorName, r.OrderNbr, r.ReorderPoint, r.MaxQty, r.LeadTime, r.MinOrderQty, r.OnHandQty, r.QtyAvailable, r.UOM, r.Price, r.TotalPrice]; }); var ws = XLSX.utils.aoa_to_sheet([xlsCols].concat(rows)); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "PO Data"); XLSX.writeFile(wb, g.filename); toast("Downloaded " + g.label + " (" + rows.length + " rows)"); } catch (err) { toast("Download error: " + err.message, "error"); } }} style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: "#3B82F6", background: "rgba(59,130,246,0.1)", borderRadius: 6, padding: 4 }} title="Download this file"><IconDL /></span><span onClick={function() { var updated = Object.assign({}, emailSelected || {}); if (emailSelected === null) { poGroups.forEach(function(gg) { updated[gg.key] = true; }); } updated[g.key] = !isChecked; setEmailSelected(updated); }} style={{ fontSize: 12, color: isChecked ? "var(--text-2,#4B5563)" : "var(--text-faint,#9CA3AF)", cursor: "pointer", flex: 1 }}>{g.filename}</span>
             <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", minWidth: 50, textAlign: "right" }}>{count} rows</span>
           </div>; })}
         </div>
@@ -6798,10 +6798,11 @@ function SettingsPage(props) {
 // cursor, and react on hover (connected ones pulse + links light up and flow).
 // Data compiled from the actual codebase (routes, GIs, sheets, externals, crons).
 var HUB_ARCH_LC = {
-  tool:     { fill: "#2563EB", glow: "rgba(37,99,235,0.45)", label: "Tools (the tabs)" },
-  store:    { fill: "#06B6D4", glow: "rgba(6,182,212,0.4)", label: "Data stores / sheets" },
-  external: { fill: "#8B5CF6", glow: "rgba(139,92,246,0.4)", label: "External systems" },
-  auto:     { fill: "#F59E0B", glow: "rgba(245,158,11,0.4)", label: "Automation (crons)" },
+  // flat, elegant palette — muted jewel tones that read on light and dark
+  tool:     { fill: "#5B7CFA", glow: "rgba(91,124,250,0.4)", label: "Tools (the tabs)" },
+  store:    { fill: "#3BB6A6", glow: "rgba(59,182,166,0.4)", label: "Data stores / sheets" },
+  external: { fill: "#A779E8", glow: "rgba(167,121,232,0.4)", label: "External systems" },
+  auto:     { fill: "#E8A24C", glow: "rgba(232,162,76,0.4)", label: "Automation (crons)" },
 };
 var HUB_ARCH_ORDER = ["tool", "store", "external", "auto"];
 var HUB_ARCH_NODES = [
@@ -7069,8 +7070,8 @@ function HubArchitecture(props) {
           }
         }
       }
-      // gentle cursor sway: push nearby balloons a little, scaled so the
-      // string spring (above) always wins and pulls them back after.
+      // gentle cursor attraction: pull nearby balloons TOWARD the cursor (same
+      // sensitivity as before, just reversed), the string spring reels them home.
       if (mouse.active) {
         for (var m = 0; m < S.length; m++) {
           var p = S[m]; var dx3 = p.x - mouse.x, dy3 = p.y - mouse.y;
@@ -7078,7 +7079,7 @@ function HubArchitecture(props) {
           var R = 110;
           if (d3 < R) {
             var ff = (1 - d3 / R) * (1 - d3 / R) * 0.55 * dt; // soft, falls off fast
-            p.vx += (dx3 / d3) * ff; p.vy += (dy3 / d3) * ff;
+            p.vx -= (dx3 / d3) * ff; p.vy -= (dy3 / d3) * ff;  // minus = toward cursor
           }
         }
       }
@@ -7139,14 +7140,11 @@ function HubArchitecture(props) {
           ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.rNow + 10, 0, Math.PI * 2);
           ctx.fillStyle = meta.glow; ctx.globalAlpha = isF2 ? 0.5 : 0.3; ctx.fill(); ctx.globalAlpha = 1;
         }
-        // body
+        // body — one flat elegant color (no gradient)
         ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.rNow, 0, Math.PI * 2);
-        var grad = ctx.createRadialGradient(nd.x - nd.rNow * 0.3, nd.y - nd.rNow * 0.3, nd.rNow * 0.2, nd.x, nd.y, nd.rNow);
-        grad.addColorStop(0, lighten(meta.fill, 0.22)); grad.addColorStop(1, meta.fill);
-        ctx.fillStyle = grad; ctx.globalAlpha = isDim2 ? 0.22 : 1; ctx.fill();
-        ctx.lineWidth = hitQ ? 3 : (isF2 ? 3 : 1.5);
-        ctx.strokeStyle = hitQ ? "#111827" : (isF2 ? "#fff" : "rgba(255,255,255,0.7)");
-        ctx.globalAlpha = isDim2 ? 0.25 : 1; ctx.stroke();
+        ctx.fillStyle = meta.fill; ctx.globalAlpha = isDim2 ? 0.28 : 1; ctx.fill();
+        ctx.lineWidth = hitQ ? 3 : (isF2 ? 2.5 : 0);
+        if (ctx.lineWidth > 0) { ctx.strokeStyle = hitQ ? "#fff" : "rgba(255,255,255,0.85)"; ctx.globalAlpha = isDim2 ? 0.25 : 1; ctx.stroke(); }
         ctx.globalAlpha = 1;
         // label (wrapped) inside for big tools, under for small
         if (!isDim2 || isF2) {
@@ -12187,27 +12185,25 @@ export default function Hub() {
     var toDark = next;
     var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
     var oy = e && e.clientY != null ? e.clientY : 60;
-    var oldBase = toDark ? "#F4F6FA" : "#1A1D29";   // the theme we're leaving
+    var newBase = toDark ? "#1A1D29" : "#F4F6FA";   // the theme we're moving to
     var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 80;
-    // Flip the theme to the NEW one right away; then cover the screen with the OLD
-    // base color and grow an organic ink-blob HOLE in it, so the new theme is
-    // revealed THROUGH the blob as it spreads (it changes as the edge passes, it
-    // doesn't flip then load). The inky edge comes from an SVG turbulence mask.
-    updatePrefs("darkMode", toDark);
+    var DUR = 1.4;               // slow spread
+    // Keep the page on the OLD theme while a TRANSLUCENT wash of the new base color
+    // spreads over it in a chunky paint-splatter shape — so the page keeps its
+    // elements the whole time (you see them through the wash). Flip the real theme
+    // only once the wash has covered the screen, then fade the wash out, so it
+    // reads like paint being washed over the page rather than a blank wipe.
     var fid = "blobmask" + Date.now();
-    var DUR = 1.4;               // slower spread
     var ov = document.createElement("div");
-    ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + oldBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
-    // The mask: white = overlay (old color) shows; black = hole revealing the new
-    // theme. One big chunky splash grows from the toggle and slowly spreads over
-    // the screen, like a single spill of paint — no separate droplets.
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;opacity:0.7;background:" + newBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
+    // mask: black rect hides the wash everywhere; the growing white blob shows it
     var seed = (Math.random() * 100) | 0;
     var svg = "<svg width='100%' height='100%' style='position:absolute;inset:0' preserveAspectRatio='none'><defs>" +
-      // very low frequency = big chunky lobes (few points); heavy displacement = thick gooey paint edge
+      // very low frequency = big chunky lobes; heavy displacement = thick gooey paint edge
       "<filter id='" + fid + "f' x='-50%' y='-50%' width='200%' height='200%'><feTurbulence type='fractalNoise' baseFrequency='0.0022 0.0032' numOctaves='2' seed='" + seed + "' result='n'/>" +
       "<feDisplacementMap in='SourceGraphic' in2='n' scale='220' xChannelSelector='R' yChannelSelector='G'/></filter>" +
-      "<mask id='" + fid + "'><rect width='100%' height='100%' fill='white'/>" +
-      "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
+      "<mask id='" + fid + "'><rect width='100%' height='100%' fill='black'/>" +
+      "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='white' filter='url(#" + fid + "f)'>" +
       "<animate attributeName='r' from='0' to='" + reach + "' dur='" + DUR.toFixed(2) + "s' begin='0s' fill='freeze' calcMode='spline' keySplines='0.3 0 0.35 1' keyTimes='0;1'/>" +
       "</circle></mask></defs></svg>";
     var holder = document.createElement("div");
@@ -12215,8 +12211,10 @@ export default function Hub() {
     holder.innerHTML = svg;
     document.body.appendChild(holder);
     document.body.appendChild(ov);
-    var end = DUR * 1000 + 120;
-    setTimeout(function() { ov.style.transition = "opacity 0.3s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); holder.remove(); }, 320); }, end);
+    // flip the real theme once the wash has (mostly) covered the screen
+    setTimeout(function() { updatePrefs("darkMode", toDark); }, DUR * 1000 * 0.92);
+    // then fade the wash away to reveal the fully new-themed page
+    setTimeout(function() { ov.style.transition = "opacity 0.45s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); holder.remove(); }, 480); }, DUR * 1000 + 60);
   }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
@@ -12410,7 +12408,7 @@ export default function Hub() {
   --bg:#F4F6FA;--panel:#FFFFFF;--panel-2:#F9FAFB;--raised:#FFFFFF;
   --border:#E5E7EB;--border-soft:#F3F4F6;--chip:#F3F4F6;--input:#F9FAFB;
   --text:#1F2937;--text-2:#374151;--text-muted:#6B7280;--text-faint:#9CA3AF;
-  --th-bg:#F9FAFB;--row-hover:rgba(59,130,246,0.04);--shadow:rgba(0,0,0,0.06);
+  --th-bg:#F9FAFB;--row-hover:rgba(59,130,246,0.04);--row-active:rgba(99,102,241,0.05);--shadow:rgba(0,0,0,0.06);
   --badge-success-bg:#ECFDF5;--badge-success-fg:#059669;--badge-danger-bg:#FEF2F2;--badge-danger-fg:#DC2626;--badge-warning-bg:#FFFBEB;--badge-warning-fg:#D97706;--badge-purple-bg:#F5F3FF;--badge-purple-fg:#7C3AED;--badge-blue-bg:#EFF6FF;--badge-blue-fg:#2563EB;--badge-exempt-bg:#EEF2FF;--badge-exempt-fg:#6366F1;--badge-default-bg:#F3F4F6;--badge-default-fg:#6B7280;
   --tint-blue:#EEF4FF;--tint-green:#ECFDF5;--tint-amber:#FEF7EC;--tint-red:#FEF2F2;--tint-purple:#F5F3FF;--tint-sky:#F0F9FF;
 }
@@ -12418,7 +12416,7 @@ html[data-theme="dark"]{
   --bg:#1A1D29;--panel:#232735;--panel-2:#2B3040;--raised:#2B3040;
   --border:#363B4D;--border-soft:#2E3342;--chip:#2B3040;--input:#20242F;
   --text:#E6E8EF;--text-2:#C7CBD6;--text-muted:#9BA1B0;--text-faint:#767D8E;
-  --th-bg:#20242F;--row-hover:rgba(255,255,255,0.04);--shadow:rgba(0,0,0,0.4);
+  --th-bg:#20242F;--row-hover:rgba(255,255,255,0.04);--row-active:rgba(255,255,255,0.055);--shadow:rgba(0,0,0,0.4);
   --badge-success-bg:rgba(16,185,129,0.15);--badge-success-fg:#34D399;--badge-danger-bg:rgba(239,68,68,0.15);--badge-danger-fg:#F87171;--badge-warning-bg:rgba(217,119,6,0.18);--badge-warning-fg:#FBBF24;--badge-purple-bg:rgba(124,58,237,0.2);--badge-purple-fg:#A78BFA;--badge-blue-bg:rgba(37,99,235,0.2);--badge-blue-fg:#60A5FA;--badge-exempt-bg:rgba(99,102,241,0.2);--badge-exempt-fg:#A5B4FC;--badge-default-bg:rgba(255,255,255,0.08);--badge-default-fg:#9BA1B0;
   --arch-bg:radial-gradient(1200px 500px at 50% 30%,#232735,#1A1D29);
   /* tinted-card fills: dark translucent versions so stat cards / info panels
