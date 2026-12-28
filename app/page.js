@@ -12219,12 +12219,14 @@ export default function Hub() {
     // the NEW theme underneath; then grow a chunky paint blob that masks the clone
     // away, revealing the new-themed copy beneath. Both themes of the SAME elements
     // are visible at once, with a hard paint edge sweeping between them.
-    var r = root.getBoundingClientRect();
     var clone = root.cloneNode(true);
     // freeze the clone in the OLD theme by pinning that theme's variables on it
     var oldVars = THEME_VARS(!toDark);   // the theme we're leaving
+    var oldBg = toDark ? "#F4F6FA" : "#1A1D29";
     clone.removeAttribute("id");
-    clone.style.cssText += ";position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;margin:0;z-index:99998;pointer-events:none;overflow:hidden;" + oldVars;
+    // cover the FULL viewport (not just the root's measured box) so there's no
+    // uncovered strip below the content, and paint the old bg behind it
+    clone.style.cssText += ";position:fixed;inset:0;width:100vw;height:100vh;margin:0;z-index:99998;pointer-events:none;overflow:hidden;background:" + oldBg + ";" + oldVars;
     clone.setAttribute("data-theme", toDark ? "light" : "dark");
     // mask the clone: visible everywhere, with a growing blob HOLE that reveals the
     // real (new-themed) page beneath
@@ -12489,6 +12491,10 @@ svg polyline[points="20 6 9 17 4 12"]{stroke-dasharray:24;stroke-dashoffset:24;t
 @keyframes checkIn{0%{stroke-dashoffset:24;transform:scale(0.82)}100%{stroke-dashoffset:0;transform:scale(1)}}
 input[type=checkbox].hub-native{accent-color:#6366F1;transition:transform 0.12s ease}
 input[type=checkbox].hub-native:active{transform:scale(0.85)}
+/* Settings nav item: on hover a soft square grows around it and the gear turns
+   one tooth (45deg for an 8-tooth gear) */
+.settings-navitem:hover{background:rgba(255,255,255,0.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14);color:#cbd8f5!important}
+.settings-navitem:hover .settings-gear{transform:rotate(45deg)}
 /* dropdown morph: native selects + custom menus ease open */
 select.morph-select{appearance:none;-webkit-appearance:none;background:#F8F9FB url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center;border:1px solid #E5E7EB;border-radius:9px;padding:9px 30px 9px 12px;font-size:13px;color:#374151;cursor:pointer;outline:none;transition:border-color 0.18s ease,box-shadow 0.18s ease}
 select.morph-select:hover{border-color:#C7CBD1}
@@ -12529,8 +12535,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           });
         })()}
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8 }}>
-          <div style={{ padding: "8px 20px" }}><span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1px" }}>Settings</span></div>
-          <div onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><IconGear /> Settings</div>
+          <div className="settings-navitem" onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "background 0.18s, color 0.18s, box-shadow 0.18s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><span className="settings-gear" style={{ display: "inline-flex", transition: "transform 0.3s cubic-bezier(0.34,1.4,0.6,1)" }}><IconGear /></span> Settings</div>
         </div>
         <div style={{ flex: 1 }} />
       </div>
