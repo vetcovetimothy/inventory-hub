@@ -1,113 +1,44 @@
 "use client";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 
-/* Animate a row's collapse (fade + shrink) from a clicked control, then run the
-   real removal. Finds the nearest <tr>/list row and plays .collapsing on it. */
-/* Inline CSS-variable string for a theme, so a detached clone (used by the dark
-   mode before/after reveal) resolves the right palette on its own. Mirrors the
-   :root / [data-theme=dark] palette in the main <style> block. */
-function THEME_VARS(dark) {
-  var L = {
-    "--bg":"#F4F6FA","--panel":"#FFFFFF","--panel-2":"#F9FAFB","--raised":"#FFFFFF",
-    "--border":"#E5E7EB","--border-soft":"#F3F4F6","--chip":"#F3F4F6","--input":"#F9FAFB",
-    "--text":"#1F2937","--text-2":"#374151","--text-muted":"#6B7280","--text-faint":"#9CA3AF",
-    "--th-bg":"#F9FAFB","--row-hover":"rgba(59,130,246,0.04)","--row-active":"rgba(99,102,241,0.05)","--err-text":"#B91C1C","--warn-text":"#B45309",
-    "--tint-blue":"#EEF4FF","--tint-green":"#ECFDF5","--tint-amber":"#FEF7EC","--tint-red":"#FEF2F2","--tint-purple":"#F5F3FF","--tint-sky":"#F0F9FF",
-    "--arch-bg":"radial-gradient(1200px 500px at 50% 30%,#FBFCFE,#EEF2F8)",
-  };
-  var D = {
-    "--bg":"#1A1D29","--panel":"#232735","--panel-2":"#2B3040","--raised":"#2B3040",
-    "--border":"#363B4D","--border-soft":"#2E3342","--chip":"#2B3040","--input":"#20242F",
-    "--text":"#E6E8EF","--text-2":"#C7CBD6","--text-muted":"#9BA1B0","--text-faint":"#767D8E",
-    "--th-bg":"#20242F","--row-hover":"rgba(255,255,255,0.04)","--row-active":"rgba(255,255,255,0.055)","--err-text":"#F87171","--warn-text":"#FBBF24",
-    "--tint-blue":"rgba(59,130,246,0.12)","--tint-green":"rgba(16,185,129,0.12)","--tint-amber":"rgba(217,119,6,0.14)","--tint-red":"rgba(239,68,68,0.12)","--tint-purple":"rgba(139,92,246,0.14)","--tint-sky":"rgba(14,165,233,0.12)",
-    "--arch-bg":"radial-gradient(1200px 500px at 50% 30%,#232735,#1A1D29)",
-  };
-  var m = dark ? D : L, out = "";
-  for (var k in m) out += k + ":" + m[k] + ";";
-  return out;
+/* ═══════ ROW REMOVAL — rows below slide up to close the gap ═══════ */
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-
-// Tree-fall delete that works no matter how the list is keyed or laid out.
-// FLIP technique: snapshot the removed rows + their following siblings, apply the
-// real removal (table reflows instantly), then (1) float ghost copies of the
-// removed rows where they were and squash them out, and (2) animate the surviving
-// rows from their OLD position up to their NEW one — so they visibly snap up.
-function treeFallRemove(rows, removeFn) {
-  try {
-    if (!rows || !rows.length || typeof document === "undefined" || !document.body) { removeFn(); return; }
-    var removeSet = new Set(rows);
-    // gather following siblings that will move up (FLIP "first" positions)
-    var movers = [];
-    rows.forEach(function(r) {
-      var sib = r.nextElementSibling;
-      while (sib) { if (!removeSet.has(sib) && movers.indexOf(sib) < 0) movers.push(sib); sib = sib.nextElementSibling; }
-    });
-    var firstTops = movers.map(function(m) { return m.getBoundingClientRect().top; });
-    // ghost clones of the removed rows, pinned where they are
-    var ghosts = rows.map(function(r) {
-      var rect = r.getBoundingClientRect();
-      var isTR = (r.tagName || "").toLowerCase() === "tr";
-      var g = r.cloneNode(true);
-      var disp = isTR ? "table;table-layout:fixed" : "block";
-      g.style.cssText = "position:fixed;left:" + rect.left + "px;top:" + rect.top + "px;width:" + rect.width + "px;height:" + rect.height + "px;margin:0;z-index:50;pointer-events:none;overflow:hidden;box-sizing:border-box;display:" + disp;
-      // copy per-cell widths so a table-row ghost keeps its columns aligned
-      if (isTR) {
-        var srcCells = r.querySelectorAll(":scope > td, :scope > th");
-        var gCells = g.querySelectorAll(":scope > td, :scope > th");
-        for (var ci = 0; ci < srcCells.length && ci < gCells.length; ci++) {
-          gCells[ci].style.width = srcCells[ci].getBoundingClientRect().width + "px";
-        }
-      }
-      document.body.appendChild(g);
-      return { g: g, h: rect.height };
-    });
-    // apply the real removal — table reflows to its final layout immediately
-    removeFn();
-    requestAnimationFrame(function() {
-      var ease = "cubic-bezier(.33,1,.68,1)";
-      var dur = 420;
-      // 1) squash the ghosts out: tiny anticipation lift, then collapse height + fade
-      ghosts.forEach(function(o) {
-        try {
-          o.g.animate(
-            [
-              { transform: "translateY(0) scaleY(1)", height: o.h + "px", opacity: 1, offset: 0 },
-              { transform: "translateY(-2px) scaleY(1.03)", opacity: 1, offset: 0.16 },
-              { transform: "translateY(0) scaleY(0)", height: "0px", opacity: 0, offset: 1 },
-            ],
-            { duration: dur, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" }
-          );
-          var fin = o.g.getAnimations ? o.g.getAnimations()[0] : null;
-          if (fin && fin.finished) fin.finished.then(function() { o.g.remove(); }).catch(function() { o.g.remove(); });
-          else setTimeout(function() { o.g.remove(); }, dur + 40);
-        } catch (e) { o.g.remove(); }
-      });
-      // 2) FLIP the survivors from their old position up to the new one
-      movers.forEach(function(m, i) {
-        try {
-          var delta = firstTops[i] - m.getBoundingClientRect().top;
-          if (Math.abs(delta) < 1) return;
-          m.animate(
-            [{ transform: "translateY(" + delta + "px)" }, { transform: "translateY(0)" }],
-            { duration: dur, easing: ease }
-          );
-        } catch (e) {}
-      });
-    });
-  } catch (err) { removeFn(); }
+// The table row (or data-row="1" block) a clicked control belongs to.
+function closestRow(e) {
+  var el = e && e.currentTarget;
+  return el && el.closest ? el.closest('tr, [data-row="1"]') : null;
+}
+// Remove rows, then slide the survivors from where they were to where they are now.
+// Survivors are matched by ORDER, not DOM node: index-keyed lists reuse nodes for
+// different data, so the node itself says nothing about which row it shows.
+function slideRemove(rows, removeFn) {
+  var parent = rows && rows[0] && rows[0].parentElement;
+  if (!parent || prefersReducedMotion()) { removeFn(); return; }
+  var before = Array.prototype.filter.call(parent.children, function(c) { return rows.indexOf(c) < 0; })
+    .map(function(c) { return c.getBoundingClientRect().top; });
+  flushSync(removeFn);   // new layout is in place before the browser paints
+  var after = Array.prototype.slice.call(parent.children);
+  if (!parent.isConnected || after.length !== before.length) return;
+  var deltas = after.map(function(c, i) { return before[i] - c.getBoundingClientRect().top; });
+  // Offset rows briefly count as overflow; keep that from flashing a scrollbar.
+  var held = [];
+  for (var p = parent.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight <= p.clientHeight) held.push([p, p.style.overflowY]);
+  }
+  held.forEach(function(h) { h[0].style.overflowY = "hidden"; });
+  var dur = 380;
+  after.forEach(function(c, i) {
+    if (Math.abs(deltas[i]) < 1 || !c.animate) return;
+    c.animate([{ transform: "translateY(" + deltas[i] + "px)" }, { transform: "none" }], { duration: dur, easing: "cubic-bezier(.22,1,.36,1)" });
+  });
+  setTimeout(function() { held.forEach(function(h) { h[0].style.overflowY = h[1]; }); }, dur + 20);
 }
 function collapseThenRemove(e, fn) {
-  try {
-    var el = e && e.currentTarget, row = el;
-    while (row && row !== document.body) {
-      var tag = (row.tagName || "").toLowerCase();
-      if (tag === "tr" || row.getAttribute("data-row") === "1") break;
-      row = row.parentElement;
-    }
-    if (!row || row === document.body) { fn(); return; }
-    treeFallRemove([row], fn);
-  } catch (err) { fn(); }
+  var row = closestRow(e);
+  if (row) slideRemove([row], fn); else fn();
 }
 
 /* ═══════ STORAGE (localStorage) ═══════ */
@@ -1387,7 +1318,7 @@ function WHT(props) {
           return !removedKeys.has(k);
         });
         var commit = function() { setData(nextData); try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {} };
-        // Tree-fall: FLIP the removed rows out and snap the survivors up.
+        // Drop the removed rows and slide the survivors up.
         var animated = false;
         try {
           if (typeof document !== "undefined") {
@@ -1397,7 +1328,7 @@ function WHT(props) {
               var rk = tr.getAttribute("data-rowkey"), po = tr.getAttribute("data-po");
               if ((rk && removedKeys.has(rk)) || (po && deletedPOs.has(po))) fallen.push(tr);
             });
-            if (fallen.length) { animated = true; treeFallRemove(fallen, commit); }
+            if (fallen.length) { animated = true; slideRemove(fallen, commit); }
           }
         } catch (e2) {}
         if (!animated) commit();
@@ -5386,7 +5317,7 @@ function POImportTool(props) {
                             <td style={Object.assign({}, td, { textAlign: "right", whiteSpace: "nowrap" })}>{it.poPerUnit == null ? "—" : "$" + Number(it.poPerUnit).toFixed(4)}</td>
                             <td style={Object.assign({}, td, { textAlign: "right", whiteSpace: "nowrap", color: dColor, fontWeight: 600 })}>{it.deltaPct == null ? "—" : (it.deltaPct > 0 ? "+" : "") + it.deltaPct + "%"}</td>
                             <td style={Object.assign({}, td, { textAlign: "right", whiteSpace: "nowrap" })}>
-                              <button onClick={function() { removePcMsg((it.poNumber||"") + "|" + it.inventoryId + "|" + it.ndc); toast("Cleared " + it.inventoryId, "success"); }} style={{ padding: "5px 14px", borderRadius: 6, border: "1px solid #059669", background: "#059669", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Done</button>
+                              <button onClick={function(e) { collapseThenRemove(e, function() { removePcMsg((it.poNumber||"") + "|" + it.inventoryId + "|" + it.ndc); }); toast("Cleared " + it.inventoryId, "success"); }} style={{ padding: "5px 14px", borderRadius: 6, border: "1px solid #059669", background: "#059669", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Done</button>
                             </td>
                           </tr>;
                         })}
@@ -5437,7 +5368,7 @@ function POImportTool(props) {
                       <td style={Object.assign({}, td, { fontFamily: "monospace", whiteSpace: "nowrap" })}>{it.ndc || "—"}</td>
                       <td style={td}>{it.description || "—"}</td>
                       <td style={Object.assign({}, td, { textAlign: "right", whiteSpace: "nowrap" })}>
-                        <button onClick={function() { removeNetNew(it.inventoryId); toast("Cleared " + it.inventoryId, "success"); }} style={{ padding: "5px 14px", borderRadius: 6, border: "1px solid #059669", background: "#059669", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Done</button>
+                        <button onClick={function(e) { collapseThenRemove(e, function() { removeNetNew(it.inventoryId); }); toast("Cleared " + it.inventoryId, "success"); }} style={{ padding: "5px 14px", borderRadius: 6, border: "1px solid #059669", background: "#059669", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Done</button>
                       </td>
                     </tr>;
                   })}
@@ -5519,10 +5450,10 @@ function POImportTool(props) {
           var bgColor = isPdfOnly ? "rgba(245,158,11,0.08)" : isQtyMismatch ? "rgba(239,68,68,0.08)" : "rgba(139,92,246,0.08)";
           var borderColor = isPdfOnly ? "rgba(245,158,11,0.3)" : isQtyMismatch ? "rgba(239,68,68,0.3)" : "rgba(139,92,246,0.3)";
           var textColor = isPdfOnly ? "#D97706" : isQtyMismatch ? "#DC2626" : "#7C3AED";
-          return <div key={i} style={{ background: bgColor, border: "1px solid " + borderColor, borderRadius: 10, padding: "10px 16px", marginBottom: 8, display: "flex", alignItems: "center", gap: 10 }}>
+          return <div key={i} data-row="1" style={{ background: bgColor, border: "1px solid " + borderColor, borderRadius: 10, padding: "10px 16px", marginBottom: 8, display: "flex", alignItems: "center", gap: 10 }}>
             <IconAlert />
             <span style={{ fontSize: 13, color: textColor, flex: 1 }}>{w.msg}</span>
-            <button onClick={function() { setMckWarnings(function(prev) { return prev.filter(function(_, idx) { return idx !== i; }); }); }} style={{ background: "transparent", border: "1px solid " + borderColor, borderRadius: 6, padding: "3px 8px", fontSize: 11, color: textColor, cursor: "pointer", flexShrink: 0 }}>Dismiss</button>
+            <button onClick={function(e) { collapseThenRemove(e, function() { setMckWarnings(function(prev) { return prev.filter(function(_, idx) { return idx !== i; }); }); }); }} style={{ background: "transparent", border: "1px solid " + borderColor, borderRadius: 6, padding: "3px 8px", fontSize: 11, color: textColor, cursor: "pointer", flexShrink: 0 }}>Dismiss</button>
           </div>;
         })}
       </div>}
@@ -6834,7 +6765,7 @@ function SettingsPage(props) {
         flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
         background: on ? "#6366F1" : "var(--text-faint,#D1D5DB)", transition: "background 0.22s ease", padding: 0,
       }}>
-        <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "var(--panel,#fff)", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: on ? "translateX(18px)" : "translateX(0)" }} />
+        <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: on ? "translateX(18px)" : "translateX(0)" }} />
       </button>
     </div>;
   }
@@ -6858,7 +6789,7 @@ function SettingsPage(props) {
             flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
             background: dark ? "#6366F1" : "var(--text-faint,#D1D5DB)", transition: "background 0.22s ease", padding: 0,
           }}>
-            <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "var(--panel,#fff)", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
+            <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
           </button>
         </div>
         {prefRow("collapseSections", "Start with sidebar sections collapsed", "Fold up the sidebar groups so the nav stays short until you expand a group.", props.toggleCollapsePref)}
@@ -7135,16 +7066,7 @@ function HubArchitecture(props) {
       });
     }
     resize();
-    window.addEventListener("resize", resize);
-    // Also watch the container itself so hiding/showing the sidebar (which changes
-    // the canvas width without a window resize) recomputes the anchors + center.
-    var ro = null;
-    if (typeof ResizeObserver !== "undefined") {
-      var roRaf = null;
-      ro = new ResizeObserver(function() { if (roRaf) cancelAnimationFrame(roRaf); roRaf = requestAnimationFrame(resize); });
-      ro.observe(wrap);
-    }
-
+    var lastLeft = null;
     function onMove(e) {
       var rect = canvas.getBoundingClientRect();
       var mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -7175,7 +7097,14 @@ function HubArchitecture(props) {
     function step(now) {
       var dt = Math.min(2.2, (now - t0) / 16.67); t0 = now;
       var st = simRef.current, S = st.sim, mouse = st.mouse;
-      var cx = W / 2, cy = H / 2;
+      // Follow the container (menu sliding, window resizing) here, right before
+      // drawing: resizing a canvas erases it, so doing it anywhere else flashes blank.
+      if (wrap.clientWidth !== W) resize();
+      // When the menu moves the canvas, hold the bubbles where they are on screen;
+      // their strings then float them over to the new centre.
+      var left = canvas.getBoundingClientRect().left;
+      if (lastLeft !== null && left !== lastLeft) S.forEach(function(b) { b.x -= left - lastLeft; });
+      lastLeft = left;
       var focus = ui.current.hover || ui.current.sel;
 
       // ---- BALLOON ON A STRING (top view) ----
@@ -7293,8 +7222,6 @@ function HubArchitecture(props) {
 
     return function() {
       cancelAnimationFrame(rafRef.current);
-      window.removeEventListener("resize", resize);
-      if (ro) ro.disconnect();
       canvas.removeEventListener("mousemove", onMove);
       canvas.removeEventListener("mouseleave", onLeave);
       canvas.removeEventListener("click", onClick);
@@ -7667,16 +7594,19 @@ function TruckloaderTool(props) {
     setTruckGroups(null);
   }
 
-  function removeItem(idx) {
-    var item = orderItems[idx];
-    if (item && !item.isFill) {
-      setConfirmRemove({ id: item.inventoryID, action: function() { var items = orderItems.slice(); items.splice(idx, 1); setOrderItems(items); setTruckGroups(null); setConfirmRemove(null); } });
-      return;
-    }
-    var items = orderItems.slice();
-    items.splice(idx, 1);
-    setOrderItems(items);
-    setTruckGroups(null);
+  function removeItem(e, idx) {
+    var item = orderItems[idx], row = closestRow(e);
+    var doRemove = function() {
+      slideRemove(row ? [row] : [], function() {
+        var items = orderItems.slice();
+        items.splice(idx, 1);
+        setOrderItems(items);
+        setTruckGroups(null);
+        setConfirmRemove(null);
+      });
+    };
+    if (item && !item.isFill) { setConfirmRemove({ id: item.inventoryID, action: doRemove }); return; }
+    doRemove();
   }
 
   // DOH-priority truck optimizer: lowest DOH → Truck 1
@@ -8377,7 +8307,7 @@ function TruckloaderTool(props) {
               <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", color: "var(--text-faint,#9CA3AF)" })}>{it.lbsPerPallet ? it.lbsPerPallet.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"}</td>
               <td style={Object.assign({}, S.td, { background: rowBg, textAlign: "center", color: "var(--text-faint,#9CA3AF)" })}>{it.casesPerPallet || "—"}</td>
               <td style={Object.assign({}, S.td, { background: rowBg, width: 40 })}>
-                <button onClick={function() { removeItem(origIdx); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 14 }}>{"✕"}</button>
+                <button onClick={function(e) { removeItem(e, origIdx); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 14 }}>{"✕"}</button>
               </td>
             </tr>;
           })}</tbody>
@@ -8538,7 +8468,7 @@ function TruckloaderTool(props) {
                     <input type="number" min="0" value={a.pallets} onChange={function(e) { setAssignmentPallets(t.label, a.inventoryID, e.target.value); }} style={{ width: 54, padding: "4px 6px", textAlign: "right", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, fontSize: 13, fontFamily: "inherit" }} />
                   </td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontWeight: 600 })}>{a.lbs ? a.lbs.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " lbs" : "—"}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function(e) { var id = a.inventoryID; var doRemove = function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }; var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { doRemove(); setConfirmRemove(null); } }); return; } collapseThenRemove(e, doRemove); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function(e) { var id = a.inventoryID; var doRemove = function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }; var row = closestRow(e); var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { slideRemove(row ? [row] : [], function() { doRemove(); setConfirmRemove(null); }); } }); return; } collapseThenRemove(e, doRemove); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
                 </tr>;
               })}</tbody>
             </table>
@@ -8650,7 +8580,7 @@ function TruckloaderTool(props) {
             <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Added from Fill ({fillAdded.length})</div>
             {fillAdded.length === 0 && <div style={{ fontSize: 12, color: "var(--text-faint,#D1D5DB)", textAlign: "center", padding: "12px 0" }}>No fill items added yet</div>}
             {fillAdded.map(function(a) {
-              return <div key={a.productCode} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
+              return <div key={a.productCode} data-row="1" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2,#374151)" }}>{a.productCode}</div>
                   <div style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)" }}>{a.orderQty} qty {"·"} {a.totalLbs.toLocaleString(undefined, { maximumFractionDigits: 0 })} lbs</div>
@@ -8659,7 +8589,7 @@ function TruckloaderTool(props) {
                   <button onClick={function() { updateFillPallets(a.productCode, a.pallets - 1); }} disabled={a.pallets <= 1} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: a.pallets <= 1 ? "default" : "pointer", color: a.pallets <= 1 ? "var(--text-faint,#D1D5DB)" : "var(--text-2,#374151)", display: "flex", alignItems: "center", justifyContent: "center" }}>{"−"}</button>
                   <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2,#374151)", minWidth: 18, textAlign: "center" }}>{a.pallets}</span>
                   <button onClick={function() { updateFillPallets(a.productCode, a.pallets + 1); }} style={{ background: "var(--chip,#F3F4F6)", border: "none", borderRadius: 4, width: 20, height: 20, fontSize: 13, fontWeight: 700, cursor: "pointer", color: "var(--text-2,#374151)", display: "flex", alignItems: "center", justifyContent: "center" }}>+</button>
-                  <button onClick={function() { removeFillItem(a.productCode); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 13, padding: "2px 4px", marginLeft: 4 }}>{"✕"}</button>
+                  <button onClick={function(e) { collapseThenRemove(e, function() { removeFillItem(a.productCode); }); }} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#DC2626", fontSize: 13, padding: "2px 4px", marginLeft: 4 }}>{"✕"}</button>
                 </div>
               </div>;
             })}
@@ -12322,66 +12252,35 @@ export default function Hub() {
     if (typeof document === "undefined") return;
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }, [dark]);
+  // Paint-spill theme change. The browser takes a picture of the page exactly as it
+  // is on screen (scroll position included), the theme flips, and the new page is
+  // revealed through a growing blob. Same page on both sides, so nothing jumps.
   function toggleDark(e, next) {
-    if (typeof document === "undefined" || !document.body || typeof window === "undefined" ||
-        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      updatePrefs("darkMode", next); return;
-    }
-    var toDark = next;
-    var root = document.getElementById("hub-root");
-    if (!root) { updatePrefs("darkMode", toDark); return; }
-    var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
-    var oy = e && e.clientY != null ? e.clientY : 60;
-    var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 80;
-    var DUR = 1.6;
-    // Before/after reveal (like a photo compare slider). Snapshot the current page
-    // as a CLONE frozen in the OLD theme and lay it on top; flip the real page to
-    // the NEW theme underneath; then grow a chunky paint blob that masks the clone
-    // away, revealing the new-themed copy beneath. Both themes of the SAME elements
-    // are visible at once, with a hard paint edge sweeping between them.
-    var clone = root.cloneNode(true);
-    // freeze the clone in the OLD theme by pinning that theme's variables on it
-    var oldVars = THEME_VARS(!toDark);   // the theme we're leaving
-    var oldBg = toDark ? "#F4F6FA" : "#1A1D29";
-    clone.removeAttribute("id");
-    // cover the FULL viewport (not just the root's measured box) so there's no
-    // uncovered strip below the content, and paint the old bg behind it
-    clone.style.cssText += ";position:fixed;inset:0;width:100vw;height:100vh;margin:0;z-index:99998;pointer-events:none;overflow:hidden;background:" + oldBg + ";" + oldVars;
-    clone.setAttribute("data-theme", toDark ? "light" : "dark");
-    // mask the clone: visible everywhere, with a growing blob HOLE that reveals the
-    // real (new-themed) page beneath
-    var fid = "blobmask" + Date.now();
-    clone.style.webkitMask = "url(#" + fid + ")";
-    clone.style.mask = "url(#" + fid + ")";
-    var seed = (Math.random() * 100) | 0;
-    var svg = "<svg width='0' height='0' style='position:fixed'><defs>" +
-      "<filter id='" + fid + "f' x='-50%' y='-50%' width='200%' height='200%'><feTurbulence type='fractalNoise' baseFrequency='0.0022 0.0032' numOctaves='2' seed='" + seed + "' result='n'/>" +
-      "<feDisplacementMap in='SourceGraphic' in2='n' scale='220' xChannelSelector='R' yChannelSelector='G'/></filter>" +
-      "<mask id='" + fid + "' maskUnits='userSpaceOnUse' x='0' y='0' width='" + window.innerWidth + "' height='" + window.innerHeight + "'>" +
-      "<rect width='" + window.innerWidth + "' height='" + window.innerHeight + "' fill='white'/>" +
-      "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
-      "<animate attributeName='r' from='0' to='" + reach + "' dur='" + DUR.toFixed(2) + "s' begin='0s' fill='freeze' calcMode='spline' keySplines='0.3 0 0.35 1' keyTimes='0;1'/>" +
-      "</circle></mask></defs></svg>";
-    var holder = document.createElement("div");
-    holder.style.cssText = "position:fixed;inset:0;z-index:99997;pointer-events:none";
-    holder.innerHTML = svg;
-    document.body.appendChild(holder);
-    document.body.appendChild(clone);
-    // Copy scroll positions from the real page into the clone so a scrolled-down
-    // page lines up exactly (cloneNode resets every scroll container to the top).
-    try {
-      var realEls = root.querySelectorAll("*"), cloneEls = clone.querySelectorAll("*");
-      for (var si2 = 0; si2 < realEls.length && si2 < cloneEls.length; si2++) {
-        if (realEls[si2].scrollTop || realEls[si2].scrollLeft) {
-          cloneEls[si2].scrollTop = realEls[si2].scrollTop;
-          cloneEls[si2].scrollLeft = realEls[si2].scrollLeft;
-        }
+    var flip = function() {
+      flushSync(function() { updatePrefs("darkMode", next); });
+      document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
+    };
+    if (!document.startViewTransition || prefersReducedMotion()) { flip(); return; }
+    var W = window.innerWidth, H = window.innerHeight;
+    var ox = e && e.clientX ? e.clientX : W - 60, oy = e && e.clientY ? e.clientY : 60;
+    // A few slow waves around the circle = big rounded lobes, no spikes.
+    var waves = [[2, 0.10], [3, 0.09], [5, 0.05]].map(function(w) { return { k: w[0], amp: w[1], ph: Math.random() * Math.PI * 2, drift: (Math.random() - 0.5) * 1.6 }; });
+    var full = Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)) / (1 - 0.24) + 20;
+    var POINTS = 260, FRAMES = 40, frames = [];
+    for (var f = 0; f <= FRAMES; f++) {
+      var t = f / FRAMES, grow = t * t * (3 - 2 * t), pts = [];
+      for (var i = 0; i < POINTS; i++) {
+        var ang = (i / POINTS) * Math.PI * 2, r = 1;
+        waves.forEach(function(w) { r += w.amp * Math.sin(w.k * ang + w.ph + w.drift * t); });
+        r *= full * grow;
+        pts.push((ox + Math.cos(ang) * r).toFixed(1) + "px " + (oy + Math.sin(ang) * r).toFixed(1) + "px");
       }
-    } catch (err2) {}
-    // flip the real page beneath the clone to the new theme
-    updatePrefs("darkMode", toDark);
-    // once the blob has fully eaten the clone, remove it
-    setTimeout(function() { clone.remove(); holder.remove(); }, DUR * 1000 + 160);
+      frames.push("polygon(" + pts.join(",") + ")");
+    }
+    var vt = document.startViewTransition(flip);
+    vt.ready.then(function() {
+      document.documentElement.animate({ clipPath: frames }, { duration: 1600, easing: "linear", fill: "both", pseudoElement: "::view-transition-new(root)" });
+    }).catch(function() {});
   }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
@@ -12605,13 +12504,10 @@ html[data-theme="dark"] .app-main input::placeholder{color:#6B7280}
    only overriding the near-black greys. */
 html[data-theme="dark"] .app-main .copycell{background:#2B3142 !important;border-color:#394155 !important}
 html[data-theme="dark"] .app-main .copycell > span:first-child{color:#D5D9E2 !important}
-/* liquid blob-wave wipe for the dark-mode toggle */
-@keyframes blobWave{
-  0%{transform:scale(0) rotate(0deg);border-radius:42% 58% 55% 45% / 48% 44% 56% 52%}
-  35%{border-radius:58% 42% 48% 52% / 55% 48% 52% 45%}
-  65%{border-radius:46% 54% 52% 48% / 44% 56% 44% 56%}
-  100%{transform:scale(1) rotate(28deg);border-radius:50% 50% 50% 50% / 50% 50% 50% 50%}
-}
+/* theme wipe: both pictures stay solid, only the blob edge moves */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
 /* animated checkbox: the box eases, the checkmark pops + draws in */
 .hub-check{transition:background 0.2s ease,border-color 0.2s ease,transform 0.12s ease}
 .hub-check:active{transform:scale(0.9)}
@@ -12632,18 +12528,12 @@ input[type=checkbox].hub-native:active{transform:scale(0.85)}
 .arch-list-row{transition:background 0.15s, box-shadow 0.15s}
 .arch-list-row:hover{background:var(--row-hover,rgba(99,102,241,0.06))!important;box-shadow:inset 0 0 0 1px var(--border,rgba(0,0,0,0.08))}
 /* dropdown morph: native selects + custom menus ease open */
-select.morph-select{appearance:none;-webkit-appearance:none;background:#F8F9FB url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center;border:1px solid #E5E7EB;border-radius:9px;padding:9px 30px 9px 12px;font-size:13px;color:#374151;cursor:pointer;outline:none;transition:border-color 0.18s ease,box-shadow 0.18s ease}
+select.morph-select{appearance:none;-webkit-appearance:none;background:var(--input) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center;border:1px solid var(--border);border-radius:9px;padding:9px 30px 9px 12px;font-size:13px;color:var(--text);cursor:pointer;outline:none;transition:border-color 0.18s ease,box-shadow 0.18s ease}
 select.morph-select:hover{border-color:#C7CBD1}
 @keyframes menuMorph{from{opacity:0;transform:translateY(-6px) scaleY(0.92);transform-origin:top}to{opacity:1;transform:translateY(0) scaleY(1);transform-origin:top}}
-.morph-menu{animation:menuMorph 0.16s cubic-bezier(0.22,1,0.36,1);transform-origin:top}
-/* delete / collapse: a removed row fades and collapses its own height before it
-   leaves the DOM. Applied via the collapseThenRemove() helper. */
-.collapsing{overflow:hidden!important;animation:collapseOut 0.32s cubic-bezier(0.4,0,0.2,1) forwards;pointer-events:none}
-@keyframes collapseOut{0%{opacity:1;transform:translateX(0)}35%{opacity:0;transform:translateX(-10px)}100%{opacity:0;transform:translateX(-10px);max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
-/* tree-fall squash is driven by the treeFallRemove() FLIP helper via the Web Animations
-   API (smooth height reflow + anticipation), so no CSS keyframes are needed. */`}</style>
+.morph-menu{animation:menuMorph 0.16s cubic-bezier(0.22,1,0.36,1);transform-origin:top}`}</style>
 
-      <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", display: "flex", flexDirection: "column", padding: sidebarHidden ? 0 : "20px 0", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease", position: "relative" }}>
+      <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", flexShrink: 0, overflow: "hidden", transition: "width 0.28s cubic-bezier(.4,0,.2,1)", position: "relative" }}><div style={{ width: 230, minHeight: "100%", boxSizing: "border-box", padding: "20px 0", display: "flex", flexDirection: "column" }}>
         <div style={{ padding: "0 20px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
             <p style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.5px", color: "#FFFFFF", margin: 0 }}>Procurement Hub</p>
@@ -12676,7 +12566,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           <div className="settings-navitem" onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "background 0.18s, color 0.18s, box-shadow 0.18s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><span className="settings-gear" style={{ display: "inline-flex", transition: "transform 0.3s cubic-bezier(0.34,1.4,0.6,1)" }}><IconGear /></span> Settings</div>
         </div>
         <div style={{ flex: 1 }} />
-      </div>
+      </div></div>
 
       <div className={"app-main" + (appPrefs.compactRows ? " compact-rows" : "")} style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
         <div style={{ padding: "16px 32px", borderBottom: "0.5px solid var(--border,#E5E7EB)", display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--panel,#FFFFFF)" }}>
