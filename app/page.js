@@ -3,6 +3,31 @@ import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 
 /* Animate a row's collapse (fade + shrink) from a clicked control, then run the
    real removal. Finds the nearest <tr>/list row and plays .collapsing on it. */
+/* Inline CSS-variable string for a theme, so a detached clone (used by the dark
+   mode before/after reveal) resolves the right palette on its own. Mirrors the
+   :root / [data-theme=dark] palette in the main <style> block. */
+function THEME_VARS(dark) {
+  var L = {
+    "--bg":"#F4F6FA","--panel":"#FFFFFF","--panel-2":"#F9FAFB","--raised":"#FFFFFF",
+    "--border":"#E5E7EB","--border-soft":"#F3F4F6","--chip":"#F3F4F6","--input":"#F9FAFB",
+    "--text":"#1F2937","--text-2":"#374151","--text-muted":"#6B7280","--text-faint":"#9CA3AF",
+    "--th-bg":"#F9FAFB","--row-hover":"rgba(59,130,246,0.04)","--row-active":"rgba(99,102,241,0.05)",
+    "--tint-blue":"#EEF4FF","--tint-green":"#ECFDF5","--tint-amber":"#FEF7EC","--tint-red":"#FEF2F2","--tint-purple":"#F5F3FF","--tint-sky":"#F0F9FF",
+    "--arch-bg":"radial-gradient(1200px 500px at 50% 30%,#FBFCFE,#EEF2F8)",
+  };
+  var D = {
+    "--bg":"#1A1D29","--panel":"#232735","--panel-2":"#2B3040","--raised":"#2B3040",
+    "--border":"#363B4D","--border-soft":"#2E3342","--chip":"#2B3040","--input":"#20242F",
+    "--text":"#E6E8EF","--text-2":"#C7CBD6","--text-muted":"#9BA1B0","--text-faint":"#767D8E",
+    "--th-bg":"#20242F","--row-hover":"rgba(255,255,255,0.04)","--row-active":"rgba(255,255,255,0.055)",
+    "--tint-blue":"rgba(59,130,246,0.12)","--tint-green":"rgba(16,185,129,0.12)","--tint-amber":"rgba(217,119,6,0.14)","--tint-red":"rgba(239,68,68,0.12)","--tint-purple":"rgba(139,92,246,0.14)","--tint-sky":"rgba(14,165,233,0.12)",
+    "--arch-bg":"radial-gradient(1200px 500px at 50% 30%,#232735,#1A1D29)",
+  };
+  var m = dark ? D : L, out = "";
+  for (var k in m) out += k + ":" + m[k] + ";";
+  return out;
+}
+
 function collapseThenRemove(e, fn) {
   try {
     var el = e && e.currentTarget;
@@ -12183,37 +12208,47 @@ export default function Hub() {
       updatePrefs("darkMode", next); return;
     }
     var toDark = next;
+    var root = document.getElementById("hub-root");
+    if (!root) { updatePrefs("darkMode", toDark); return; }
     var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
     var oy = e && e.clientY != null ? e.clientY : 60;
-    var oldBase = toDark ? "#F4F6FA" : "#1A1D29";   // the theme we're leaving
     var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 80;
-    var DUR = 1.4;               // slow spread
-    // Flip the real theme to NEW right away, then cover the whole screen with a
-    // SOLID (full-color) block of the OLD base color and grow a chunky blob HOLE
-    // in it. The already-new-themed page shows through the growing hole, so the
-    // screen radiates from old color to the full new theme with a hard paint edge.
-    updatePrefs("darkMode", toDark);
+    var DUR = 1.6;
+    // Before/after reveal (like a photo compare slider). Snapshot the current page
+    // as a CLONE frozen in the OLD theme and lay it on top; flip the real page to
+    // the NEW theme underneath; then grow a chunky paint blob that masks the clone
+    // away, revealing the new-themed copy beneath. Both themes of the SAME elements
+    // are visible at once, with a hard paint edge sweeping between them.
+    var r = root.getBoundingClientRect();
+    var clone = root.cloneNode(true);
+    // freeze the clone in the OLD theme by pinning that theme's variables on it
+    var oldVars = THEME_VARS(!toDark);   // the theme we're leaving
+    clone.removeAttribute("id");
+    clone.style.cssText += ";position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;margin:0;z-index:99998;pointer-events:none;overflow:hidden;" + oldVars;
+    clone.setAttribute("data-theme", toDark ? "light" : "dark");
+    // mask the clone: visible everywhere, with a growing blob HOLE that reveals the
+    // real (new-themed) page beneath
     var fid = "blobmask" + Date.now();
-    var ov = document.createElement("div");
-    ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + oldBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
-    // mask: white rect shows the old-color cover everywhere; the growing black
-    // blob punches a hole so the new theme is revealed through it
+    clone.style.webkitMask = "url(#" + fid + ")";
+    clone.style.mask = "url(#" + fid + ")";
     var seed = (Math.random() * 100) | 0;
-    var svg = "<svg width='100%' height='100%' style='position:absolute;inset:0' preserveAspectRatio='none'><defs>" +
-      // very low frequency = big chunky lobes; heavy displacement = thick gooey paint edge
+    var svg = "<svg width='0' height='0' style='position:fixed'><defs>" +
       "<filter id='" + fid + "f' x='-50%' y='-50%' width='200%' height='200%'><feTurbulence type='fractalNoise' baseFrequency='0.0022 0.0032' numOctaves='2' seed='" + seed + "' result='n'/>" +
       "<feDisplacementMap in='SourceGraphic' in2='n' scale='220' xChannelSelector='R' yChannelSelector='G'/></filter>" +
-      "<mask id='" + fid + "'><rect width='100%' height='100%' fill='white'/>" +
+      "<mask id='" + fid + "' maskUnits='userSpaceOnUse' x='0' y='0' width='" + window.innerWidth + "' height='" + window.innerHeight + "'>" +
+      "<rect width='" + window.innerWidth + "' height='" + window.innerHeight + "' fill='white'/>" +
       "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
       "<animate attributeName='r' from='0' to='" + reach + "' dur='" + DUR.toFixed(2) + "s' begin='0s' fill='freeze' calcMode='spline' keySplines='0.3 0 0.35 1' keyTimes='0;1'/>" +
       "</circle></mask></defs></svg>";
     var holder = document.createElement("div");
-    holder.style.cssText = "position:fixed;inset:0;z-index:99998;pointer-events:none";
+    holder.style.cssText = "position:fixed;inset:0;z-index:99997;pointer-events:none";
     holder.innerHTML = svg;
     document.body.appendChild(holder);
-    document.body.appendChild(ov);
-    // the hole fully covers the screen by DUR; remove the (now gone) cover
-    setTimeout(function() { ov.remove(); holder.remove(); }, DUR * 1000 + 120);
+    document.body.appendChild(clone);
+    // flip the real page beneath the clone to the new theme
+    updatePrefs("darkMode", toDark);
+    // once the blob has fully eaten the clone, remove it
+    setTimeout(function() { clone.remove(); holder.remove(); }, DUR * 1000 + 160);
   }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
@@ -12398,7 +12433,7 @@ export default function Hub() {
   }
 
   return (
-    <div style={{ fontFamily: "'Varela Round',sans-serif", background: "var(--bg,#F8F9FB)", color: "var(--text-2,#374151)", minHeight: "100vh", display: "flex" }}>
+    <div id="hub-root" style={{ fontFamily: "'Varela Round',sans-serif", background: "var(--bg,#F8F9FB)", color: "var(--text-2,#374151)", minHeight: "100vh", display: "flex" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Varela+Round&display=swap');*{box-sizing:border-box;margin:0;padding:0}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#F8F9FB}::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:3px}@keyframes spin{to{transform:rotate(360deg)}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}button:hover{filter:brightness(1.08)}input:focus,select:focus{border-color:#3B82F6!important;box-shadow:0 0 0 2px rgba(59,130,246,0.12)}tr:hover td{background:var(--row-hover,rgba(59,130,246,0.02))}
 /* ---- THEME PALETTE ---- hand-tuned Slack-style slate dark theme. Surfaces read
    their colors from these variables (via makeStyles + the swept inline styles),
