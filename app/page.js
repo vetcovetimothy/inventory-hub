@@ -8108,7 +8108,7 @@ var HUB_ARCH_LC = {
   store:    { fill: "#3BB6A6", glow: "rgba(59,182,166,0.4)", label: "Data stores / sheets" },
   external: { fill: "#A779E8", glow: "rgba(167,121,232,0.4)", label: "External systems" },
   auto:     { fill: "#E8A24C", glow: "rgba(232,162,76,0.4)", label: "Automation (crons)" },
-  gi:       { fill: "#D9668B", glow: "rgba(217,102,139,0.4)", label: "Generic inquiries (Acumatica)" },
+  gi:       { fill: "#D9668B", glow: "rgba(217,102,139,0.4)", label: "Inquiries (Acumatica)" },
 };
 var HUB_ARCH_ORDER = ["tool", "gi", "store", "external", "auto"];
 var HUB_ARCH_NODES = [
@@ -8167,6 +8167,7 @@ var HUB_ARCH_NODES = [
   { id: "g_netnew", layer: "gi", label: "PURCH - Net New Item List", summary: "Brand-new GEN- items, flagged when they show up on a parsed PO.", used: ["t_trans"] },
   { id: "g_sd", layer: "gi", label: "INV - Short-Dating Tracker", summary: "Items marked short-dated, with best known dating.", used: ["t_short", "t_forecast"] },
   { id: "g_bo", layer: "gi", label: "INV - Backorder Item Review", summary: "Items marked backordered, with recovery dates.", used: ["t_back", "t_backres", "t_forecast", "c_backorder", "c_recon"] },
+  { id: "g_invsum", layer: "gi", label: "Inventory Summary", summary: "On hand by location for one item at one warehouse. This is Acumatica's own Inventory Summary page, not a generic inquiry we built. Read-only, and only read when an item in the count has an NDC that is off.", used: ["t_cycle"] },
   { id: "g_openpo", layer: "gi", label: "Open PO Lines", summary: "Every open PO line: ordered, received, order date and warehouse.", used: ["t_oos", "t_backres", "t_cycle", "c_backorder", "c_ooshist", "c_recon"] },
   { id: "g_cross", layer: "gi", label: "FORMULARY - Stock Item Cross Ref", summary: "Matches NDCs to inventory IDs for branded items.", used: ["t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
   { id: "g_stock", layer: "gi", label: "IN-StockItem", summary: "Sales unit and base unit for every stock item.", used: ["t_cycle", "t_cycleold"] },
@@ -8632,11 +8633,11 @@ function HubArchitecture(props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
-        <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tabs you click</b> sit in the center, and everything that supports and feeds them — Acumatica generic inquiries, data stores, Google Sheets, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to nudge them; hover one to light up what it connects to; click to pin it and read how it works. <b>Thicker links with two moving dots</b> are writes / pushes (a tab sending data out), not just reads.</p>
+        <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 13, margin: "0 0 10px" }}>A living map of the hub: the <b>tabs you click</b> sit in the center, and everything that supports and feeds them — Acumatica inquiries, data stores, Google Sheets, external systems, and scheduled jobs — floats around them. Move your mouse through the bubbles to nudge them; hover one to light up what it connects to; click to pin it and read how it works. <b>Thicker links with two moving dots</b> are writes / pushes (a tab sending data out), not just reads.</p>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search bubbles…" style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, width: 220, background: "var(--input,#F9FAFB)", color: "var(--text,#374151)", outline: "none" }} />
           {sel && <button onClick={function() { setSel(null); setExpanded(false); }} style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 12, background: "var(--panel,#fff)", color: "var(--text-2,#374151)", cursor: "pointer" }}>✕ Unpin</button>}
-          <button onClick={function() { if (showGI && sel && nodeById[sel].layer === "gi") { setSel(null); setExpanded(false); } setHover(null); setShowGI(!showGI); }} style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 12, background: "var(--panel,#fff)", color: "var(--text-2,#374151)", cursor: "pointer" }}>{showGI ? "Hide" : "Show"} generic inquiries</button>
+          <button onClick={function() { if (showGI && sel && nodeById[sel].layer === "gi") { setSel(null); setExpanded(false); } setHover(null); setShowGI(!showGI); }} style={{ padding: "7px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 12, background: "var(--panel,#fff)", color: "var(--text-2,#374151)", cursor: "pointer" }}>{showGI ? "Hide" : "Show"} inquiries</button>
           <div style={{ display: "flex", gap: 12, marginLeft: "auto", flexWrap: "wrap" }}>
             {HUB_ARCH_ORDER.filter(function(k) { return showGI || k !== "gi"; }).map(function(k) {
               return <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-muted,#6B7280)" }}><span style={{ width: 11, height: 11, borderRadius: 11, background: HUB_ARCH_LC[k].fill, display: "inline-block" }} />{HUB_ARCH_LC[k].label}</div>;
