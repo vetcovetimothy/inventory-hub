@@ -28,25 +28,68 @@ function THEME_VARS(dark) {
   return out;
 }
 
-// Play the tree-fall squash (anticipation + squash to 0 height) on the clicked
-// row, then run the real removal so the rows above/below snap together.
+// Smooth "tree-fall" collapse on a single removable row, then run the real
+// removal. Uses the Web Animations API so it reflows (neighbours slide up) and
+// cleans itself up regardless of how React re-keys the list.
+function treeFallRow(row, done) {
+  try {
+    if (!row || typeof row.animate !== "function") { done(); return; }
+    var isTR = (row.tagName || "").toLowerCase() === "tr";
+    var cells = isTR ? row.querySelectorAll(":scope > td, :scope > th") : [];
+    var h = row.getBoundingClientRect().height;
+    // capture per-cell paddings so we can animate them to 0 (that's what actually
+    // shrinks a table row's height)
+    row.style.willChange = "opacity, transform";
+    var ease = "cubic-bezier(.34,1.3,.64,1)";          // slight overshoot = anticipation
+    var dur = 460;
+    // anticipation lift + squash of the row contents
+    row.animate(
+      [
+        { opacity: 1, transform: "translateY(0) scaleY(1)" },
+        { opacity: 1, transform: "translateY(-2px) scaleY(1.03)", offset: 0.18 },
+        { opacity: 0.6, transform: "translateY(0) scaleY(0.6)", offset: 0.5 },
+        { opacity: 0, transform: "translateY(0) scaleY(0)" },
+      ],
+      { duration: dur, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }
+    );
+    // actual height collapse so the rows below slide up smoothly
+    var finished;
+    if (isTR && cells.length) {
+      cells.forEach(function(td) {
+        var cs = getComputedStyle(td);
+        td.style.overflow = "hidden";
+        var a = td.animate(
+          [
+            { paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, lineHeight: cs.lineHeight },
+            { paddingTop: "0px", paddingBottom: "0px", lineHeight: "0px" },
+          ],
+          { duration: dur, easing: ease, fill: "forwards" }
+        );
+        finished = a.finished || null;
+      });
+    } else {
+      var a2 = row.animate(
+        [{ maxHeight: h + "px", paddingTop: getComputedStyle(row).paddingTop, paddingBottom: getComputedStyle(row).paddingBottom },
+         { maxHeight: "0px", paddingTop: "0px", paddingBottom: "0px" }],
+        { duration: dur, easing: ease, fill: "forwards" }
+      );
+      row.style.overflow = "hidden";
+      finished = a2.finished || null;
+    }
+    if (finished && finished.then) { finished.then(done).catch(done); }
+    else { setTimeout(done, dur + 20); }
+  } catch (err) { done(); }
+}
 function collapseThenRemove(e, fn) {
   try {
-    var el = e && e.currentTarget;
-    var row = el;
+    var el = e && e.currentTarget, row = el;
     while (row && row !== document.body) {
       var tag = (row.tagName || "").toLowerCase();
       if (tag === "tr" || row.getAttribute("data-row") === "1") break;
       row = row.parentElement;
     }
     if (!row || row === document.body) { fn(); return; }
-    row.classList.add("tree-fall");
-    setTimeout(function() {
-      // strip the class first: with index-keyed lists React reuses this DOM node
-      // after the data change, and a leftover .tree-fall keeps it collapsed.
-      row.classList.remove("tree-fall");
-      fn();
-    }, 520);
+    treeFallRow(row, fn);
   } catch (err) { fn(); }
 }
 
@@ -1326,29 +1369,21 @@ function WHT(props) {
           var k = (row.OrderNbr || "") + "::" + inv;
           return !removedKeys.has(k);
         });
-        // Tree-fall squash: animate the removed rows out (anticipation + squash),
-        // then drop them from the data so the rest snap together. The table uses
-        // index keys, so React REUSES these <tr> DOM nodes after setData — strip
-        // the .tree-fall class on commit or the reused rows stay stuck collapsed
-        // (that was the leftover blank space).
-        var fallen = [];
-        var commit = function() {
-          fallen.forEach(function(tr) { tr.classList.remove("tree-fall"); });
-          setData(nextData);
-          try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {}
-        };
+        var commit = function() { setData(nextData); try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {} };
+        // Smooth tree-fall on each removed row (WAAPI), then drop them from the data.
         var animated = false;
         try {
           if (typeof document !== "undefined") {
             var rowsEls = document.querySelectorAll("tr[data-rowkey]");
+            var fallen = [];
             rowsEls.forEach(function(tr) {
               var rk = tr.getAttribute("data-rowkey"), po = tr.getAttribute("data-po");
               if ((rk && removedKeys.has(rk)) || (po && deletedPOs.has(po))) fallen.push(tr);
             });
             if (fallen.length) {
-              fallen.forEach(function(tr) { tr.classList.add("tree-fall"); });
               animated = true;
-              setTimeout(commit, 520);
+              var pending = fallen.length;
+              fallen.forEach(function(tr) { treeFallRow(tr, function() { if (--pending <= 0) commit(); }); });
             }
           }
         } catch (e2) {}
@@ -12592,19 +12627,8 @@ select.morph-select:hover{border-color:#C7CBD1}
    leaves the DOM. Applied via the collapseThenRemove() helper. */
 .collapsing{overflow:hidden!important;animation:collapseOut 0.32s cubic-bezier(0.4,0,0.2,1) forwards;pointer-events:none}
 @keyframes collapseOut{0%{opacity:1;transform:translateX(0)}35%{opacity:0;transform:translateX(-10px)}100%{opacity:0;transform:translateX(-10px);max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
-/* tree-fall squash: a removed chunk anticipates (tiny lift), then squashes its
-   own height to 0 so the rows above/below snap together — like a branch cut out
-   of the middle of a tree. The row's own cells collapse their vertical padding. */
-.tree-fall{transform-origin:center top;animation:treeFall 0.52s cubic-bezier(0.5,0,0.2,1) forwards;overflow:hidden}
-.tree-fall > td,.tree-fall > th{overflow:hidden}
-@keyframes treeFall{
-  0%{opacity:1;transform:translateY(0) scaleY(1)}
-  16%{opacity:1;transform:translateY(-3px) scaleY(1.04)}            /* anticipation: slight lift + stretch */
-  34%{opacity:0.85;transform:translateY(0) scaleY(1)}
-  100%{opacity:0;transform:translateY(0) scaleY(0);line-height:0;max-height:0;padding-top:0;padding-bottom:0;border-width:0;font-size:0}
-}
-.tree-fall > td{transition:none;animation:treeFallCell 0.52s cubic-bezier(0.5,0,0.2,1) forwards}
-@keyframes treeFallCell{0%{padding-top:14px;padding-bottom:14px}16%{padding-top:16px;padding-bottom:16px}100%{padding-top:0;padding-bottom:0;line-height:0;font-size:0;border-width:0}}`}</style>
+/* tree-fall squash is driven by the treeFallRow() helper via the Web Animations
+   API (smooth height reflow + anticipation), so no CSS keyframes are needed. */`}</style>
 
       <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", display: "flex", flexDirection: "column", padding: sidebarHidden ? 0 : "20px 0", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease", position: "relative" }}>
         <div style={{ padding: "0 20px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
