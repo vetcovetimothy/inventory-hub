@@ -2547,7 +2547,7 @@ function CycleCountTool(props) {
       CycleCountTool._ccDayWiped = _ccToday;
       var _ccLast = sGet("cc-day");
       if (_ccLast && _ccLast !== _ccToday) {
-        sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); sDel("cc-includes"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
+        sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); sDel("cc-includes"); sDel("cc-checks"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
       }
       sSet("cc-day", _ccToday);
     }
@@ -2595,6 +2595,8 @@ function CycleCountTool(props) {
   // inactive items and shared-stock groups are held out, open-PO items stay in.
   var _includes = useState(function() { return sGet("cc-includes") || {}; }), includes = _includes[0], setIncludes = _includes[1];
   useEffect(function() { sSet("cc-includes", includes); }, [includes]);
+  // What the last Generate read from Acumatica, shown next to steps 6 and 7.
+  var _checks = useState(function() { return sGet("cc-checks") || null; }), checks = _checks[0], setChecks = _checks[1];
   function ccHasWarn(r) { return !!(r.inactive || r.openPos || r.shared); }
   function ccIncluded(r) { if (r.noCalc) return false; var v = includes[ccApprKey(r)]; return v === undefined ? !(r.inactive || r.shared) : v; }
   // Clear everything the tool holds (same as the Clear button). Also used by the
@@ -2606,8 +2608,8 @@ function CycleCountTool(props) {
   // force another rebuild on the next Generate; the cached data is still today's.
   // (The daily auto-wipe clears that stamp separately when the date rolls over.)
   function clearAll(reloadVendor) {
-    setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setIncludes({}); setVendorName("");
-    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); sDel("cc-includes"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name");
+    setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setIncludes({}); setChecks(null); setVendorName("");
+    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); sDel("cc-includes"); sDel("cc-checks"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name");
     if (reloadVendor) { fetchVendorInventory(); }
   }
   // Vendor Inventory rows are large, so they live in IndexedDB (localStorage's ~5MB cap
@@ -3366,6 +3368,9 @@ function CycleCountTool(props) {
 
       setResults(output);
       setErrors(errs);
+      var nLook = Object.keys(lookup).length;
+      var chk = { at: new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), po: openPoLines ? openPoLines.length : null, look: nLook, read: nLook - onHandFailed.length };
+      setChecks(chk); sSet("cc-checks", chk);
       sSet("cc-results", output);
       sSet("cc-errors", errs);
       toast("Processed " + output.length + " items" + (errs.length > 0 ? ", " + errs.length + " warnings" : ""));
@@ -3546,6 +3551,7 @@ function CycleCountTool(props) {
           </div> : <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(107,114,128,0.06)", border: "1px solid rgba(107,114,128,0.2)", borderRadius: 10, fontSize: 12.5, color: "var(--text-muted,#6B7280)", marginBottom: 8 }}>
             <span>No Vendor Inventory loaded yet. Hit <strong>Refresh (rebuild)</strong> above — or it'll refresh automatically when you Generate.</span>
           </div>}
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 8 }}>Also tells us which NDCs are on or off in Pharmacy Admin, and when each count was last updated.</div>
           <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 4 }}>Select warehouse:</div>
           <select className="morph-select" value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("cc-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
             <option value="">{csvWarehouses.length ? "— Select —" : "Loading…"}</option>
@@ -3592,6 +3598,16 @@ function CycleCountTool(props) {
             {isSftp ? "6" : "5"}. Stock Items <span style={{ fontSize: 11, fontWeight: 500, color: "#059669", background: "rgba(5,150,105,0.1)", padding: "2px 8px", borderRadius: 10 }}>auto-fetched</span>
             {stockMeta && <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted,#6B7280)" }}>{"— " + stockMeta.count.toLocaleString() + " items, last fetched " + stockMeta.date}</span>}
           </div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 4, marginTop: 16, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {isSftp ? "7" : "6"}. Open PO Lines <span style={{ fontSize: 11, fontWeight: 500, color: "#059669", background: "rgba(5,150,105,0.1)", padding: "2px 8px", borderRadius: 10 }}>auto-fetched</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted,#6B7280)" }}>{"— " + (!checks ? "checked when you click Generate" : checks.po === null ? "couldn't load, checked " + checks.at : checks.po.toLocaleString() + " lines, last checked " + checks.at)}</span>
+          </div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>Warns you when an item going up still has an open PO at this warehouse.</div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 4, marginTop: 16, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {isSftp ? "8" : "7"}. Acumatica On Hand <span style={{ fontSize: 11, fontWeight: 500, color: "#059669", background: "rgba(5,150,105,0.1)", padding: "2px 8px", borderRadius: 10 }}>auto-fetched</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted,#6B7280)" }}>{"— " + (!checks ? "checked when you click Generate" : checks.look === 0 ? "not needed, no NDCs were off, " + checks.at : checks.read + " of " + checks.look + (checks.look === 1 ? " item" : " items") + " read, last checked " + checks.at)}</span>
+          </div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>From the Inventory Summary page. Only read for items with an NDC that is off.</div>
         </div>
       </div>
 
@@ -3748,6 +3764,1088 @@ function CycleCountTool(props) {
           {adjConfirm.nOpenPo > 0 && <div>{"⚠"} Includes {adjConfirm.nOpenPo} {adjConfirm.nOpenPo === 1 ? "item" : "items"} with an open PO at this warehouse. Check for double-counting.</div>}
           {adjConfirm.nHeld > 0 && <div>{adjConfirm.nHeld} warned {adjConfirm.nHeld === 1 ? "row is" : "rows are"} left out.</div>}
         </div>}
+        {adjConfirm.warehouses && adjConfirm.warehouses.length > 1 && <div style={{ background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--err-text,#B91C1C)", marginBottom: 14 }}>{"⚠"} These rows span {adjConfirm.warehouses.length} warehouses ({adjConfirm.warehouses.join(", ")}). An adjustment is single-warehouse — all lines will post under <strong>{adjConfirm.warehouse}</strong>. Fix the data if that's wrong.</div>}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} disabled={adjSubmitting} style={{ background: "transparent", color: "var(--text-muted,#6B7280)", border: "1px solid var(--border,#E5E7EB)", padding: "9px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>Cancel</button>
+          <button onClick={submitAdjustment} disabled={adjSubmitting} style={{ background: adjSubmitting ? "#9CA3AF" : "#047857", color: "#FFFFFF", border: "none", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>{adjSubmitting ? "Creating…" : "Create on hold"}</button>
+        </div>
+      </div>
+    </div>}
+
+    {adjResult && <div onClick={function() { setAdjResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        {adjResult.ok ? <>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "#047857", marginBottom: 8 }}>✓ Adjustment created</div>
+          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", lineHeight: 1.7 }}>
+            <div><strong>{adjResult.adjustment && adjResult.adjustment.refNbr ? adjResult.adjustment.refNbr : "(reference pending)"}</strong> — {adjResult.adjustment && adjResult.adjustment.description}</div>
+            <div>{adjResult.adjustment && adjResult.adjustment.lineCount} lines, net qty {adjResult.adjustment && adjResult.adjustment.totalQty}</div>
+            <div style={{ color: "#D97706", fontWeight: 600 }}>Status: On Hold — open it in Acumatica (Adjustments, IN303000) to review and release.</div>
+          </div>
+        </> : <>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "#DC2626", marginBottom: 8 }}>⚠ Adjustment failed</div>
+          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. Nothing was created.</div>
+          {adjResult.errorDetails && adjResult.errorDetails.length > 0 && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "var(--err-text,#991B1B)", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.errorDetails.join("\n")}</div>}
+          {!adjResult.errorDetails && (adjResult.error || adjResult.rawBody) && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "var(--err-text,#991B1B)", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.error || adjResult.rawBody}</div>}
+        </>}
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+          <button onClick={function() { setAdjResult(null); }} style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Close</button>
+        </div>
+      </div>
+    </div>}
+  </div>;
+}
+
+/* ═══════ CYCLE COUNTING OLD ═══════ */
+// Frozen copy of Cycle Counting from before the inactive / open PO / Acumatica on-hand
+// checks (commit d79e022). Kept as a fallback: don't add features here. It saves its
+// own data ("ccold-" keys), so the two tabs never overwrite each other.
+function CycleCountToolOld(props) {
+  var toast = props.toast;
+  var cred = props.cred;
+  var TOOL_COLOR = props.toolColor || "#14B8A6";
+  var isSftp = props.sftp || false;
+  // Daily auto-wipe. Runs synchronously BEFORE the useState initializers below so
+  // they come up empty on a new day — the user never has to hit Clear in the
+  // morning. A stored day stamp (cc-day) decides: if it's from a previous day,
+  // purge all the tool's stored keys now and record today. A module-scoped guard
+  // (keyed by day) makes this run once per day, not on every render/remount.
+  try {
+    var _ccToday = new Date().toDateString();
+    if (CycleCountToolOld._ccDayWiped !== _ccToday) {
+      CycleCountToolOld._ccDayWiped = _ccToday;
+      var _ccLast = sGet("ccold-day");
+      if (_ccLast && _ccLast !== _ccToday) {
+        sDel("ccold-ndc-text"); sDel("ccold-warehouse"); sDel("ccold-results"); sDel("ccold-errors"); sDel("ccold-approvals"); idbDel("ccold-vendor-rows"); sDel("ccold-vendor-warehouses"); sDel("ccold-vendor-wh-selected"); sDel("ccold-vendor-wh-counts"); sDel("ccold-vendor-name"); sDel("ccold-vendor-fetched");
+      }
+      sSet("ccold-day", _ccToday);
+    }
+  } catch (e) { /* storage unavailable, skip */ }
+  var _ndcText = useState(function() { return sGet("ccold-ndc-text") || ""; }), ndcText = _ndcText[0], setNdcText = _ndcText[1];
+  var _vendorFile = useState(null), vendorFile = _vendorFile[0], setVendorFile = _vendorFile[1];
+  var _vendorRows = useState(null), vendorRows = _vendorRows[0], setVendorRows = _vendorRows[1];
+  var _csvWarehouses = useState(function() { return sGet("ccold-vendor-warehouses") || []; }), csvWarehouses = _csvWarehouses[0], setCsvWarehouses = _csvWarehouses[1];
+  var _csvWhSelected = useState(function() { return sGet("ccold-vendor-wh-selected") || ""; }), csvWhSelected = _csvWhSelected[0], setCsvWhSelected = _csvWhSelected[1];
+  var _csvWhCounts = useState(function() { return sGet("ccold-vendor-wh-counts") || {}; }), csvWhCounts = _csvWhCounts[0], setCsvWhCounts = _csvWhCounts[1];
+  var _vendorName = useState(function() { return sGet("ccold-vendor-name") || ""; }), vendorName = _vendorName[0], setVendorName = _vendorName[1];
+  var _stockFile = useState(null), stockFile = _stockFile[0], setStockFile = _stockFile[1];
+  var _sftpFile = useState(null), sftpFile = _sftpFile[0], setSftpFile = _sftpFile[1];
+  var _sftpRows = useState(null), sftpRows = _sftpRows[0], setSftpRows = _sftpRows[1];
+  var _stockRows = useState(null), stockRows = _stockRows[0], setStockRows = _stockRows[1];
+  var _stockMeta = useState(null), stockMeta = _stockMeta[0], setStockMeta = _stockMeta[1];
+  var _stockLoading = useState(false), stockLoading = _stockLoading[0], setStockLoading = _stockLoading[1];
+  var _dohFile = useState(null), dohFile = _dohFile[0], setDohFile = _dohFile[1];
+  var _dohRows = useState(null), dohRows = _dohRows[0], setDohRows = _dohRows[1];
+  var _dohMeta = useState(null), dohMeta = _dohMeta[0], setDohMeta = _dohMeta[1];
+  var _dohLoading = useState(false), dohLoading = _dohLoading[0], setDohLoading = _dohLoading[1];
+  var _uomMap = useState(null), uomMap = _uomMap[0], setUomMap = _uomMap[1];
+  var _uomMapStatus = useState("idle"), uomMapStatus = _uomMapStatus[0], setUomMapStatus = _uomMapStatus[1];
+  var _warehouse = useState(function() { return sGet("ccold-warehouse") || ""; }), warehouse = _warehouse[0], setWarehouse = _warehouse[1];
+  var _results = useState(function() { return sGet("ccold-results") || []; }), results = _results[0], setResults = _results[1];
+  var _errors = useState(function() { return sGet("ccold-errors") || []; }), errors = _errors[0], setErrors = _errors[1];
+  var _loading = useState(false), loading = _loading[0], setLoading = _loading[1];
+  // approvals: { inventoryId: true } — flagged rows the user has approved for CC upload.
+  // Persisted so checked-off rows survive navigation; reset on regenerate / Clear.
+  var _approvals = useState(function() { return sGet("ccold-approvals") || {}; }), approvals = _approvals[0], setApprovals = _approvals[1];
+  useEffect(function() { sSet("ccold-approvals", approvals); }, [approvals]);
+  // Acumatica adjustment: confirm modal + in-flight + result (created-on-hold).
+  var _adjConfirm = useState(null), adjConfirm = _adjConfirm[0], setAdjConfirm = _adjConfirm[1];
+  var _adjSubmitting = useState(false), adjSubmitting = _adjSubmitting[0], setAdjSubmitting = _adjSubmitting[1];
+  var _adjResult = useState(null), adjResult = _adjResult[0], setAdjResult = _adjResult[1];
+  // When the Vendor Inventory was last pulled live from Snowflake (epoch ms).
+  // Used to auto-refresh once per day before a cycle-count run.
+  var _vendorFetchedAt = useState(function() { return sGet("ccold-vendor-fetched") || 0; }), vendorFetchedAt = _vendorFetchedAt[0], setVendorFetchedAt = _vendorFetchedAt[1];
+  // True while a manual Vendor Inventory rebuild is in flight (for the button spinner).
+  var _vendorRefreshing = useState(false), vendorRefreshing = _vendorRefreshing[0], setVendorRefreshing = _vendorRefreshing[1];
+  // Key approvals by Inventory ID + NDC so generic items that share an Inventory ID
+  // but differ by NDC are tracked as separate check rows (checking one won't check both).
+  function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
+  // Clear everything the tool holds (same as the Clear button). Also used by the
+  // daily auto-wipe so the tool starts empty each new day. Pass reloadVendor=true
+  // (the Clear button does) to immediately re-pull Vendor Inventory from the cache
+  // afterward, so the warehouse picker repopulates instead of sitting on "Loading…".
+  // NOTE: the day-refresh stamp (cc-vendor-fetched / vendorFetchedAt) is preserved
+  // across a manual Clear — if Snowflake already rebuilt today, a Clear shouldn't
+  // force another rebuild on the next Generate; the cached data is still today's.
+  // (The daily auto-wipe clears that stamp separately when the date rolls over.)
+  function clearAll(reloadVendor) {
+    setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName("");
+    sDel("ccold-ndc-text"); sDel("ccold-warehouse"); sDel("ccold-results"); sDel("ccold-errors"); sDel("ccold-approvals"); idbDel("ccold-vendor-rows"); sDel("ccold-vendor-warehouses"); sDel("ccold-vendor-wh-selected"); sDel("ccold-vendor-wh-counts"); sDel("ccold-vendor-name");
+    if (reloadVendor) { fetchVendorInventory(); }
+  }
+  // Vendor Inventory rows are large, so they live in IndexedDB (localStorage's ~5MB cap
+  // is shared with the results, and an oversized vendor file was silently pushing the
+  // results save out). Load them on mount, and purge any legacy localStorage copy that
+  // an earlier build wrote, so it stops eating the quota.
+  useEffect(function() {
+    var mt = true;
+    sDel("ccold-vendor-rows");
+    idbGet("ccold-vendor-rows").then(function(rows) {
+      if (!mt) return;
+      if (Array.isArray(rows) && rows.length > 0) {
+        setVendorRows(rows);
+        // Restore the warehouse picker from the cached rows so the dropdown repopulates.
+        var whCounts = {};
+        rows.forEach(function(r) { var w = (r.Warehouse || "").trim(); if (w) { whCounts[w] = (whCounts[w] || 0) + 1; } });
+        var whList = Object.keys(whCounts).sort();
+        setCsvWarehouses(whList);
+        setCsvWhCounts(whCounts);
+      } else {
+        // No cached vendor data → auto-fetch from Snowflake so the warehouse picker fills in.
+        fetchVendorInventory();
+      }
+    });
+    return function() { mt = false; };
+  }, []);
+
+  // Load cached stock items from localStorage on mount, but ONLY if the cache is
+  // from today. A stale cache is cleared so the tool auto-fetches fresh from OData
+  // (matches the TP-DOH daily-expiry pattern). This prevents an old cache from
+  // sticking around forever.
+  useEffect(function() {
+    var hadTodayCache = false;
+    try {
+      var saved = localStorage.getItem("stock-items-cache");
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        var today = new Date().toLocaleDateString();
+        if (parsed && parsed.savedDate === today && parsed.rows && parsed.rows.length > 0) {
+          setStockRows(parsed.rows);
+          setStockMeta({ date: parsed.date || "unknown", count: parsed.rows.length, name: parsed.name || "Stock Items" });
+          hadTodayCache = true;
+        } else {
+          // Stale (not from today) or legacy cache with no savedDate — clear it.
+          localStorage.removeItem("stock-items-cache");
+        }
+      }
+    } catch (e) { /* localStorage unavailable, ignore */ }
+    // No valid (today) cache → auto-fetch fresh from OData on mount so the status
+    // shows "last fetched today" immediately, rather than waiting for Process.
+    if (!hadTodayCache && cred && cred.username && cred.password) {
+      fetchStockItems();
+    }
+  }, [cred]);
+
+  // Upload and cache stock items to localStorage
+  function handleStockUpload(file) {
+    if (!file) return;
+    setStockFile(file);
+    setStockLoading(true);
+    var formData = new FormData();
+    formData.append("file", file);
+    fetch("/api/parse-xlsx", { method: "POST", body: formData }).then(function(resp) {
+      return resp.json();
+    }).then(function(json) {
+      if (json.error) { toast("Stock Items parse error: " + json.error, "error"); setStockLoading(false); return; }
+      // Only keep the two columns we need to minimize storage
+      var trimmed = json.rows.map(function(r) { return { "Inventory ID": r["Inventory ID"] || "", "Sales Unit": r["Sales Unit"] || "", "Base Unit": r["Base Unit"] || "" }; }).filter(function(r) { return r["Inventory ID"]; });
+      setStockRows(trimmed);
+      var meta = { date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), count: trimmed.length, name: file.name };
+      setStockMeta(meta);
+      // Save to localStorage
+      try {
+        localStorage.setItem("stock-items-cache", JSON.stringify({ rows: trimmed, date: meta.date, name: meta.name, savedDate: new Date().toLocaleDateString() }));
+        toast("Stock Items saved (" + trimmed.length + " items)", "success");
+      } catch (e) {
+        toast("Stock Items loaded but failed to cache locally", "error");
+      }
+      setStockLoading(false);
+      setStockFile(null);
+    }).catch(function(err) {
+      toast("Failed to parse Stock Items: " + err.message, "error");
+      setStockLoading(false);
+    });
+  }
+  // Fetch Stock Items (Inventory ID / Sales Unit / Base Unit) from Acumatica's
+  // IN-StockItem OData entity, trim to the 3 needed fields, and cache exactly like
+  // the manual upload. Returns the trimmed rows (or null on failure). Used as the
+  // automatic source; the manual upload remains a fallback.
+  // Fetch Vendor Inventory from Snowflake and remap its columns to the names the
+  // Cycle Counting tool expects (Warehouse, SKU, Manufacturer Number, Reported Qty,
+  // Stock Qty, Package Size). Returns the remapped rows (or null on failure), and
+  // sets up the warehouse picker exactly like the manual CSV upload does.
+  // mode:
+  //   "refresh" — CALL the stored proc to REBUILD the shared Snowflake table,
+  //               then read it. This is the same rebuild the Vendor Inventory tab
+  //               does, so one refresh here freshens both: the tab reads the same
+  //               rebuilt table on its next load. Used by the Refresh button and
+  //               the daily auto-refresh on Generate.
+  //   true/"live" — read the table live without rebuilding.
+  //   (falsy)   — read the fast KV cache.
+  async function fetchVendorInventory(mode) {
+    try {
+      var qs = (mode === "refresh") ? "?refresh=1" : (mode === true || mode === "live") ? "" : "?cached=1";
+      var resp = await fetch("/api/vendor-inventory" + qs, { cache: "no-store" });
+      var json = await resp.json();
+      if (!resp.ok || !json.ok || !json.rows) return null;
+      var rows = json.rows.map(function(r) {
+        return {
+          "Warehouse": String(r.WAREHOUSE_SLUG == null ? "" : r.WAREHOUSE_SLUG),
+          "SKU": String(r.VENDOR_INVENTORY_SKU == null ? "" : r.VENDOR_INVENTORY_SKU),
+          "Manufacturer Number": String(r.MANUFACTURER_NO == null ? "" : r.MANUFACTURER_NO),
+          "Reported Qty": r.REPORTED_QUANTITY,
+          "Stock Qty": r.STOCK_QUANTITY,
+          "Package Size": r.PACKAGE_SIZE,
+        };
+      }).filter(function(r) { return r.SKU; });
+      if (!rows.length) return null;
+      setVendorRows(rows);
+      idbSet("ccold-vendor-rows", rows);
+      setVendorName("Snowflake (Vendor Inventory)");
+      sSet("ccold-vendor-name", "Snowflake (Vendor Inventory)");
+      // Detect warehouses + counts, same as the upload path.
+      var whCounts = {};
+      rows.forEach(function(r) { var w = (r.Warehouse || "").trim(); if (w) { whCounts[w] = (whCounts[w] || 0) + 1; } });
+      var whList = Object.keys(whCounts).sort();
+      setCsvWarehouses(whList);
+      setCsvWhCounts(whCounts);
+      sSet("ccold-vendor-warehouses", whList);
+      sSet("ccold-vendor-wh-counts", whCounts);
+      // Stamp the pull time so the daily auto-refresh knows it's current. A
+      // rebuild ("refresh") or a plain live read both count as fresh for the day.
+      if (mode === "refresh" || mode === true || mode === "live") { var now = Date.now(); setVendorFetchedAt(now); sSet("ccold-vendor-fetched", now); }
+      return rows;
+    } catch (e) { return null; }
+  }
+
+  async function fetchStockItems() {
+    if (!cred || !cred.username || !cred.password) return null;
+    try {
+      var resp = await fetch("/api/acumatica", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "stock-items", username: cred.username, password: cred.password }),
+      });
+      var json = await resp.json();
+      if (!resp.ok || !json.data) return null;
+      var trimmed = json.data.map(function(r) { return { "Inventory ID": r.InventoryID || "", "Sales Unit": r.SalesUnit || "", "Base Unit": r.BaseUnit || "" }; }).filter(function(r) { return r["Inventory ID"]; });
+      if (!trimmed.length) return null;
+      setStockRows(trimmed);
+      var meta = { date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), count: trimmed.length, name: "Acumatica (IN-StockItem)" };
+      setStockMeta(meta);
+      try { localStorage.setItem("stock-items-cache", JSON.stringify({ rows: trimmed, date: meta.date, name: meta.name, savedDate: new Date().toLocaleDateString() })); } catch (e) {}
+      return trimmed;
+    } catch (e) { return null; }
+  }
+
+  // Load TP-DOH from localStorage on mount, but only if saved date == today.
+  // Cache key bumped to v2 in May 2026 when we switched from On Hand → Final FC units
+  // for the DRR calculation. Old v1 caches are cleared automatically.
+  useEffect(function() {
+    try {
+      // Drop any legacy v1 cache once, no matter what
+      localStorage.removeItem("tpdoh-cache");
+      var saved = localStorage.getItem("tpdoh-cache-v2");
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        var today = new Date().toLocaleDateString();
+        if (parsed && parsed.savedDate === today && parsed.rows && parsed.rows.length > 0) {
+          setDohRows(parsed.rows);
+          setDohMeta({ date: parsed.savedDate, count: parsed.rows.length, name: parsed.name || "TP-DOH" });
+        } else {
+          localStorage.removeItem("tpdoh-cache-v2");
+        }
+      }
+    } catch (e) { /* localStorage unavailable, ignore */ }
+  }, []);
+
+  // Fetch UOM conversion map eagerly when cred is available. Forces server-side
+  // refresh on first load to bypass the 24h KV cache (which may be stale).
+  useEffect(function() {
+    if (!cred || !cred.username || !cred.password) return;
+    if (uomMap) return;
+    var cancelled = false;
+    setUomMapStatus("loading");
+    fetch("/api/acumatica", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "uom-conversions", username: cred.username, password: cred.password, refresh: true }),
+    }).then(function(r) { return r.ok ? r.json() : null; }).then(function(json) {
+      if (cancelled) return;
+      if (!json || !json.data) { setUomMapStatus("failed"); return; }
+      // Build nested map: { invId: { TO_UOM: { factor, op, fromUnit, baseUnit } } }
+      var map = {};
+      json.data.forEach(function(row) {
+        var invId = (row.InventoryID || "").trim();
+        if (!invId) return;
+        var toUnit = (row.ToUnit || "").trim().toUpperCase();
+        var fromUnit = (row.FromUnit || "").trim().toUpperCase();
+        var baseUnit = (row.BaseUnit || "").trim().toUpperCase();
+        var factor = parseFloat(row.ConversionFactor);
+        if (!toUnit || isNaN(factor) || factor <= 0) return;
+        var op = (row.MultiplyDivide || "Multiply").toLowerCase().indexOf("div") >= 0 ? "Divide" : "Multiply";
+        if (!map[invId]) map[invId] = {};
+        map[invId][toUnit] = { factor: factor, op: op, fromUnit: fromUnit, baseUnit: baseUnit };
+      });
+      setUomMap(map);
+      setUomMapStatus("loaded:" + Object.keys(map).length);
+    }).catch(function() { if (!cancelled) setUomMapStatus("failed"); });
+    return function() { cancelled = true; };
+  }, [cred]);
+
+  function handleDohUpload(file) {
+    if (!file) return;
+    setDohFile(file);
+    setDohLoading(true);
+    var formData = new FormData();
+    formData.append("file", file);
+    fetch("/api/parse-xlsx", { method: "POST", body: formData }).then(function(resp) {
+      return resp.json();
+    }).then(function(json) {
+      if (json.error) { toast("TP-DOH parse error: " + json.error, "error"); setDohLoading(false); setDohFile(null); return; }
+      // Keep only the columns we need — strip Meta data tab values if they leaked in.
+      // "Final FC units" header includes the current month (e.g. "Final FC units May 2026"),
+      // so we match by prefix instead of exact name so the parser keeps working when the month rolls over.
+      var rawRows = json.rows || [];
+      var finalFcKey = null;
+      if (rawRows.length > 0) {
+        var keys = Object.keys(rawRows[0]);
+        for (var ki = 0; ki < keys.length; ki++) {
+          if (keys[ki].toLowerCase().indexOf("final fc units") === 0) { finalFcKey = keys[ki]; break; }
+        }
+      }
+      var trimmed = rawRows.map(function(r) {
+        return {
+          productCode: String(r["Product code"] || "").trim(),
+          description: String(r["Product description"] || "").trim(),
+          locationCode: String(r["Location code"] || "").trim(),
+          mainUom: String(r["Main unit of measure"] || "").trim(),
+          finalFcUnits: finalFcKey ? (parseFloat(r[finalFcKey]) || 0) : 0,
+          daysOnHand: parseFloat(r["Days on hand"]) || 0,
+        };
+      }).filter(function(r) { return r.productCode; });
+      if (trimmed.length === 0) {
+        toast("TP-DOH file has no valid rows — make sure 'Report data' is the first sheet", "error");
+        setDohLoading(false); setDohFile(null); return;
+      }
+      if (!finalFcKey) {
+        toast("TP-DOH parsed but no 'Final FC units' column found — Daily Run Rate will be 0", "error");
+      }
+      setDohRows(trimmed);
+      var today = new Date().toLocaleDateString();
+      var meta = { date: today, count: trimmed.length, name: file.name };
+      setDohMeta(meta);
+      try {
+        localStorage.setItem("tpdoh-cache-v2", JSON.stringify({ rows: trimmed, savedDate: today, name: file.name }));
+        toast("TP-DOH loaded — " + trimmed.length + " items (today only)", "success");
+      } catch (e) {
+        toast("TP-DOH loaded but failed to cache locally", "error");
+      }
+      setDohLoading(false);
+      setDohFile(null);
+    }).catch(function(err) {
+      toast("Failed to parse TP-DOH: " + err.message, "error");
+      setDohLoading(false); setDohFile(null);
+    });
+  }
+  // SFTP BOH report handler
+  function handleSftpUpload(file) {
+    if (!file) return;
+    setSftpFile(file);
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var text = e.target.result;
+      var lines = text.split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0; });
+      if (lines.length < 2) { toast("SFTP file appears empty", "error"); return; }
+      var headers = lines[0].split(",").map(function(h) { return h.trim(); });
+      var rows = [];
+      for (var i = 1; i < lines.length; i++) {
+        var vals = lines[i].split(",");
+        var obj = {};
+        headers.forEach(function(h, idx) { obj[h] = (vals[idx] || "").trim(); });
+        rows.push(obj);
+      }
+      setSftpRows(rows);
+      toast("SFTP BOH loaded: " + rows.length + " items", "success");
+    };
+    reader.readAsText(file);
+  }
+  var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
+
+  function parseCSV(text) {
+    var lines = text.split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0; });
+    if (lines.length === 0) return [];
+    var headers = lines[0].split(",").map(function(h) { return h.replace(/"/g, "").trim(); });
+    return lines.slice(1).map(function(line) {
+      var vals = [];
+      var inQuote = false, cur = "";
+      for (var i = 0; i < line.length; i++) {
+        if (line[i] === '"') { inQuote = !inQuote; }
+        else if (line[i] === ',' && !inQuote) { vals.push(cur.trim()); cur = ""; }
+        else { cur += line[i]; }
+      }
+      vals.push(cur.trim());
+      var obj = {};
+      headers.forEach(function(h, idx) { obj[h] = vals[idx] || ""; });
+      return obj;
+    });
+  }
+
+  function readFileAsText(file) {
+    return new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function() { resolve(reader.result); };
+      reader.onerror = function() { reject(new Error("Failed to read file")); };
+      reader.readAsText(file);
+    });
+  }
+
+  function handleVendorUpload(file) {
+    if (!file) return;
+    setVendorFile(file);
+    setVendorName(file.name);
+    sSet("ccold-vendor-name", file.name);
+    readFileAsText(file).then(function(text) {
+      var rows = parseCSV(text);
+      setVendorRows(rows);
+      idbSet("ccold-vendor-rows", rows);
+      // Detect unique warehouse names and count rows per warehouse
+      var whCounts = {};
+      rows.forEach(function(r) { var w = (r.Warehouse || "").trim(); if (w) { whCounts[w] = (whCounts[w] || 0) + 1; } });
+      var whList = Object.keys(whCounts).sort();
+      setCsvWarehouses(whList);
+      setCsvWhCounts(whCounts);
+      sSet("ccold-vendor-warehouses", whList);
+      sSet("ccold-vendor-wh-counts", whCounts);
+      // Auto-select if only one warehouse
+      if (whList.length === 1) { setCsvWhSelected(whList[0]); sSet("ccold-vendor-wh-selected", whList[0]); }
+      else { setCsvWhSelected(""); sSet("ccold-vendor-wh-selected", ""); }
+    }).catch(function() { toast("Failed to read CSV", "error"); });
+  }
+
+  function readXlsxFile(file) {
+    return new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function() {
+        try {
+          // Send to server for parsing since CDN may be blocked
+          var formData = new FormData();
+          formData.append("file", file);
+          fetch("/api/parse-xlsx", { method: "POST", body: formData }).then(function(resp) {
+            return resp.json();
+          }).then(function(json) {
+            if (json.error) reject(new Error(json.error));
+            else resolve(json.rows);
+          }).catch(reject);
+        } catch (err) { reject(err); }
+      };
+      reader.onerror = function() { reject(new Error("Failed to read file")); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  async function processData() {
+    if (!ndcText.trim()) { toast("Paste the NDC list first", "error"); return; }
+    if (!csvWhSelected) { toast("Select a warehouse", "error"); return; }
+    if (isSftp && (!sftpRows || sftpRows.length === 0)) { toast("Upload the SFTP BOH Report CSV", "error"); return; }
+    if (!warehouse.trim()) { toast("Enter a warehouse code for output", "error"); return; }
+
+    setLoading(true); setResults([]); setErrors([]); setApprovals({});
+
+    // Vendor Inventory handling for the day:
+    //   - Already rebuilt from Snowflake today → use what's in memory, or re-read
+    //     the CACHE if memory's empty (e.g. after a Clear). No Snowflake hit.
+    //   - Not yet rebuilt today → rebuild from Snowflake once, then use it.
+    var effVendorRows = vendorRows;
+    var fetchedDay = vendorFetchedAt ? new Date(vendorFetchedAt).toDateString() : "";
+    var isToday = fetchedDay === new Date().toDateString();
+    if (isToday) {
+      // Refreshed already today — don't touch Snowflake. Load from cache only if
+      // rows aren't currently in memory.
+      if (!effVendorRows || effVendorRows.length === 0) {
+        toast("Loading Vendor Inventory from cache…");
+        var vrc = await fetchVendorInventory();   // cached, no Snowflake
+        if (vrc && vrc.length) { effVendorRows = vrc; }
+        else { toast("Vendor Inventory cache is empty — hit Refresh (rebuild).", "error"); setLoading(false); return; }
+      }
+    } else {
+      // Not refreshed today → rebuild from Snowflake once.
+      toast("Refreshing Vendor Inventory from Snowflake…");
+      var vr = await fetchVendorInventory("refresh");
+      if (vr && vr.length) { effVendorRows = vr; }
+      else { toast("Couldn't refresh Vendor Inventory from Snowflake — try the Refresh button.", "error"); setLoading(false); return; }
+    }
+    // Stock Items: auto-fetch from Acumatica (IN-StockItem) if not already loaded.
+    // Falls back to whatever was manually uploaded. Use a local var so the fetched
+    // rows are usable immediately within this run (state update is async).
+    var effStockRows = stockRows;
+    if (!effStockRows || effStockRows.length === 0) {
+      toast("Fetching Stock Items from Acumatica…");
+      var fetched = await fetchStockItems();
+      if (fetched && fetched.length) { effStockRows = fetched; }
+      else { toast("Couldn't fetch Stock Items from Acumatica — check your connection and try again.", "error"); setLoading(false); return; }
+    }
+    try {
+      // Parse NDCs from pasted text — extract NDCs with dashes, skip blanks
+      var ndcLines = ndcText.split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0 && /\d/.test(l); });
+      var ndcs = [];
+      ndcLines.forEach(function(line) {
+        // Try dashed format first (5-4-2 or 4-4-2)
+        var match = line.match(/(\d{4,5}-\d{3,4}-\d{1,2})/);
+        if (match) { ndcs.push(match[1]); return; }
+        // Try 11-digit no-dash format
+        var m2 = line.match(/(\d{11})/);
+        if (m2) { ndcs.push(m2[1]); return; }
+        // Fallback: clean and use whatever digits+dashes are there
+        var cleaned = line.replace(/[^\d-]/g, "").trim();
+        if (cleaned.length >= 8) ndcs.push(cleaned);
+      });
+
+      // Deduplicate NDCs
+      var seen = {};
+      ndcs = ndcs.filter(function(ndc) { if (seen[ndc]) return false; seen[ndc] = true; return true; });
+
+      // Filter pre-parsed vendor rows by selected CSV warehouse (use the rows
+      // resolved above — may be a just-completed live refresh, state is async).
+      var filteredVendor = effVendorRows.filter(function(r) {
+        return (r.Warehouse || "").trim() === csvWhSelected;
+      });
+
+      // Build SKU → vendor row map (SKU = NDC without dashes)
+      var skuMap = {};
+      filteredVendor.forEach(function(r) {
+        var sku = (r.SKU || "").trim();
+        if (sku) skuMap[sku] = r;
+      });
+
+      // Build SFTP NDC → reported qty map (if SFTP mode)
+      var sftpMap = {};
+      if (isSftp && sftpRows) {
+        // Inbound SFTP "Warehouse Code" values per hub warehouse.
+        // TP-LI (Long Island) = NY02, TP-SD (San Diego) = CA02.
+        var sftpWhMap = { "TP-CA": "CA01", "TP-NY": "NY01", "TP-OH": "OH01", "TP-TX": "TX01", "TP-LI": "NY02", "TP-SD": "CA02", "TRUEPILL_BROOKLYN": "NY01", "TRUEPILL_SEVEN_HILLS": "OH01", "TRUEPILL_HAYWARD": "CA01" };
+        var sftpWhCode = sftpWhMap[csvWhSelected] || sftpWhMap[wh] || "";
+        if (!sftpWhCode) {
+          // Try partial match
+          var csvLower = (csvWhSelected || "").toLowerCase();
+          if (csvLower.indexOf("long island") >= 0) sftpWhCode = "NY02";
+          else if (csvLower.indexOf("san diego") >= 0) sftpWhCode = "CA02";
+          else if (csvLower.indexOf("brooklyn") >= 0 || csvLower.indexOf("ny") >= 0) sftpWhCode = "NY01";
+          else if (csvLower.indexOf("seven") >= 0 || csvLower.indexOf("oh") >= 0) sftpWhCode = "OH01";
+          else if (csvLower.indexOf("hayward") >= 0 || csvLower.indexOf("ca") >= 0) sftpWhCode = "CA01";
+        }
+        sftpRows.forEach(function(r) {
+          // Filter by warehouse if we have a mapping
+          if (sftpWhCode && (r["Warehouse Code"] || "").trim() !== sftpWhCode) return;
+          var ndc = (r["NDC_SKU"] || "").replace(/-/g, "").trim();
+          if (ndc) {
+            var initialQty = parseFloat(r["Initial Sales Quantity On Hand"]) || 0;
+            var holdQty = parseFloat(r["Sales Quantity On Hold"]) || 0;
+            sftpMap[ndc] = Math.round((initialQty - holdQty) * 10) / 10;
+          }
+        });
+      }
+
+      // Build Inventory ID → Sales Unit + Base Unit maps from cached stock items
+      var salesUnitMap = {};
+      var baseUnitMap = {};
+      effStockRows.forEach(function(r) {
+        var invId = String(r["Inventory ID"] || "").trim();
+        var salesUnit = String(r["Sales Unit"] || "").trim();
+        var baseUnit = String(r["Base Unit"] || "").trim();
+        if (invId) {
+          salesUnitMap[invId] = salesUnit;
+          baseUnitMap[invId] = baseUnit;
+        }
+      });
+
+      // Process each NDC
+      var output = [];
+      var errs = [];
+      var wh = warehouse.trim();
+
+      ndcs.forEach(function(ndc) {
+        var ndcClean = ndc.replace(/-/g, "");
+        var vendorRow = skuMap[ndcClean];
+
+        if (!vendorRow) {
+          errs.push("NDC " + ndc + " (" + ndcClean + ") not found in Vendor Inventory for " + csvWhSelected);
+          return;
+        }
+
+        var invId = (vendorRow["Manufacturer Number"] || "").trim();
+        var reportedQty = Math.round((isSftp && sftpMap.hasOwnProperty(ndcClean) ? sftpMap[ndcClean] : (parseFloat(vendorRow["Reported Qty"]) || 0)) * 10) / 10;
+        var stockQty = Math.round((parseFloat(vendorRow["Stock Qty"]) || 0) * 10) / 10;
+        var quantity = Math.round((reportedQty - stockQty) * 10) / 10;
+        var pkgSize = parseFloat(vendorRow["Package Size"]) || 0;
+
+        // Location: GEN- or UNV- items use NDC without dashes, others use warehouse code
+        var location = (invId.startsWith("GEN-") || invId.startsWith("UNV-")) ? ndcClean : wh;
+
+        // UOM from stock items. If missing, DO NOT add the row to the output — a
+        // blank UOM defaults to Base Unit in Acumatica, which could cause a badly
+        // wrong adjustment if the warning is missed. Report it and skip the item so
+        // it can never reach the upload template.
+        var uom = salesUnitMap[invId] || "";
+        if (!uom) {
+          errs.push("Inventory ID " + invId + " (NDC " + ndc + ") not found in Stock Items for UOM — excluded from the adjustment sheet");
+          return;
+        }
+
+        output.push({
+          inventoryId: invId,
+          warehouse: wh,
+          location: location,
+          quantity: quantity,
+          uom: uom,
+          ndc: ndc,
+          ndcClean: ndcClean,
+          reportedQty: reportedQty,
+          stockQty: stockQty,
+          pkgSize: pkgSize,
+        });
+      });
+
+      // If TP-DOH file is loaded, enrich each result with Daily Run Rate.
+      // Recipe (changed June 2026: divisor is now days in the current month, not Days on Hand):
+      //   1. drrInBase = TP-DOH Final FC units ÷ days in the CURRENT calendar month
+      //      (dynamic: 28/29/30/31), expressed in TP-DOH's Main Unit of Measure
+      //   2. Get TP-DOH's Main UOM for the item (from the TP-DOH row)
+      //   3. Get Sales Unit for the item (from Stock Items)
+      //   4. In Stock Item UOM Conversions GI, find the row where
+      //      InventoryID matches AND FromUnit == TP-DOH Main UOM AND ToUnit == Sales Unit
+      //   5. Multiply DRR by that row's Conversion Factor (factor is 1 for same-unit rows
+      //      like PACK→PACK, which still applies as a no-op)
+      // Days of Supply = Adjustment ÷ Converted DRR
+      if (dohRows && dohRows.length > 0) {
+        var dohMap = {};
+        dohRows.forEach(function(r) {
+          if (r.productCode && r.locationCode) {
+            dohMap[r.productCode + "|" + r.locationCode] = r;
+          }
+        });
+        // Days in the CURRENT calendar month (dynamic): 30 for June, 31 for July,
+        // 28/29 for February. The 0th day of next month = last day of this month.
+        var _now = new Date();
+        var daysInCurrentMonth = new Date(_now.getFullYear(), _now.getMonth() + 1, 0).getDate();
+        output.forEach(function(row) {
+          var dohRow = dohMap[row.inventoryId + "|" + wh];
+          if (!dohRow) { row.dailyRunRate = null; row.convertedDailyRunRate = null; return; }
+          row.dohDescription = dohRow.description;
+          row.dohFinalFcUnits = dohRow.finalFcUnits;
+          row.dohDaysOnHand = dohRow.daysOnHand;
+          // Divide Final FC units by the number of days in the current month
+          // (dynamic), rather than Days on Hand.
+          var finalFc = dohRow.finalFcUnits;
+          if (finalFc == null || isNaN(finalFc) || daysInCurrentMonth <= 0) { row.dailyRunRate = null; row.convertedDailyRunRate = null; return; }
+
+          // Step 1: DRR in TP-DOH's native unit = Final FC units ÷ days in current month
+          var drrInBase = finalFc / daysInCurrentMonth;
+
+          // Step 2 & 3: get the FROM unit (TP-DOH Main UOM) and TO unit (Stock Items Sales Unit)
+          var mainUom = (dohRow.mainUom || "").toUpperCase();
+          var salesUnit = (row.uom || "").toUpperCase();
+
+          // Step 4: find GI row matching FromUnit=mainUom AND ToUnit=salesUnit
+          var drrInSales = drrInBase;
+          var convSource = "none";
+          var conv = (salesUnit && uomMap && uomMap[row.inventoryId]) ? uomMap[row.inventoryId][salesUnit] : null;
+          if (conv && conv.factor) {
+            // Match FromUnit to TP-DOH's Main UOM when available; if Main UOM is missing
+            // from the TP-DOH file (older cache), trust the GI's FromUnit (which is the
+            // base unit by Acumatica convention).
+            if (!mainUom || conv.fromUnit === mainUom) {
+              // Step 5: multiply DRR by the GI's Conversion Factor (1 for same-unit, N otherwise)
+              drrInSales = drrInBase * conv.factor;
+              convSource = mainUom ? "gi" : "gi-no-mainUom";
+            } else {
+              convSource = "gi-uom-mismatch:" + conv.fromUnit + "≠" + mainUom;
+            }
+          } else if (salesUnit && row.pkgSize > 0) {
+            // Fallback: Package Size from vendor CSV when GI has no matching row.
+            // Only apply if Stock Items confirms Base ≠ Sales.
+            var baseUnitFromStock = (baseUnitMap[row.inventoryId] || "").toUpperCase();
+            if (baseUnitFromStock && baseUnitFromStock !== salesUnit) {
+              drrInSales = drrInBase * row.pkgSize;
+              convSource = "pkg";
+            }
+          }
+
+          row.dailyRunRate = Math.round(drrInBase * 100) / 100;
+          row.convertedDailyRunRate = Math.round(drrInSales * 100) / 100;
+          row.drrConvSource = convSource;
+        });
+
+        // Compute Days of Supply change + flag status for each row.
+        // Rules:
+        //   - DoS = Adjustment / Converted DRR (positive = supply added, negative = supply removed)
+        //   - Flag when |DoS| > 14 days
+        //   - Also flag when Adjustment is non-zero but DRR is missing/zero (impact unknown — needs approval)
+        //   - Adjustment of 0 is never flagged (no supply change either way)
+        output.forEach(function(row) {
+          var adj = row.quantity;
+          var crr = row.convertedDailyRunRate;
+          if (adj === 0) {
+            row.daysOfSupply = 0;
+            row.isFlagged = false;
+            row.flagReason = "";
+          } else if (crr == null || crr <= 0) {
+            row.daysOfSupply = null;
+            row.isFlagged = true;
+            row.flagReason = "no DRR";
+          } else {
+            row.daysOfSupply = Math.round((adj / crr) * 10) / 10;
+            if (Math.abs(row.daysOfSupply) > 14) {
+              row.isFlagged = true;
+              row.flagReason = "|DoS| > 14";
+            } else {
+              row.isFlagged = false;
+              row.flagReason = "";
+            }
+          }
+        });
+      } else {
+        // No DOH file → no flags at all
+        output.forEach(function(row) {
+          row.daysOfSupply = null;
+          row.isFlagged = false;
+          row.flagReason = "";
+        });
+      }
+
+      setResults(output);
+      setErrors(errs);
+      sSet("ccold-results", output);
+      sSet("ccold-errors", errs);
+      toast("Processed " + output.length + " items" + (errs.length > 0 ? ", " + errs.length + " warnings" : ""));
+    } catch (err) {
+      toast("Error: " + err.message, "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // CC upload routing:
+  //   - If no DOH file: include everything (today's behavior, no flag UI shown)
+  //   - If DOH file loaded: include unflagged rows + flagged rows that have been approved
+  function getUploadRows() {
+    var hasDoh = dohRows && dohRows.length > 0;
+    if (!hasDoh) return results;
+    return results.filter(function(r) {
+      if (!r.isFlagged) return true;
+      return !!approvals[ccApprKey(r)];
+    });
+  }
+
+  // CC check routing: flagged rows that have NOT been approved (only meaningful when DOH is loaded)
+  function getCheckRows() {
+    return results.filter(function(r) { return r.isFlagged && !approvals[ccApprKey(r)]; });
+  }
+
+  function downloadCSV() {
+    var rows = getUploadRows();
+    var header = "Inventory ID,Warehouse,Location,Quantity,UOM\r\n";
+    var lines = rows.map(function(r) {
+      return [r.inventoryId, r.warehouse, r.location, r.quantity, r.uom]
+        .map(function(v) { return "\"" + String(v == null ? "" : v).replace(/"/g, '""') + "\""; }).join(",");
+    });
+    var csv = header + lines.join("\r\n");
+    var blob = new Blob([csv], { type: "text/csv" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "CC_" + warehouse.trim() + "_" + new Date().toISOString().slice(5, 10).replace("-", "_") + ".csv"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Create an Acumatica Inventory Adjustment (on hold) from the same rows
+  // the CC-upload CSV uses. Opens a confirmation modal first so the user sees
+  // exactly what will be written before it fires. Zero-qty rows are excluded
+  // (the server drops them too). The adjustment is left ON HOLD — created and
+  // saved, never released — matching the manual paste-then-release-later flow.
+  function openAdjustmentConfirm() {
+    if (!cred || !cred.username || !cred.password) { toast("Acumatica credentials required", "error"); return; }
+    var rows = getUploadRows().filter(function(r) { return Number(r.quantity) !== 0; });
+    if (rows.length === 0) { toast("No non-zero adjustment lines to send.", "error"); return; }
+    // A single CC run is one warehouse; surface any mix so the user notices.
+    var whs = {};
+    rows.forEach(function(r) { whs[String(r.warehouse || "").trim()] = 1; });
+    var whList = Object.keys(whs);
+    var wh = (warehouse && warehouse.trim()) || whList[0] || "";
+    var totalQty = rows.reduce(function(s, r) { return s + Number(r.quantity); }, 0);
+    var adds = rows.filter(function(r) { return Number(r.quantity) > 0; }).length;
+    var removes = rows.filter(function(r) { return Number(r.quantity) < 0; }).length;
+    setAdjResult(null);
+    setAdjConfirm({
+      rows: rows,
+      warehouse: wh,
+      warehouses: whList,
+      description: wh + " cc adjustment",
+      totalQty: Math.round(totalQty * 100) / 100,
+      adds: adds,
+      removes: removes,
+    });
+  }
+
+  async function submitAdjustment() {
+    if (!adjConfirm) return;
+    if (!cred || !cred.username || !cred.password) { toast("Acumatica credentials required", "error"); return; }
+    setAdjSubmitting(true);
+    try {
+      var payload = {
+        username: cred.username,
+        password: cred.password,
+        warehouse: adjConfirm.warehouse,
+        description: adjConfirm.description,
+        lines: adjConfirm.rows.map(function(r) {
+          return { inventoryId: r.inventoryId, warehouse: r.warehouse, location: r.location, uom: r.uom, quantity: Number(r.quantity) };
+        }),
+      };
+      var res = await fetch("/api/acumatica-inventory-adjustment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      var data = await res.json();
+      setAdjResult(data);
+      if (data && data.ok) {
+        toast("Adjustment " + (data.adjustment && data.adjustment.refNbr ? data.adjustment.refNbr + " " : "") + "created (on hold)", "success");
+        setAdjConfirm(null);
+      } else {
+        toast("Adjustment failed — see details", "error");
+      }
+    } catch (err) {
+      setAdjResult({ ok: false, stage: "network", error: String(err) });
+      toast("Adjustment failed: " + String(err), "error");
+    } finally {
+      setAdjSubmitting(false);
+    }
+  }
+
+  function downloadDrrCSV() {
+    var rows = getCheckRows();
+    var header = "Inventory ID,NDC,Location Code,Description,Fuze's Counts,Our Counts,Adjustment,Daily Run Rate,Converted Daily Run Rate,Days of Supply\r\n";
+    var lines = rows.map(function(r) {
+      var daysOfSupply = r.daysOfSupply != null ? r.daysOfSupply : "";
+      return [
+        r.inventoryId,
+        r.ndc,
+        r.warehouse,
+        r.dohDescription || "",
+        r.reportedQty,
+        r.stockQty,
+        r.quantity,
+        r.dailyRunRate != null ? r.dailyRunRate : "",
+        r.convertedDailyRunRate != null ? r.convertedDailyRunRate : "",
+        daysOfSupply,
+      ].map(function(v) { return "\"" + String(v == null ? "" : v).replace(/"/g, '""') + "\""; }).join(",");
+    });
+    var csv = header + lines.join("\r\n");
+    var blob = new Blob([csv], { type: "text/csv" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "CC_Check_" + warehouse.trim() + "_" + new Date().toISOString().slice(5, 10).replace("-", "_") + ".csv"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return <div>
+    <p style={{ color: "var(--text-muted,#6B7280)", fontSize: 14, marginBottom: 20 }}>Generate cycle count adjustment CSVs from Pharm Admin data and Stock Items.</p>
+
+    <div style={S.card}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        <div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8 }}>1. Paste NDC List</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Copy the NDC column from your Google Sheet and paste below</div>
+          <textarea value={ndcText} onChange={function(e) { setNdcText(e.target.value); sSet("ccold-ndc-text", e.target.value); }} placeholder={"68462-0128-01\n68462-0129-01\n43547-0336-10\n..."} rows={8} style={Object.assign({}, S.inp, { resize: "vertical", fontFamily: "monospace", fontSize: 12 })} />
+          {ndcText.trim() && (function() { var lines = ndcText.trim().split("\n").filter(function(l) { return l.trim(); }); var u = {}; lines.forEach(function(l) { u[l.trim()] = 1; }); var total = lines.length, unique = Object.keys(u).length; return <p style={{ color: "#059669", fontSize: 12, marginTop: 6 }}>{"✓"} {unique} NDCs pasted{total > unique ? " (" + (total - unique) + " duplicate" + (total - unique > 1 ? "s" : "") + " removed)" : ""}</p>; })()}
+        </div>
+        <div>
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8 }}>2. Warehouse Code</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Type the warehouse code for the output (e.g. TP-NY, TP-OH)</div>
+          <input value={warehouse} onChange={function(e) { setWarehouse(e.target.value); sSet("ccold-warehouse", e.target.value); }} placeholder="TP-NY" style={Object.assign({}, S.inp, { maxWidth: 200 })} />
+
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 10, marginTop: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            3. Vendor Inventory
+            <button onClick={async function() {
+              if (vendorRefreshing) return;
+              setVendorRefreshing(true);
+              toast("Rebuilding Vendor Inventory from Snowflake…");
+              try {
+                var vr = await fetchVendorInventory("refresh");
+                if (vr && vr.length) toast("Vendor Inventory refreshed — " + vr.length.toLocaleString() + " rows", "success");
+                else toast("Refresh failed — try again in a moment.", "error");
+              } finally { setVendorRefreshing(false); }
+            }} disabled={vendorRefreshing} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: vendorRefreshing ? "rgba(20,184,166,0.08)" : "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: vendorRefreshing ? "wait" : "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 6, opacity: vendorRefreshing ? 0.85 : 1 }}>{vendorRefreshing ? <><Spinner color={TOOL_COLOR} size={11} /> Rebuilding…</> : <>{"↻"} Refresh (rebuild)</>}</button>
+            {(function() {
+              if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>not refreshed yet today</span>;
+              var d = new Date(vendorFetchedAt);
+              var isToday = d.toDateString() === new Date().toDateString();
+              var when = isToday
+                ? "today " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+              return <span style={{ fontSize: 11, fontWeight: 400, color: isToday ? "#059669" : "#D97706" }}>Last refreshed: {when}{isToday ? "" : " (stale — will refresh on Generate)"}</span>;
+            })()}
+          </div>
+          {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
+            <span>{"✓"} {vendorName || "Vendor Inventory"} — {vendorRows.length.toLocaleString()} rows loaded{vendorFetchedAt && new Date(vendorFetchedAt).toDateString() === new Date().toDateString() ? " · refreshed today" : ""}</span>
+          </div> : <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(107,114,128,0.06)", border: "1px solid rgba(107,114,128,0.2)", borderRadius: 10, fontSize: 12.5, color: "var(--text-muted,#6B7280)", marginBottom: 8 }}>
+            <span>No Vendor Inventory loaded yet. Hit <strong>Refresh (rebuild)</strong> above — or it'll refresh automatically when you Generate.</span>
+          </div>}
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 4 }}>Select warehouse:</div>
+          <select className="morph-select" value={csvWhSelected} onChange={function(e) { setCsvWhSelected(e.target.value); sSet("ccold-vendor-wh-selected", e.target.value); }} disabled={!csvWarehouses.length} style={Object.assign({}, S.inp, { maxWidth: 280, cursor: csvWarehouses.length ? "pointer" : "not-allowed" })}>
+            <option value="">{csvWarehouses.length ? "— Select —" : "Loading…"}</option>
+            {csvWarehouses.filter(function(w) { return String(w).toUpperCase().indexOf("EXP_") !== 0; }).map(function(w) { return <option key={w} value={w}>{w} ({(csvWhCounts[w] || 0).toLocaleString()} rows)</option>; })}
+          </select>
+
+          {isSftp && <div>
+            <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8, marginTop: 20 }}>4. SFTP BOH Report CSV</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Upload the Fuze SFTP BOH report. Reported Qty = Initial Sales Qty On Hand − Sales Qty On Hold</div>
+            {sftpFile && sftpRows ? <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10 }}>
+                <span style={{ color: "#059669", fontSize: 13 }}>{"✓"} {sftpFile.name} — {sftpRows.length.toLocaleString()} items</span>
+                <button onClick={function() { setSftpFile(null); setSftpRows(null); }} style={{ background: "transparent", border: "none", color: "var(--text-faint,#9CA3AF)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>{"×"}</button>
+              </div>
+            </div> : <DropZone accept=".csv" label="SFTP BOH Report" sublabel="Drop CSV or click to browse" icon="spreadsheet" color={TOOL_COLOR} onFiles={function(files) { handleSftpUpload(files[0]); }} />}
+          </div>}
+
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8, marginTop: 20, display: "flex", alignItems: "center", gap: 6 }}>{isSftp ? "5" : "4"}. TP-DOH Netstock File <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>(optional, resets daily)</span></div>
+          <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginBottom: 6 }}>Provides Daily Run Rate (Final FC units ÷ days in current month) for a second export. Reupload each day.</div>
+          {dohRows && dohMeta ? <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(20,184,166,0.08)", border: "1px solid rgba(20,184,166,0.25)", borderRadius: 10 }}>
+              <span style={{ color: TOOL_COLOR, fontSize: 13 }}>{"✓"} {dohMeta.name} — {dohMeta.count.toLocaleString()} items (loaded {dohMeta.date})</span>
+              <button onClick={function() { setDohRows(null); setDohMeta(null); try { localStorage.removeItem("tpdoh-cache-v2"); } catch (e) {} }} style={{ background: "transparent", border: "none", color: "var(--text-faint,#9CA3AF)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 4px", marginLeft: "auto" }}>{"×"}</button>
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 6, paddingLeft: 4 }}>
+              UOM conversions: {
+                uomMapStatus === "idle" ? "not loaded (set Acumatica creds)" :
+                uomMapStatus === "loading" ? "loading..." :
+                uomMapStatus === "failed" ? "failed to load" :
+                uomMapStatus.indexOf("loaded:") === 0 ? (uomMapStatus.split(":")[1] + " items from Acumatica GI") :
+                uomMapStatus
+              }
+            </div>
+            <label style={{ display: "inline-block", marginTop: 8, fontSize: 12, color: TOOL_COLOR, cursor: "pointer", textDecoration: "underline" }}>
+              {dohLoading ? "Uploading..." : "Replace with new file"}
+              <input type="file" accept=".xlsx,.xls" onChange={function(e) { if (e.target.files[0]) handleDohUpload(e.target.files[0]); }} style={{ display: "none" }} disabled={dohLoading} />
+            </label>
+          </div> : <div>
+            <DropZone accept=".xlsx,.xls" label="TP-DOH Netstock File" sublabel="Drop XLSX or click to browse" icon="spreadsheet" color={TOOL_COLOR} disabled={dohLoading} onFiles={function(files) { handleDohUpload(files[0]); }} />
+            {dohLoading && <p style={{ color: TOOL_COLOR, fontSize: 12, marginTop: 6 }}>Parsing...</p>}
+          </div>}
+
+          <div style={{ fontSize: 14, color: "var(--text-2,#374151)", fontWeight: 600, marginBottom: 8, marginTop: 20, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {isSftp ? "6" : "5"}. Stock Items <span style={{ fontSize: 11, fontWeight: 500, color: "#059669", background: "rgba(5,150,105,0.1)", padding: "2px 8px", borderRadius: 10 }}>auto-fetched</span>
+            {stockMeta && <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted,#6B7280)" }}>{"— " + stockMeta.count.toLocaleString() + " items, last fetched " + stockMeta.date}</span>}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 20, display: "flex", gap: 10, alignItems: "center" }}>
+        <button onClick={processData} disabled={loading} style={Object.assign({}, S.btn(), { padding: "10px 20px", opacity: loading ? 0.5 : 1 })}>
+          {loading ? "Processing..." : "Generate Cycle Count"}
+        </button>
+        {results.length > 0 && <button onClick={openAdjustmentConfirm} title="Create the adjustment directly in Acumatica, on hold (not released) for your review" style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "10px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>→ Create adjustment in Acumatica</button>}
+        {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
+        {results.length > 0 && dohRows && dohRows.length > 0 && getCheckRows().length > 0 && <button onClick={downloadDrrCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC check ({getCheckRows().length})</button>}
+        {results.length > 0 && <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{results.length} items</span>}
+        {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { clearAll(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
+      </div>
+    </div>
+
+    {errors.length > 0 && <div style={{ marginBottom: 16 }}>
+      {errors.map(function(err, i) {
+        return <div key={i} style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.2)", borderRadius: 10, padding: "8px 14px", marginBottom: 6, fontSize: 13, color: "#D97706" }}>{"⚠"} {err}</div>;
+      })}
+    </div>}
+
+    {results.length > 0 && (function() {
+      var hasDoh = dohRows && dohRows.length > 0;
+      // Order: rows still "to be checked" (flagged AND not yet approved) float to the top.
+      // Everything else — unflagged rows AND flagged rows already checked off — drops below
+      // in the SAME order as the pasted NDC list / export, so a row you check off moves out
+      // of the top section and slots back into export order (where it stays highlighted).
+      var sortedResults = results.slice();
+      if (hasDoh) {
+        var withIdx = sortedResults.map(function(r, idx) { return { r: r, idx: idx }; });
+        withIdx.sort(function(a, b) {
+          var aNeeds = a.r.isFlagged && !approvals[ccApprKey(a.r)];
+          var bNeeds = b.r.isFlagged && !approvals[ccApprKey(b.r)];
+          if (aNeeds !== bNeeds) return aNeeds ? -1 : 1;
+          return a.idx - b.idx;
+        });
+        sortedResults = withIdx.map(function(x) { return x.r; });
+      }
+      var flaggedCount = sortedResults.filter(function(r) { return r.isFlagged; }).length;
+      function toggleApproval(invId) {
+        var u = Object.assign({}, approvals);
+        if (u[invId]) { delete u[invId]; } else { u[invId] = true; }
+        setApprovals(u);
+      }
+      // Header checkbox: if currently all flagged rows are approved → unapprove all;
+      // otherwise (none or some approved) → approve all. Mirrors standard inbox UX.
+      var flaggedRows = sortedResults.filter(function(r) { return r.isFlagged; });
+      var approvedFlaggedCount = flaggedRows.filter(function(r) { return !!approvals[ccApprKey(r)]; }).length;
+      var allApproved = flaggedRows.length > 0 && approvedFlaggedCount === flaggedRows.length;
+      var someApproved = approvedFlaggedCount > 0 && !allApproved;
+      function toggleApproveAll() {
+        var u = Object.assign({}, approvals);
+        if (allApproved) {
+          // Currently checked → uncheck → clear all flagged approvals
+          flaggedRows.forEach(function(r) { delete u[ccApprKey(r)]; });
+        } else {
+          // Unchecked or mixed → check → approve all flagged
+          flaggedRows.forEach(function(r) { u[ccApprKey(r)] = true; });
+        }
+        setApprovals(u);
+      }
+      return <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 300px)" })}>
+        {hasDoh && flaggedCount > 0 && <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "rgba(220,38,38,0.04)", borderBottom: "1px solid rgba(220,38,38,0.15)", fontSize: 12, color: "var(--text-muted,#6B7280)" }}>
+          <span style={{ color: "#DC2626", fontWeight: 600 }}>{"⚠"} {flaggedCount} flagged ({"|"}DoS{"|"} {">"} 14 days or unknown DRR)</span>
+          <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"·"}</span>
+          <span>Check to approve for CC upload; leave unchecked to route to CC check.</span>
+        </div>}
+        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+          <thead><tr>
+            {hasDoh && <th style={Object.assign({}, S.th, { width: 60, textAlign: "center" })}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <span>Approve</span>
+                {flaggedRows.length > 0 && <input type="checkbox" className="hub-native" checked={allApproved} ref={function(el) { if (el) el.indeterminate = someApproved; }} onChange={toggleApproveAll} title={allApproved ? "Uncheck all" : "Approve all flagged"} style={{ cursor: "pointer", width: 14, height: 14 }} />}
+              </div>
+            </th>}
+            {["Inventory ID", "Warehouse", "Location", "UOM", "NDC", "Reported Qty", "Stock Qty", "Adjustment Quantity"].map(function(h) { return <th key={h} style={S.th}>{h}</th>; })}
+            {hasDoh && <th style={S.th}>DRR</th>}
+            {hasDoh && <th style={S.th}>Days of Supply</th>}
+          </tr></thead>
+          <tbody>{sortedResults.map(function(r, i) {
+            var approved = !!approvals[ccApprKey(r)];
+            var needsCheck = r.isFlagged && !approved;
+            var rowBg, borderLeft;
+            if (needsCheck) { rowBg = "rgba(220,38,38,0.06)"; borderLeft = "3px solid #DC2626"; }
+            else if (r.isFlagged && approved) { rowBg = "rgba(5,150,105,0.10)"; borderLeft = "3px solid #059669"; }
+            else { rowBg = "transparent"; borderLeft = "3px solid transparent"; }
+            // Divider after the last "to be checked" (unapproved flagged) row, separating
+            // the to-check section from the rest (which is in pasted-NDC / export order).
+            var nextNeedsCheck = (i + 1 < sortedResults.length) && sortedResults[i + 1].isFlagged && !approvals[ccApprKey(sortedResults[i + 1])];
+            var isLastNeedsCheck = hasDoh && needsCheck && (i + 1 < sortedResults.length) && !nextNeedsCheck;
+            var borderBottom = isLastNeedsCheck ? "2px solid rgba(220,38,38,0.2)" : undefined;
+            var dosDisplay = r.daysOfSupply == null ? "—" : (r.daysOfSupply > 0 ? "+" : "") + r.daysOfSupply.toFixed(1);
+            var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "var(--text-2,#374151)");
+            return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft }}>
+              {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
+              <td style={Object.assign({}, S.td, { color: r.inventoryId.startsWith("GEN-") ? "#059669" : r.inventoryId.startsWith("UNV-") ? "#2563EB" : "var(--text-2,#374151)" })}>{r.inventoryId}</td>
+              <td style={S.td}>{r.warehouse}</td>
+              <td style={S.td}>{r.location}</td>
+              <td style={S.td}>{r.uom}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)" })}>{r.ndc}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)" })}>{r.reportedQty.toFixed(1)}</td>
+              <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)" })}>{r.stockQty.toFixed(1)}</td>
+              <td style={Object.assign({}, S.td, { color: r.quantity < 0 ? "#DC2626" : "var(--text-2,#374151)" })}>{r.quantity.toFixed(1)}</td>
+              {hasDoh && <td style={Object.assign({}, S.td, { color: "var(--text-muted,#6B7280)", fontSize: 12 })}>{r.convertedDailyRunRate != null ? r.convertedDailyRunRate : "—"}</td>}
+              {hasDoh && <td style={Object.assign({}, S.td, { color: dosColor, fontWeight: r.isFlagged ? 600 : 400, fontSize: 12 })}>{dosDisplay}{r.flagReason === "no DRR" ? " (no DRR)" : ""}</td>}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>;
+    })()}
+
+    {adjConfirm && <div onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 4 }}>Create inventory adjustment in Acumatica</div>
+        <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", marginBottom: 16 }}>This creates one adjustment <strong>on hold</strong> — saved in Acumatica but <strong>not released</strong>. Review and release it yourself.</div>
+        <div style={{ background: "var(--panel-2,#F9FAFB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "12px 14px", fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Warehouse</span><span style={{ fontWeight: 600 }}>{adjConfirm.warehouse || "—"}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Description</span><span style={{ fontWeight: 600 }}>{adjConfirm.description}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Lines</span><span style={{ fontWeight: 600 }}>{adjConfirm.rows.length} ({adjConfirm.adds} add, {adjConfirm.removes} remove)</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Net qty change</span><span style={{ fontWeight: 600, color: adjConfirm.totalQty < 0 ? "#DC2626" : "#059669" }}>{adjConfirm.totalQty > 0 ? "+" : ""}{adjConfirm.totalQty}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Status on create</span><span style={{ fontWeight: 600, color: "#D97706" }}>On Hold (not released)</span></div>
+        </div>
         {adjConfirm.warehouses && adjConfirm.warehouses.length > 1 && <div style={{ background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--err-text,#B91C1C)", marginBottom: 14 }}>{"⚠"} These rows span {adjConfirm.warehouses.length} warehouses ({adjConfirm.warehouses.join(", ")}). An adjustment is single-warehouse — all lines will post under <strong>{adjConfirm.warehouse}</strong>. Fix the data if that's wrong.</div>}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
           <button onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} disabled={adjSubmitting} style={{ background: "transparent", color: "var(--text-muted,#6B7280)", border: "1px solid var(--border,#E5E7EB)", padding: "9px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>Cancel</button>
@@ -6977,7 +8075,7 @@ function SettingsPage(props) {
           <select className="morph-select" value={landing} onChange={function(e) { updatePrefs("landingPage", e.target.value); }} style={{ flexShrink: 0 }}>
             <option value="last">Last page I was on</option>
             <optgroup label="PO Tools">{Object.entries(WH).map(function(e) { return <option key={e[0]} value={e[0]}>{e[1].full}</option>; })}</optgroup>
-            <optgroup label="Tools">{[["po-import", "Generic PO Translator"], ["hills-pawtree", "Hills & Pawtree"], ["truckloader", "Hills Truckloader"], ["oos-tracker", "OOS Tracker"], ["fuze-tracker", "Fuze Tracker"], ["ggm-tracker", "GGM Tracker"], ["caretria-tracker", "Caretria Tracker"], ["forecasting", "Forecasting"], ["short-dating", "Short-Dating"], ["backorder", "Backorders"], ["backorder-resolver", "Backorder Resolver"], ["discontinued", "Discontinued"], ["vendor-inventory", "Vendor Inventory"], ["cycle-count", "Cycle Counting"], ["hills-master", "Hills Master"]].map(function(o) { return <option key={o[0]} value={o[0]}>{o[1]}</option>; })}</optgroup>
+            <optgroup label="Tools">{[["po-import", "Generic PO Translator"], ["hills-pawtree", "Hills & Pawtree"], ["truckloader", "Hills Truckloader"], ["oos-tracker", "OOS Tracker"], ["fuze-tracker", "Fuze Tracker"], ["ggm-tracker", "GGM Tracker"], ["caretria-tracker", "Caretria Tracker"], ["forecasting", "Forecasting"], ["short-dating", "Short-Dating"], ["backorder", "Backorders"], ["backorder-resolver", "Backorder Resolver"], ["discontinued", "Discontinued"], ["vendor-inventory", "Vendor Inventory"], ["cycle-count", "Cycle Counting"], ["cycle-count-old", "Cycle Counting Old"], ["hills-master", "Hills Master"]].map(function(o) { return <option key={o[0]} value={o[0]}>{o[1]}</option>; })}</optgroup>
           </select>
         </div>
       </div>
@@ -7020,7 +8118,8 @@ var HUB_ARCH_NODES = [
   { id: "t_truck", layer: "tool", base: 42, label: "Hills Truckloader", summary: "Builds optimized Hills replenishment truck loads and drafts the vendor email / EDI order.", how: "Fetch the replenishment GI from Acumatica \u2192 optimize pallets onto trucks \u2192 fill suggestions \u2192 send to EDI + create a Gmail draft.", why: "Plans full-truck Hills orders efficiently.", gotcha: "Now CA-only (FL/TX/NJ removed). 'Add fill to trucks' is incremental; 'Re-edit Order' re-optimizes fully. Reads pallet data from Hills Master." },
   { id: "t_trans", layer: "tool", base: 40, label: "Generic PO Translator", summary: "Turns a vendor PO file (PDF / xlsx) into an Acumatica PO, by vendor type.", how: "Parse the file \u2192 look up the pricing GI by vendor type \u2192 create the PO in Acumatica. Handles Caretria, GGM, TP and others.", why: "Vendors send POs in many formats; this normalizes them into real Acumatica POs.", gotcha: "A description-mismatch highlight flags PO vs Acumatica name differences (including tablet/capsule)." },
   { id: "t_vendinv", layer: "tool", base: 38, label: "Vendor Inventory", summary: "Current vendor stock from Snowflake, with an Active column and a refresh.", how: "Reads the vendor-inventory data from Snowflake (cache or rebuild). A shared refresh also freshens Cycle Counting.", why: "One place to see live vendor stock levels.", gotcha: "Snowflake is only fetched on explicit refresh / generate actions." },
-  { id: "t_cycle", layer: "tool", base: 36, label: "Cycle Counting", summary: "Count stock and push an on-hold inventory adjustment to Acumatica.", how: "Pull vendor inventory from Snowflake \u2192 enter counts \u2192 create an adjustment ON HOLD. Daily auto-wipe.", why: "Reconcile physical counts to Acumatica without auto-committing.", gotcha: "Auto-refreshes vendor inventory before Generate if it's stale for the day. The adjustment is never released \u2014 a person releases it in Acumatica." },
+  { id: "t_cycle", layer: "tool", base: 36, label: "Cycle Counting", summary: "Compare the pharmacy's counts with ours and push an on-hold inventory adjustment to Acumatica.", how: "Paste NDCs \u2192 compare reported counts with Pharmacy Admin stock \u2192 warn on inactive items and open POs \u2192 create an adjustment ON HOLD. When an item's stock is split across on and off NDCs, it uses Acumatica on hand (Inventory Summary page) instead.", why: "Reconcile physical counts to Acumatica without auto-committing.", gotcha: "Inactive and split items are left out until you tick Include. A split item goes as a whole or not at all. Vendor inventory refreshes once a day before Generate. The adjustment is never released \u2014 a person releases it in Acumatica." },
+  { id: "t_cycleold", layer: "tool", base: 28, label: "Cycle Counting Old", lines: ["Cycle", "Counting", "Old"], summary: "The earlier Cycle Counting, kept as a fallback.", how: "Always adjusts by reported count minus Pharmacy Admin stock, then creates an adjustment ON HOLD.", why: "Something to fall back on while the new version proves itself.", gotcha: "Doesn't warn about inactive items, open POs or stock split across NDCs, so check those yourself. Its data is saved separately from the new tab." },
   { id: "t_short", layer: "tool", base: 34, label: "Short-Dating Tracker", summary: "Short-dated items by warehouse, with vendor email drafts.", how: "Reads the short-dating GI from Acumatica; search by Inventory ID / description; create a Gmail draft.", why: "Monitors items nearing expiry so they get moved or sold through.", gotcha: "Clipper emails include the Vendor Alt ID column; the subject carries the vendor name." },
   { id: "t_back", layer: "tool", base: 34, label: "Backorder Tracker", summary: "Backordered items by warehouse, with vendor email drafts.", how: "Reads the backorder GI from Acumatica; search and create a Gmail draft.", why: "Day-to-day monitoring of what's on backorder.", gotcha: "Clipper emails include the Vendor Alt ID column." },
   { id: "t_backres", layer: "tool", base: 30, label: "Backorder Resolver", summary: "Works through open backorders to resolve or reroute them.", how: "Compares backordered items with open POs from Acumatica and the cached vendor inventory to find items that look recovered.", why: "Turns the backorder list into actions.", gotcha: "" },
@@ -7059,7 +8158,7 @@ var HUB_ARCH_NODES = [
   { id: "g_edi", layer: "gi", label: "EDI - PO Export TP", summary: "Today's POs in the exact layout TrueCommerce EDI needs. Read when POs are processed.", used: ["t_potools", "t_truck"] },
   { id: "g_xref", layer: "gi", label: "ITEM - Non-Stock Cross Reference", summary: "Default prices by item. Fills in PO lines that come through at $0.", used: ["t_potools", "c_recon"] },
   { id: "g_pack", layer: "gi", label: "PURCH - Pack Size Reference", summary: "Pack size by NDC, used for the Pkg Size column on the receiving trackers.", used: ["t_potools", "t_trans", "t_porecon"] },
-  { id: "g_uom", layer: "gi", label: "Stock Item UOM Conversions", summary: "How units convert for each item (bottle to tablet, for example).", used: ["t_potools", "t_trans", "t_cycle", "c_recon"] },
+  { id: "g_uom", layer: "gi", label: "Stock Item UOM Conversions", summary: "How units convert for each item (bottle to tablet, for example).", used: ["t_potools", "t_trans", "t_cycle", "t_cycleold", "c_recon"] },
   { id: "g_ndc", layer: "gi", label: "PURCH - Generic Current NDCs", summary: "Matches each generic NDC to its GEN- inventory ID.", used: ["t_trans", "t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
   { id: "g_avg", layer: "gi", label: "PRICING - Generics - Avg Cost", summary: "Company-wide average cost for generics.", used: ["t_trans", "c_recon"] },
   { id: "g_avg_tp", layer: "gi", label: "PRICING - Generics Avg Cost for TP", summary: "Average generic cost for the Fuze (TP) sites.", used: ["t_trans"] },
@@ -7070,7 +8169,7 @@ var HUB_ARCH_NODES = [
   { id: "g_bo", layer: "gi", label: "INV - Backorder Item Review", summary: "Items marked backordered, with recovery dates.", used: ["t_back", "t_backres", "t_forecast", "c_backorder", "c_recon"] },
   { id: "g_openpo", layer: "gi", label: "Open PO Lines", summary: "Every open PO line: ordered, received, order date and warehouse.", used: ["t_oos", "t_backres", "t_cycle", "c_backorder", "c_ooshist", "c_recon"] },
   { id: "g_cross", layer: "gi", label: "FORMULARY - Stock Item Cross Ref", summary: "Matches NDCs to inventory IDs for branded items.", used: ["t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
-  { id: "g_stock", layer: "gi", label: "IN-StockItem", summary: "Sales unit and base unit for every stock item.", used: ["t_cycle"] },
+  { id: "g_stock", layer: "gi", label: "IN-StockItem", summary: "Sales unit and base unit for every stock item.", used: ["t_cycle", "t_cycleold"] },
   { id: "g_hillsopen", layer: "gi", label: "PURCH - Open Hills and Pawtree", summary: "Open Hills and Pawtree POs.", used: ["t_pawtree"] },
   { id: "g_replen", layer: "gi", label: "PURCH - Replenishment Needs - Hills", summary: "What each Hills warehouse needs to reorder.", used: ["t_truck"] },
   { id: "g_whse", layer: "gi", label: "Stock Item Whse Replenish", summary: "Reorder point, safety stock and max by item and warehouse.", used: ["t_truck", "t_forecast"] },
@@ -7110,6 +8209,8 @@ var HUB_ARCH_BASE_EDGES = [
   // Vendor Inventory / Cycle Counting
   ["t_vendinv", "snowflake"], ["t_vendinv", "kv", { w: 1, note: "Refreshes the shared vendor inventory cache." }],
   ["t_cycle", "acumatica", { w: 1, note: "Creates an inventory adjustment ON HOLD (never released). Also reads on hand by location from the Inventory Summary page." }],
+  ["t_cycleold", "acumatica", { w: 1, note: "Creates an inventory adjustment ON HOLD (never released)." }],
+  ["t_cycleold", "snowflake"], ["t_cycleold", "kv", { note: "Reads the shared vendor inventory cache." }],
   ["t_cycle", "snowflake"], ["t_cycle", "kv", { note: "Reads the shared vendor inventory cache." }],
   // Trackers
   ["t_short", "google", { w: 1, note: "Creates a vendor Gmail draft (Clipper drafts include the Vendor Alt ID column)." }], ["t_short", "kv", { w: 1 }],
@@ -7220,7 +8321,7 @@ function HubArchitecture(props) {
       best.r = Math.max(30, best.r + 6);
       return best;
     }
-    function fitRadius(label, isTool) {
+    function fitRadius(label, isTool, forced) {
       var fs = isTool ? 12 : 11;
       ctx.font = "600 " + fs + "px -apple-system, system-ui, sans-serif";
       // wrap into up to 2 lines, balancing line length
@@ -7237,6 +8338,7 @@ function HubArchitecture(props) {
           if (diff < bestDiff) { bestDiff = diff; best = { lines: [l1, l2] }; }
         }
       }
+      if (forced) best = { lines: forced };
       var widest = 0;
       best.lines.forEach(function(l) { widest = Math.max(widest, ctx.measureText(l).width); });
       var textH = best.lines.length * fs * 1.15;
@@ -7247,7 +8349,7 @@ function HubArchitecture(props) {
     var prev = simRef.current && simRef.current.simById;   // keep bubbles where they are when inquiries are toggled
     var sim = nodes.map(function(n, i) {
       var isTool = n.layer === "tool", was = prev && prev[n.id];
-      var fit = n.layer === "gi" ? fitInquiry(n.label) : fitRadius(n.label, isTool);
+      var fit = n.layer === "gi" ? fitInquiry(n.label) : fitRadius(n.label, isTool, n.lines);
       return {
         id: n.id, layer: n.layer, base: fit.r, label: n.label,
         lines: fit.lines, fs: fit.fs,
@@ -12740,8 +13842,8 @@ export default function Hub() {
   );
 
   var isWH = page in WH;
-  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
-  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "Settings" : page === "forecasting" ? "Forecasting" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
+  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "cycle-count-old" ? "#94A3B8" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
+  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "cycle-count-old" ? "Cycle Counting Old" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "Settings" : page === "forecasting" ? "Forecasting" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
 
   function SideLink(p) {
     var active = page === p.id && !showLogin;
@@ -12834,7 +13936,7 @@ select.morph-select:hover{border-color:#C7CBD1}
             { key: "hills", label: "Hills Tools", items: [{ id: "hills-pawtree", label: "Hills & Pawtree", color: "#10B981" }, { id: "truckloader", label: "Hills Truckloader", color: "#D97706" }] },
             { key: "oos", label: "OOS", items: [{ id: "oos-tracker", label: "OOS Tracker", color: "#EF4444" }] },
             { key: "tracking", label: "Tracking", items: [{ id: "fuze-tracker", label: "Fuze Tracker", color: "#F59E0B" }, { id: "ggm-tracker", label: "GGM Tracker", color: "#8B5CF6" }, { id: "caretria-tracker", label: "Caretria Tracker", color: "#0D9488" }] },
-            { key: "inventory", label: "Inventory Tools", items: [{ id: "forecasting", label: "Forecasting", color: "#0EA5E9" }, { id: "short-dating", label: "Short-Dating", color: "#E879F9" }, { id: "backorder", label: "Backorders", color: "#F97316" }, { id: "backorder-resolver", label: "Backorder Resolver", color: "#14B8A6" }, { id: "discontinued", label: "Discontinued", color: "#DC2626" }, { id: "vendor-inventory", label: "Vendor Inventory", color: "#0891B2" }, { id: "cycle-count", label: "Cycle Counting", color: "#14B8A6" }, { id: "hills-master", label: "Hills Master", color: "#D97706" }] },
+            { key: "inventory", label: "Inventory Tools", items: [{ id: "forecasting", label: "Forecasting", color: "#0EA5E9" }, { id: "short-dating", label: "Short-Dating", color: "#E879F9" }, { id: "backorder", label: "Backorders", color: "#F97316" }, { id: "backorder-resolver", label: "Backorder Resolver", color: "#14B8A6" }, { id: "discontinued", label: "Discontinued", color: "#DC2626" }, { id: "vendor-inventory", label: "Vendor Inventory", color: "#0891B2" }, { id: "cycle-count", label: "Cycle Counting", color: "#14B8A6" }, { id: "cycle-count-old", label: "Cycle Counting Old", color: "#94A3B8" }, { id: "hills-master", label: "Hills Master", color: "#D97706" }] },
           ];
           return sections.map(function(sec, si) {
             var hasActive = sec.items.some(function(item) { return page === item.id && !showLogin; });
@@ -12869,6 +13971,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           {!showLogin && page === "backorder" && <TrackerTool toolKey="backorder" toolLabel="Backorder Tracker" toolColor="#F97316" demoData={BKO_DEMO} columns={bkoColumns} emailConfig={bkoEmail} skipVendors={BKO_SKIP} toast={showToast} ok={ok} lp={promptLogin} cred={cred} gmail={gmail} contacts={vendorContacts} />}
           {!showLogin && page === "po-import" && <POImportTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
           {!showLogin && page === "cycle-count" && <CycleCountTool key="cc-standard" toast={showToast} cred={cred} />}
+          {!showLogin && page === "cycle-count-old" && <CycleCountToolOld key="cc-old" toast={showToast} cred={cred} />}
           {!showLogin && page === "fuze-tracker" && <FuzeTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "ggm-tracker" && <GGMTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "caretria-tracker" && <GGMTracker toast={showToast} cred={cred} toolColor="#0D9488" kvPrefix="caretria-tracker-" whTabs={[{ id: "CT-FL", label: "Lakeland" }]} />}
