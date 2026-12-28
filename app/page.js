@@ -12247,6 +12247,17 @@ export default function Hub() {
     holder.innerHTML = svg;
     document.body.appendChild(holder);
     document.body.appendChild(clone);
+    // Copy scroll positions from the real page into the clone so a scrolled-down
+    // page lines up exactly (cloneNode resets every scroll container to the top).
+    try {
+      var realEls = root.querySelectorAll("*"), cloneEls = clone.querySelectorAll("*");
+      for (var si2 = 0; si2 < realEls.length && si2 < cloneEls.length; si2++) {
+        if (realEls[si2].scrollTop || realEls[si2].scrollLeft) {
+          cloneEls[si2].scrollTop = realEls[si2].scrollTop;
+          cloneEls[si2].scrollLeft = realEls[si2].scrollLeft;
+        }
+      }
+    } catch (err2) {}
     // flip the real page beneath the clone to the new theme
     updatePrefs("darkMode", toDark);
     // once the blob has fully eaten the clone, remove it
