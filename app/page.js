@@ -28,6 +28,8 @@ function THEME_VARS(dark) {
   return out;
 }
 
+// Play the tree-fall squash (anticipation + squash to 0 height) on the clicked
+// row, then run the real removal so the rows above/below snap together.
 function collapseThenRemove(e, fn) {
   try {
     var el = e && e.currentTarget;
@@ -38,10 +40,8 @@ function collapseThenRemove(e, fn) {
       row = row.parentElement;
     }
     if (!row || row === document.body) { fn(); return; }
-    var h = row.getBoundingClientRect().height;
-    row.style.maxHeight = h + "px";
-    row.classList.add("collapsing");
-    setTimeout(fn, 300);
+    row.classList.add("tree-fall");
+    setTimeout(fn, 520);
   } catch (err) { fn(); }
 }
 
@@ -2516,7 +2516,7 @@ function HillsMasterTool(props) {
                   <td style={Object.assign({}, td, { textAlign: "right" })}><input value={it.unitsPerPallet} onChange={function(e) { updateCell(idx, "unitsPerPallet", e.target.value); }} style={inpNum} /></td>
                   <td style={Object.assign({}, td, { textAlign: "right" })}><input value={it.palletWeight} onChange={function(e) { updateCell(idx, "palletWeight", e.target.value); }} style={inpNum} /></td>
                   <td style={Object.assign({}, td, { textAlign: "right", whiteSpace: "nowrap" })}>
-                    <button onClick={function() { if (window.confirm("Remove " + (it.id || "this row") + "?")) { removeRow(idx); setEditingIdx(null); } }} title="Delete row" style={{ border: "1px solid #FCA5A5", background: "var(--panel,#fff)", color: "#DC2626", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 5, marginRight: 6 }}>Delete</button>
+                    <button onClick={function(e) { if (window.confirm("Remove " + (it.id || "this row") + "?")) { collapseThenRemove(e, function() { removeRow(idx); setEditingIdx(null); }); } }} title="Delete row" style={{ border: "1px solid #FCA5A5", background: "var(--panel,#fff)", color: "#DC2626", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 5, marginRight: 6 }}>Delete</button>
                     <button onClick={function() { setEditingIdx(null); }} title="Done editing" style={{ border: "1px solid #059669", background: "#059669", color: "#fff", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 9px", borderRadius: 5 }}>Done</button>
                   </td>
                 </tr>;
@@ -8478,7 +8478,7 @@ function TruckloaderTool(props) {
                     <input type="number" min="0" value={a.pallets} onChange={function(e) { setAssignmentPallets(t.label, a.inventoryID, e.target.value); }} style={{ width: 54, padding: "4px 6px", textAlign: "right", border: "1px solid var(--border,#E5E7EB)", borderRadius: 6, fontSize: 13, fontFamily: "inherit" }} />
                   </td>
                   <td style={Object.assign({}, S.td, { textAlign: "right", fontWeight: 600 })}>{a.lbs ? a.lbs.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " lbs" : "—"}</td>
-                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function() { var id = a.inventoryID; var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); setConfirmRemove(null); } }); return; } setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
+                  <td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><button onClick={function(e) { var id = a.inventoryID; var doRemove = function() { setOrderItems(orderItems.filter(function(it) { return it.inventoryID !== id; })); var updated = truckGroups.map(function(tk) { if (tk.isError) return tk; var newAssign = tk.assignments.filter(function(x) { return x.inventoryID !== id; }); var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0); return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT }); }).filter(function(tk) { return tk.isError || tk.assignments.length > 0; }); setTruckGroups(updated); toast("Removed " + id); }; var srcItem = orderItems.find(function(it) { return it.inventoryID === id; }); if (srcItem && !srcItem.isFill) { setConfirmRemove({ id: id, action: function() { doRemove(); setConfirmRemove(null); } }); return; } collapseThenRemove(e, doRemove); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-faint,#D1D5DB)", fontSize: 14, padding: 2, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }} title="Remove from order">{"✕"}</button></td>
                 </tr>;
               })}</tbody>
             </table>
