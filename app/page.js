@@ -7294,7 +7294,7 @@ function HubArchitecture(props) {
               </div>}
           {/* Full clickable list — every bubble grouped by type */}
           <div style={{ marginTop: 14, border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, background: "var(--panel,#fff)", overflow: "hidden" }}>
-            <div style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-faint,#9CA3AF)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>All bubbles — click to view</div>
+            <div style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-faint,#9CA3AF)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>All bubbles</div>
             <div style={{ maxHeight: 420, overflowY: "auto" }}>
               {HUB_ARCH_ORDER.map(function(layer) {
                 var items = HUB_ARCH_NODES.filter(function(n) { return n.layer === layer; });
@@ -7303,7 +7303,7 @@ function HubArchitecture(props) {
                   <div style={{ padding: "7px 14px 4px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: HUB_ARCH_LC[layer].fill, display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 8, background: HUB_ARCH_LC[layer].fill, display: "inline-block" }} />{HUB_ARCH_LC[layer].label}</div>
                   {items.map(function(n) {
                     var isSel = sel === n.id;
-                    return <div key={n.id} onClick={function() { setSel(n.id); setExpanded(false); }} onMouseEnter={function() { setHover(n.id); }} onMouseLeave={function() { setHover(null); }} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 14px", fontSize: 12.5, cursor: "pointer", background: isSel ? HUB_ARCH_LC[n.layer].glow : "transparent", color: isSel ? "var(--text,#111827)" : "var(--text-2,#374151)", fontWeight: isSel ? 600 : 400, transition: "background 0.12s" }}><span style={{ width: 9, height: 9, borderRadius: 9, background: HUB_ARCH_LC[n.layer].fill, flexShrink: 0 }} />{n.label}</div>;
+                    return <div key={n.id} className="arch-list-row" onClick={function() { setSel(n.id); setExpanded(false); }} onMouseEnter={function() { setHover(n.id); }} onMouseLeave={function() { setHover(null); }} style={{ display: "flex", alignItems: "center", gap: 9, margin: "1px 8px", padding: "6px 8px", borderRadius: 7, fontSize: 12.5, cursor: "pointer", background: isSel ? HUB_ARCH_LC[n.layer].glow : "transparent", color: isSel ? "var(--text,#111827)" : "var(--text-2,#374151)", fontWeight: isSel ? 600 : 400 }}><span style={{ width: 9, height: 9, borderRadius: 9, background: HUB_ARCH_LC[n.layer].fill, flexShrink: 0 }} />{n.label}</div>;
                   })}
                 </div>;
               })}
@@ -12535,6 +12535,11 @@ input[type=checkbox].hub-native:active{transform:scale(0.85)}
    one tooth (45deg for an 8-tooth gear) */
 .settings-navitem:hover{background:rgba(255,255,255,0.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14);color:#cbd8f5!important}
 .settings-navitem:hover .settings-gear{transform:rotate(45deg)}
+/* arch "All bubbles" list rows: same square-grows hover as the Settings item but
+   a hair subtler (lighter ring + bg) so the hierarchy reads — settings matters
+   more than this list on a tab */
+.arch-list-row{transition:background 0.15s, box-shadow 0.15s}
+.arch-list-row:hover{background:var(--row-hover,rgba(99,102,241,0.06))!important;box-shadow:inset 0 0 0 1px var(--border,rgba(0,0,0,0.08))}
 /* dropdown morph: native selects + custom menus ease open */
 select.morph-select{appearance:none;-webkit-appearance:none;background:#F8F9FB url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 10px center;border:1px solid #E5E7EB;border-radius:9px;padding:9px 30px 9px 12px;font-size:13px;color:#374151;cursor:pointer;outline:none;transition:border-color 0.18s ease,box-shadow 0.18s ease}
 select.morph-select:hover{border-color:#C7CBD1}
