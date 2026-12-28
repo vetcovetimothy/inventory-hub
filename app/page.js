@@ -1321,8 +1321,26 @@ function WHT(props) {
           var k = (row.OrderNbr || "") + "::" + inv;
           return !removedKeys.has(k);
         });
-        setData(nextData);
-        try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {}
+        var commit = function() { setData(nextData); try { persist(nextData, emailSent, runBy, runTime, shipNotes); } catch (e) {} };
+        // Tree-fall squash: animate the removed rows out (anticipation + squash),
+        // then drop them from the data so the rest snap together.
+        var animated = false;
+        try {
+          if (typeof document !== "undefined") {
+            var rowsEls = document.querySelectorAll("tr[data-rowkey]");
+            var toFall = [];
+            rowsEls.forEach(function(tr) {
+              var rk = tr.getAttribute("data-rowkey"), po = tr.getAttribute("data-po");
+              if ((rk && removedKeys.has(rk)) || (po && deletedPOs.has(po))) toFall.push(tr);
+            });
+            if (toFall.length) {
+              toFall.forEach(function(tr) { tr.classList.add("tree-fall"); });
+              animated = true;
+              setTimeout(commit, 520);
+            }
+          }
+        } catch (e2) {}
+        if (!animated) commit();
       }
       var okParts = [];
       if (removedCount > 0) okParts.push("Removed " + removedCount + " line" + (removedCount > 1 ? "s" : ""));
@@ -1837,7 +1855,7 @@ function WHT(props) {
     </div>}
 
     {subPage === "data" && <div>
-      {flagCount > 0 && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "14px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}><IconAlert /><span style={{ fontSize: 13, color: "#DC2626", flex: 1 }}><strong>Flagged:</strong>{flags.s.length > 0 && " " + flags.s.length + " Short-Dating"}{flags.so.length > 0 && " " + flags.so.length + " Sell-Off"}</span>{flags.s.length > 0 && <button disabled={!ok || acuRemoveLoading} onClick={function() { var shortPairs = flags.s.map(function(idx) { var r = data[idx]; return { orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }; }); removeFromAcumatica(shortPairs); }} title={!ok ? "Acumatica credentials required" : "Remove all short-dating lines from their POs in Acumatica. POs must be On Hold."} style={Object.assign({}, S.btn(), { padding: "6px 12px", fontSize: 12, background: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", borderColor: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", opacity: (!ok || acuRemoveLoading) ? 0.7 : 1, cursor: (!ok || acuRemoveLoading) ? "not-allowed" : "pointer" })}>{acuRemoveLoading ? <><Spinner /> Removing...</> : "Remove All Short-Dating from POs"}</button>}</div>}
+      {flagCount > 0 && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "14px 20px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}><IconAlert /><span style={{ fontSize: 13, color: "#DC2626", flex: 1 }}><strong>Flagged:</strong>{flags.s.length > 0 && " " + flags.s.length + " Short-Dating"}{flags.so.length > 0 && " " + flags.so.length + " Sell-Off"}</span>{flags.s.length > 0 && <button disabled={!ok || acuRemoveLoading} onClick={function() { var shortPairs = flags.s.map(function(idx) { var r = data[idx]; return { orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }; }); removeFromAcumatica(shortPairs); }} title={!ok ? "Acumatica credentials required" : "Remove all short-dating lines from their POs in Acumatica. POs must be On Hold."} style={Object.assign({}, S.btn(), { padding: "6px 12px", fontSize: 12, background: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", borderColor: (!ok || acuRemoveLoading) ? "#9CA3AF" : "#DC2626", opacity: (!ok || acuRemoveLoading) ? 0.7 : 1, cursor: (!ok || acuRemoveLoading) ? "not-allowed" : "pointer" })}>{acuRemoveLoading ? <><Spinner /> Removing...</> : "Remove all short-dated SKUs"}</button>}</div>}
       {sdExemptEntries.length > 0 && <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
         <div onClick={function() { setShowExempt(!showExempt); }} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13, color: "#4F46E5", fontWeight: 600 }}><span>{showExempt ? "▾" : "▸"}</span><span>Short-dating exemptions {"·"} {isGGM ? "GoGoMeds" : "Fuze"} ({sdExemptEntries.length})</span></div>
         {showExempt && <div style={{ marginTop: 8 }}>{sdExemptEntries.map(function(it) { return <div key={it.invId} data-row="1" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, padding: "5px 0", borderTop: "1px solid rgba(99,102,241,0.12)" }}><span style={{ fontFamily: "monospace", minWidth: 90, color: "#4F46E5" }}>{it.invId}</span><span style={{ flex: 1, color: "var(--text-2,#374151)" }}>{it.desc || "—"}</span>{!it.onPO && <span style={{ fontSize: 10, color: "var(--text-faint,#9CA3AF)", fontStyle: "italic" }}>not on a current PO</span>}<button onClick={function(e) { collapseThenRemove(e, function() { toggleSdExempt(it.invId); }); }} title="Remove this exemption" style={{ background: "transparent", border: "1px solid #D1D5DB", color: "var(--text-muted,#6B7280)", borderRadius: 4, padding: "2px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Remove</button></div>; })}</div>}
@@ -1856,7 +1874,7 @@ function WHT(props) {
         <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 260px)" })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 12 }}>
           <thead><tr><th style={Object.assign({}, S.th, { width: 32 })}></th>{["InventoryID", "SKU", "Description", "Qty", "Vendor", "PO #"].concat(!isGGM ? ["Reorder", "Max", "Lead", "Min", "OnHand", "Avail"] : []).concat(["Price", "Total", "Flag"]).map(function(h) { var isSorted = poSort.col === h; return <th key={h} onClick={function() { setPoSort(isSorted ? { col: h, dir: poSort.dir === "asc" ? "desc" : "asc" } : { col: h, dir: h === "Qty" || h === "Price" || h === "Total" || h === "Avail" || h === "OnHand" || h === "Reorder" || h === "Max" || h === "Lead" || h === "Min" ? "desc" : "asc" }); }} style={Object.assign({}, S.th, { cursor: "pointer", userSelect: "none" })}>{h === "InventoryID" ? "Inv ID" : h}{isSorted ? (poSort.dir === "desc" ? " ▾" : " ▴") : ""}</th>; })}<th style={Object.assign({}, S.th, { width: 175 })}></th></tr></thead>
-          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "var(--text-2,#374151)"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; return <tr key={i} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "var(--text-muted,#6B7280)", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
+          <tbody>{filtered.map(function(r, i) { var f = getFlag(r); var isShortRaw = (r.MovementClass || "").toLowerCase().trim() === "short-dating"; var invId = String(r.InventoryID || "").trim(); var isExempt = isShortRaw && !!sdExempt[invId]; var bg = f === "short" ? "rgba(220,38,38,0.04)" : f === "selloff" ? "rgba(217,119,6,0.04)" : "transparent"; var tc = f === "short" ? "#DC2626" : f === "selloff" ? "#D97706" : "var(--text-2,#374151)"; var fmt = function(v) { var n = parseFloat(v); if (isNaN(n)) return v; return n % 1 === 0 ? String(Math.round(n)) : n.toFixed(2); }; var dismissKey = r.SKUNDC + ":" + r.OrderNbr; var isDone = dismissed[dismissKey]; var rowKey = (r.OrderNbr || "") + "::" + String(r.InventoryID || "").trim().toUpperCase(); return <tr key={i} data-rowkey={rowKey} data-po={r.OrderNbr || ""} style={{ background: bg, opacity: isDone ? 0.4 : 1, transition: "opacity 0.15s" }}><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}>{f ? <button onClick={function() { var u = Object.assign({}, dismissed); if (isDone) { delete u[dismissKey]; } else { u[dismissKey] = true; } setDismissed(u); }} style={{ width: 20, height: 20, borderRadius: 4, border: isDone ? "2px solid #059669" : "2px solid #D1D5DB", background: isDone ? "#059669" : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.15s", flexShrink: 0 }}>{isDone && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</button> : null}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 90, whiteSpace: "nowrap", fontFamily: "monospace", fontSize: 11 })}>{r.InventoryID || "—"}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 120, whiteSpace: "nowrap" })}>{r.SKUNDC}</td><td style={Object.assign({}, S.td, { color: tc, minWidth: 180, maxWidth: 350 })}><CopyCell text={r.Description} toast={toast} color={tc} accentColor={cfg.color} /></td><td style={Object.assign({}, S.td, { color: tc })}>{fmt(r.OrderQty)}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.VendorName}</td><td style={Object.assign({}, S.td, { color: tc })}>{r.OrderNbr}</td>{!isGGM && <><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.ReorderPoint)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MaxQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.LeadTime)}d</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.MinOrderQty)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>{fmt(r.OnHandQty)}</td><td style={Object.assign({}, S.td, { color: r.QtyAvailable < 0 ? "#DC2626" : tc, textAlign: "right" })}>{fmt(r.QtyAvailable)}</td></>}<td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.Price.toFixed(2)}</td><td style={Object.assign({}, S.td, { color: tc, textAlign: "right" })}>${r.TotalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td style={S.td}>{isExempt ? <span style={S.badge("exempt")}>Exempt</span> : f ? <span style={S.badge(f === "short" ? "danger" : "warning")}>{f === "short" ? "Short" : "Sell-Off"}</span> : "—"}</td><td style={Object.assign({}, S.td, { textAlign: "center", padding: "8px 4px" })}><div style={{ display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>{isShortRaw ? <button onClick={function() { toggleSdExempt(invId, { desc: r.Description, sku: r.SKUNDC }); }} title={isExempt ? ("Remove short-dating exemption for " + invId + " (" + (isGGM ? "GGM" : "Fuze") + ")") : ("Exempt " + invId + " from short-dating across all " + (isGGM ? "GGM" : "Fuze") + " warehouses")} style={{ background: isExempt ? "#6366F1" : "transparent", border: "1px solid " + (isExempt ? "#6366F1" : "var(--text-faint,#D1D5DB)"), color: isExempt ? "#FFFFFF" : "var(--text-muted,#6B7280)", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{isExempt ? "SD Exempt ✓" : "SD Exempt"}</button> : null}{f ? <button disabled={!ok || acuRemoveLoading || !r.InventoryID} onClick={function() { removeFromAcumatica([{ orderNbr: r.OrderNbr, inventoryID: String(r.InventoryID || "").trim(), skuNDC: r.SKUNDC }]); }} title={!ok ? "Acumatica credentials required" : !r.InventoryID ? "No Inventory ID for this line — try Re-fetch" : "Remove this line from " + r.OrderNbr + " in Acumatica (PO must be On Hold)"} style={{ background: "transparent", border: "1px solid " + ((!ok || acuRemoveLoading || !r.InventoryID) ? "var(--text-faint,#D1D5DB)" : "#DC2626"), color: (!ok || acuRemoveLoading || !r.InventoryID) ? "#9CA3AF" : "#DC2626", padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: (!ok || acuRemoveLoading || !r.InventoryID) ? "not-allowed" : "pointer" }}>Remove</button> : null}</div></td></tr>; })}</tbody>
         </table>
       </div></div> : <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-faint,#9CA3AF)" })}>Run fetch first.</div>}
     </div>}
@@ -6965,13 +6983,40 @@ function HubArchitecture(props) {
     var ctx = canvas.getContext("2d");
     var W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1);
 
-    // init sim nodes
+    // measure each label so the bubble is sized to FIT its words (every label
+    // sits inside its bubble; bigger labels get a slightly bigger bubble).
+    function fitRadius(label, isTool) {
+      var fs = isTool ? 12 : 11;
+      ctx.font = "600 " + fs + "px -apple-system, system-ui, sans-serif";
+      // wrap into up to 2 lines, balancing line length
+      var words = label.split(" ");
+      var best = { w: 0, lines: [label] };
+      if (words.length > 1) {
+        // try a 2-line split at each break point, pick the most balanced
+        var full = ctx.measureText(label).width;
+        var target = full / 2, bestDiff = 1e9;
+        for (var k = 1; k < words.length; k++) {
+          var l1 = words.slice(0, k).join(" "), l2 = words.slice(k).join(" ");
+          var w1 = ctx.measureText(l1).width, w2 = ctx.measureText(l2).width;
+          var diff = Math.abs(Math.max(w1, w2) - target);
+          if (diff < bestDiff) { bestDiff = diff; best = { lines: [l1, l2] }; }
+        }
+      }
+      var widest = 0;
+      best.lines.forEach(function(l) { widest = Math.max(widest, ctx.measureText(l).width); });
+      var textH = best.lines.length * fs * 1.15;
+      // radius that comfortably contains the text block, with padding
+      var r = Math.max(widest / 2, textH / 2) + (isTool ? 16 : 13);
+      return { r: Math.max(isTool ? 40 : 30, r), lines: best.lines, fs: fs };
+    }
     var sim = HUB_ARCH_NODES.map(function(n, i) {
       var isTool = n.layer === "tool";
+      var fit = fitRadius(n.label, isTool);
       return {
-        id: n.id, layer: n.layer, base: n.base, label: n.label,
+        id: n.id, layer: n.layer, base: fit.r, label: n.label,
+        lines: fit.lines, fs: fit.fs,
         x: 0, y: 0, vx: 0, vy: 0,
-        rNow: n.base, rTarget: n.base,
+        rNow: fit.r, rTarget: fit.r,
         phase: Math.random() * Math.PI * 2, isTool: isTool,
       };
     });
@@ -6993,7 +7038,7 @@ function HubArchitecture(props) {
       var tools = sim.filter(function(z) { return z.isTool; })
         .sort(function(a, b) { return b.base - a.base; });
       var innerCount = Math.min(6, tools.length);
-      var innerR = minWH * 0.135, outerR = minWH * 0.265;
+      var innerR = minWH * 0.155, outerR = minWH * 0.3;
       tools.forEach(function(s, i) {
         var onInner = i < innerCount;
         var grp = onInner ? tools.slice(0, innerCount) : tools.slice(innerCount);
@@ -7005,7 +7050,7 @@ function HubArchitecture(props) {
         s.ay = cy + Math.sin(ang) * r;
       });
       // supports: ring position by layer, angle spread within layer (further out now)
-      var layerRing = { store: 0.44, external: 0.46, auto: 0.47 };
+      var layerRing = { store: 0.47, external: 0.49, auto: 0.5 };
       var byLayer = {}; sim.forEach(function(s) { if (!s.isTool) { (byLayer[s.layer] = byLayer[s.layer] || []).push(s); } });
       // give each support layer an angular wedge so categories cluster around the ring
       var wedges = { external: [-1.2, 1.6], store: [2.3, 3.5], auto: [3.7, 5.3] };
@@ -7179,10 +7224,8 @@ function HubArchitecture(props) {
         ctx.lineWidth = hitQ ? 3 : (isF2 ? 2.5 : 0);
         if (ctx.lineWidth > 0) { ctx.strokeStyle = hitQ ? "#fff" : "rgba(255,255,255,0.85)"; ctx.globalAlpha = isDim2 ? 0.25 : 1; ctx.stroke(); }
         ctx.globalAlpha = 1;
-        // label (wrapped) inside for big tools, under for small
-        if (!isDim2 || isF2) {
-          drawLabel(ctx, nd, isDim2);
-        }
+        // label — always inside the bubble (bubble was sized to fit it)
+        drawLabel(ctx, nd, isDim2);
       }
       rafRef.current = requestAnimationFrame(step);
     }
@@ -7204,31 +7247,19 @@ function HubArchitecture(props) {
     return "rgb(" + r + "," + g + "," + b + ")";
   }
   function drawLabel(ctx, nd, dim) {
-    var isDarkTheme = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
-    // Base all layout decisions on the node's STATIC base radius (not the animating
-    // rNow) so labels don't flick between inside/outside as bubbles pulse.
-    var br = nd.base;
-    var fontSize = nd.isTool ? Math.max(10, Math.min(13, br * 0.28)) : 10;
+    // Every label sits INSIDE its bubble now — the bubble was sized to fit it.
+    // Use the precomputed wrapped lines + font size from init.
+    var lines = nd.lines || [nd.label];
+    var fontSize = nd.fs || (nd.isTool ? 12 : 11);
     ctx.font = "600 " + fontSize + "px -apple-system, system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    var words = nd.label.split(" "); var lines = []; var cur = "";
-    var maxW = nd.isTool ? br * 1.7 : 120;
-    for (var i = 0; i < words.length; i++) {
-      var test = cur ? cur + " " + words[i] : words[i];
-      if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = words[i]; } else cur = test;
-    }
-    if (cur) lines.push(cur);
-    if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = lines[2].replace(/.$/, "\u2026"); }
-    var inside = nd.isTool && br > 30;   // stable: decided by base radius
-    var startY = inside ? nd.y - (lines.length - 1) * fontSize * 0.6 : nd.y + nd.rNow + 11;
+    var startY = nd.y - (lines.length - 1) * fontSize * 0.575;
+    ctx.fillStyle = "rgba(255,255,255,0.97)";
+    ctx.globalAlpha = dim ? 0.55 : 1;
     for (var L = 0; L < lines.length; L++) {
-      var ly = startY + L * fontSize * 1.15;
-      if (inside) { ctx.fillStyle = "rgba(255,255,255,0.97)"; ctx.fillText(lines[L], nd.x, ly); }
-      else {
-        ctx.lineWidth = 3; ctx.strokeStyle = isDarkTheme ? "rgba(26,29,41,0.85)" : "rgba(255,255,255,0.85)"; ctx.strokeText(lines[L], nd.x, ly);
-        ctx.fillStyle = isDarkTheme ? (dim ? "#8B91A0" : "#D5D9E2") : (dim ? "#C7CDD6" : "#374151"); ctx.fillText(lines[L], nd.x, ly);
-      }
+      ctx.fillText(lines[L], nd.x, startY + L * fontSize * 1.15);
     }
+    ctx.globalAlpha = 1;
   }
 
   var selNode = sel ? nodeById[sel] : null;
@@ -12548,7 +12579,20 @@ select.morph-select:hover{border-color:#C7CBD1}
 /* delete / collapse: a removed row fades and collapses its own height before it
    leaves the DOM. Applied via the collapseThenRemove() helper. */
 .collapsing{overflow:hidden!important;animation:collapseOut 0.32s cubic-bezier(0.4,0,0.2,1) forwards;pointer-events:none}
-@keyframes collapseOut{0%{opacity:1;transform:translateX(0)}35%{opacity:0;transform:translateX(-10px)}100%{opacity:0;transform:translateX(-10px);max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}`}</style>
+@keyframes collapseOut{0%{opacity:1;transform:translateX(0)}35%{opacity:0;transform:translateX(-10px)}100%{opacity:0;transform:translateX(-10px);max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
+/* tree-fall squash: a removed chunk anticipates (tiny lift), then squashes its
+   own height to 0 so the rows above/below snap together — like a branch cut out
+   of the middle of a tree. The row's own cells collapse their vertical padding. */
+.tree-fall{transform-origin:center top;animation:treeFall 0.52s cubic-bezier(0.5,0,0.2,1) forwards;overflow:hidden}
+.tree-fall > td,.tree-fall > th{overflow:hidden}
+@keyframes treeFall{
+  0%{opacity:1;transform:translateY(0) scaleY(1)}
+  16%{opacity:1;transform:translateY(-3px) scaleY(1.04)}            /* anticipation: slight lift + stretch */
+  34%{opacity:0.85;transform:translateY(0) scaleY(1)}
+  100%{opacity:0;transform:translateY(0) scaleY(0);line-height:0;max-height:0;padding-top:0;padding-bottom:0;border-width:0;font-size:0}
+}
+.tree-fall > td{transition:none;animation:treeFallCell 0.52s cubic-bezier(0.5,0,0.2,1) forwards}
+@keyframes treeFallCell{0%{padding-top:14px;padding-bottom:14px}16%{padding-top:16px;padding-bottom:16px}100%{padding-top:0;padding-bottom:0;line-height:0;font-size:0;border-width:0}}`}</style>
 
       <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", display: "flex", flexDirection: "column", padding: sidebarHidden ? 0 : "20px 0", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease", position: "relative" }}>
         <div style={{ padding: "0 20px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
