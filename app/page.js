@@ -6863,9 +6863,9 @@ var HUB_ARCH_NODES = [
   { id: "edi", base: 20, layer: "external", label: "EDI / Make.com", summary: "Created POs are transmitted to vendors (TrueCommerce EDI) via a webhook; Make.com orchestrates.", how: "EDI_WEBHOOK_URL receives the PO payload from acumatica-process-pos; a Make.com scenario relays it to TrueCommerce EDI.", why: "Automates sending POs to vendors electronically.", gotcha: "" },
 
   // Automation
-  { id: "c_vendinv", base: 20, layer: "auto", label: "vendor-inventory-cache 3\u00d7/day", summary: "Rebuilds the vendor-inventory cache 3\u00d7 daily (02:25, 10:25, 22:25 UTC).", how: "Calls the refresh then writes the KV cache.", why: "Keeps the cache warm so tools load fast.", gotcha: "" },
-  { id: "c_backorder", base: 18, layer: "auto", label: "backorder-check 12:00", summary: "Posts the daily backorder status to Slack.", how: "Reads backorder data \u2192 formats \u2192 Slack webhook.", why: "Proactive team alert without opening the hub.", gotcha: "" },
-  { id: "c_ooshist", base: 18, layer: "auto", label: "oos-history 23:30", summary: "Appends the daily OOS snapshot to the history sheet.", how: "Reads OOS \u2192 appends a row to the Google Sheet.", why: "Builds OOS trend history over time.", gotcha: "" },
+  { id: "c_vendinv", base: 20, layer: "auto", label: "vendor-inventory-cache", summary: "Rebuilds the vendor-inventory cache 3\u00d7 daily (02:25, 10:25, 22:25 UTC).", how: "Calls the refresh then writes the KV cache.", why: "Keeps the cache warm so tools load fast.", gotcha: "" },
+  { id: "c_backorder", base: 18, layer: "auto", label: "backorder-check", summary: "Posts the daily backorder status to Slack.", how: "Reads backorder data \u2192 formats \u2192 Slack webhook.", why: "Proactive team alert without opening the hub.", gotcha: "" },
+  { id: "c_ooshist", base: 18, layer: "auto", label: "oos-history", summary: "Appends the daily OOS snapshot to the history sheet.", how: "Reads OOS \u2192 appends a row to the Google Sheet.", why: "Builds OOS trend history over time.", gotcha: "" },
   { id: "c_disc", base: 18, layer: "auto", label: "discontinued crons", summary: "Caches discontinued data daily plus a weekly Friday refresh.", how: "discontinued-cache (daily 10:00), discontinued-weekly (Fri 13:00).", why: "Keeps the Discontinued tool fast and current.", gotcha: "" },
   { id: "c_recon", base: 18, layer: "auto", label: "po-recon + eod-clear", summary: "Nightly PO reconciliation, end-of-day lock clear, cache prewarm.", how: "po-recon (04:00), po-eod-clear (08:00), prewarm-cache (11:00).", why: "Keeps PO data reconciled and clears stale locks.", gotcha: "" },
 ];
@@ -7031,6 +7031,14 @@ function HubArchitecture(props) {
     }
     resize();
     window.addEventListener("resize", resize);
+    // Also watch the container itself so hiding/showing the sidebar (which changes
+    // the canvas width without a window resize) recomputes the anchors + center.
+    var ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      var roRaf = null;
+      ro = new ResizeObserver(function() { if (roRaf) cancelAnimationFrame(roRaf); roRaf = requestAnimationFrame(resize); });
+      ro.observe(wrap);
+    }
 
     function onMove(e) {
       var rect = canvas.getBoundingClientRect();
@@ -7183,6 +7191,7 @@ function HubArchitecture(props) {
     return function() {
       cancelAnimationFrame(rafRef.current);
       window.removeEventListener("resize", resize);
+      if (ro) ro.disconnect();
       canvas.removeEventListener("mousemove", onMove);
       canvas.removeEventListener("mouseleave", onLeave);
       canvas.removeEventListener("click", onClick);
@@ -7196,18 +7205,21 @@ function HubArchitecture(props) {
   }
   function drawLabel(ctx, nd, dim) {
     var isDarkTheme = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
-    var fontSize = nd.isTool ? Math.max(10, Math.min(13, nd.rNow * 0.28)) : 10;
+    // Base all layout decisions on the node's STATIC base radius (not the animating
+    // rNow) so labels don't flick between inside/outside as bubbles pulse.
+    var br = nd.base;
+    var fontSize = nd.isTool ? Math.max(10, Math.min(13, br * 0.28)) : 10;
     ctx.font = "600 " + fontSize + "px -apple-system, system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     var words = nd.label.split(" "); var lines = []; var cur = "";
-    var maxW = nd.isTool ? nd.rNow * 1.7 : 120;
+    var maxW = nd.isTool ? br * 1.7 : 120;
     for (var i = 0; i < words.length; i++) {
       var test = cur ? cur + " " + words[i] : words[i];
       if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = words[i]; } else cur = test;
     }
     if (cur) lines.push(cur);
     if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = lines[2].replace(/.$/, "\u2026"); }
-    var inside = nd.isTool && nd.rNow > 30;
+    var inside = nd.isTool && br > 30;   // stable: decided by base radius
     var startY = inside ? nd.y - (lines.length - 1) * fontSize * 0.6 : nd.y + nd.rNow + 11;
     for (var L = 0; L < lines.length; L++) {
       var ly = startY + L * fontSize * 1.15;
@@ -7280,6 +7292,23 @@ function HubArchitecture(props) {
                   {selNode.gotcha && <div><div style={{ fontSize: 10, fontWeight: 700, color: "#D97706", marginBottom: 2 }}>GOTCHAS</div><div style={{ fontSize: 12, color: "var(--text-2,#4B5563)", lineHeight: 1.5 }}>{selNode.gotcha}</div></div>}
                 </div>}
               </div>}
+          {/* Full clickable list — every bubble grouped by type */}
+          <div style={{ marginTop: 14, border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, background: "var(--panel,#fff)", overflow: "hidden" }}>
+            <div style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-faint,#9CA3AF)", borderBottom: "1px solid var(--border-soft,#F3F4F6)" }}>All bubbles — click to view</div>
+            <div style={{ maxHeight: 420, overflowY: "auto" }}>
+              {HUB_ARCH_ORDER.map(function(layer) {
+                var items = HUB_ARCH_NODES.filter(function(n) { return n.layer === layer; });
+                if (!items.length) return null;
+                return <div key={layer}>
+                  <div style={{ padding: "7px 14px 4px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: HUB_ARCH_LC[layer].fill, display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 8, background: HUB_ARCH_LC[layer].fill, display: "inline-block" }} />{HUB_ARCH_LC[layer].label}</div>
+                  {items.map(function(n) {
+                    var isSel = sel === n.id;
+                    return <div key={n.id} onClick={function() { setSel(n.id); setExpanded(false); }} onMouseEnter={function() { setHover(n.id); }} onMouseLeave={function() { setHover(null); }} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 14px", fontSize: 12.5, cursor: "pointer", background: isSel ? HUB_ARCH_LC[n.layer].glow : "transparent", color: isSel ? "var(--text,#111827)" : "var(--text-2,#374151)", fontWeight: isSel ? 600 : 400, transition: "background 0.12s" }}><span style={{ width: 9, height: 9, borderRadius: 9, background: HUB_ARCH_LC[n.layer].fill, flexShrink: 0 }} />{n.label}</div>;
+                  })}
+                </div>;
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>
