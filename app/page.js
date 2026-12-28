@@ -2526,6 +2526,9 @@ function HillsMasterTool(props) {
   </div>;
 }
 
+// "Active" from Vendor Inventory: TRUE/FALSE live, Yes/No in the hub's CSV, blank = unknown.
+function ccIsInactive(r) { return /^(false|no|0)$/i.test(String((r && r["Active"]) || "").trim()); }
+
 function CycleCountTool(props) {
   var toast = props.toast;
   var cred = props.cred;
@@ -2542,7 +2545,7 @@ function CycleCountTool(props) {
       CycleCountTool._ccDayWiped = _ccToday;
       var _ccLast = sGet("cc-day");
       if (_ccLast && _ccLast !== _ccToday) {
-        sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
+        sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); sDel("cc-includes"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name"); sDel("cc-vendor-fetched");
       }
       sSet("cc-day", _ccToday);
     }
@@ -2586,6 +2589,12 @@ function CycleCountTool(props) {
   // Key approvals by Inventory ID + NDC so generic items that share an Inventory ID
   // but differ by NDC are tracked as separate check rows (checking one won't check both).
   function ccApprKey(r) { return String(r.inventoryId) + "|" + String(r.ndc || ""); }
+  // Include/hold choices for rows with a warning: { key: true|false }. Unset = default:
+  // inactive items are held out (their counts are stale), open-PO items stay in.
+  var _includes = useState(function() { return sGet("cc-includes") || {}; }), includes = _includes[0], setIncludes = _includes[1];
+  useEffect(function() { sSet("cc-includes", includes); }, [includes]);
+  function ccHasWarn(r) { return !!(r.inactive || r.openPos); }
+  function ccIncluded(r) { var v = includes[ccApprKey(r)]; return v === undefined ? !r.inactive : v; }
   // Clear everything the tool holds (same as the Clear button). Also used by the
   // daily auto-wipe so the tool starts empty each new day. Pass reloadVendor=true
   // (the Clear button does) to immediately re-pull Vendor Inventory from the cache
@@ -2595,8 +2604,8 @@ function CycleCountTool(props) {
   // force another rebuild on the next Generate; the cached data is still today's.
   // (The daily auto-wipe clears that stamp separately when the date rolls over.)
   function clearAll(reloadVendor) {
-    setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setVendorName("");
-    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name");
+    setNdcText(""); setVendorFile(null); setVendorRows(null); setCsvWarehouses([]); setCsvWhSelected(""); setCsvWhCounts({}); setWarehouse(""); setResults([]); setErrors([]); setSftpFile(null); setSftpRows(null); setApprovals({}); setIncludes({}); setVendorName("");
+    sDel("cc-ndc-text"); sDel("cc-warehouse"); sDel("cc-results"); sDel("cc-errors"); sDel("cc-approvals"); sDel("cc-includes"); idbDel("cc-vendor-rows"); sDel("cc-vendor-warehouses"); sDel("cc-vendor-wh-selected"); sDel("cc-vendor-wh-counts"); sDel("cc-vendor-name");
     if (reloadVendor) { fetchVendorInventory(); }
   }
   // Vendor Inventory rows are large, so they live in IndexedDB (localStorage's ~5MB cap
@@ -2712,6 +2721,7 @@ function CycleCountTool(props) {
           "Reported Qty": r.REPORTED_QUANTITY,
           "Stock Qty": r.STOCK_QUANTITY,
           "Package Size": r.PACKAGE_SIZE,
+          "Active": r.IS_ACTIVE == null ? "" : String(r.IS_ACTIVE),
         };
       }).filter(function(r) { return r.SKU; });
       if (!rows.length) return null;
@@ -2731,6 +2741,18 @@ function CycleCountTool(props) {
       // rebuild ("refresh") or a plain live read both count as fresh for the day.
       if (mode === "refresh" || mode === true || mode === "live") { var now = Date.now(); setVendorFetchedAt(now); sSet("cc-vendor-fetched", now); }
       return rows;
+    } catch (e) { return null; }
+  }
+
+  async function fetchOpenPoLines() {
+    if (!cred || !cred.username || !cred.password) return null;
+    try {
+      var resp = await fetch("/api/acumatica", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "open-po-lines", username: cred.username, password: cred.password }),
+      });
+      var json = await resp.json();
+      return resp.ok && json.data && json.data.length ? json.data : null;
     } catch (e) { return null; }
   }
 
@@ -2965,7 +2987,7 @@ function CycleCountTool(props) {
     if (isSftp && (!sftpRows || sftpRows.length === 0)) { toast("Upload the SFTP BOH Report CSV", "error"); return; }
     if (!warehouse.trim()) { toast("Enter a warehouse code for output", "error"); return; }
 
-    setLoading(true); setResults([]); setErrors([]); setApprovals({});
+    setLoading(true); setResults([]); setErrors([]); setApprovals({}); setIncludes({});
 
     // Vendor Inventory handling for the day:
     //   - Already rebuilt from Snowflake today → use what's in memory, or re-read
@@ -2977,7 +2999,8 @@ function CycleCountTool(props) {
     if (isToday) {
       // Refreshed already today — don't touch Snowflake. Load from cache only if
       // rows aren't currently in memory.
-      if (!effVendorRows || effVendorRows.length === 0) {
+      // Also re-read if the saved copy predates the Active column.
+      if (!effVendorRows || effVendorRows.length === 0 || (vendorName.indexOf("Snowflake") === 0 && !("Active" in effVendorRows[0]))) {
         toast("Loading Vendor Inventory from cache…");
         var vrc = await fetchVendorInventory();   // cached, no Snowflake
         if (vrc && vrc.length) { effVendorRows = vrc; }
@@ -3000,6 +3023,9 @@ function CycleCountTool(props) {
       if (fetched && fetched.length) { effStockRows = fetched; }
       else { toast("Couldn't fetch Stock Items from Acumatica — check your connection and try again.", "error"); setLoading(false); return; }
     }
+    // Open PO lines: used to warn about stock the pharmacy may have counted before we
+    // receive it. null = couldn't check, which is reported rather than hidden.
+    var openPoLines = await fetchOpenPoLines();
     try {
       // Parse NDCs from pasted text — extract NDCs with dashes, skip blanks
       var ndcLines = ndcText.split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0 && /\d/.test(l); });
@@ -3030,7 +3056,20 @@ function CycleCountTool(props) {
       var skuMap = {};
       filteredVendor.forEach(function(r) {
         var sku = (r.SKU || "").trim();
-        if (sku) skuMap[sku] = r;
+        // If an NDC is listed twice, don't let an inactive line replace an active one.
+        if (sku && !(skuMap[sku] && ccIsInactive(r) && !ccIsInactive(skuMap[sku]))) skuMap[sku] = r;
+      });
+
+      // Open POs for this warehouse, by Inventory ID → { PO: { left, received } }
+      var openPoMap = {};
+      (openPoLines || []).forEach(function(l) {
+        if (String(l.Warehouse || "").trim().toUpperCase() !== warehouse.trim().toUpperCase()) return;
+        var id = String(l.InventoryID || "").trim(), po = String(l.OrderNbr || "").trim();
+        var got = parseFloat(l.QtyOnReceipts) || 0, left = (parseFloat(l.OrderQty) || 0) - got;
+        if (!id || !po || left <= 0) return;
+        if (!openPoMap[id]) openPoMap[id] = {};
+        if (!openPoMap[id][po]) openPoMap[id][po] = { left: 0, received: 0 };
+        openPoMap[id][po].left += left; openPoMap[id][po].received += got;
       });
 
       // Build SFTP NDC → reported qty map (if SFTP mode)
@@ -3107,7 +3146,11 @@ function CycleCountTool(props) {
           return;
         }
 
+        // Only an INCREASE can double-count a PO we haven't received yet.
+        var pos = quantity > 0 ? openPoMap[invId] : null;
         output.push({
+          inactive: ccIsInactive(vendorRow),
+          openPos: pos ? Object.keys(pos).map(function(po) { return { po: po, left: pos[po].left, received: pos[po].received }; }) : null,
           inventoryId: invId,
           warehouse: wh,
           location: location,
@@ -3120,6 +3163,10 @@ function CycleCountTool(props) {
           pkgSize: pkgSize,
         });
       });
+
+      // Say so when a check couldn't run, so "no warning" is never mistaken for "checked".
+      if (!openPoLines) errs.push("Couldn't load open POs from Acumatica, so rows were NOT checked for stock still on an open PO");
+      if (output.length > 0 && !filteredVendor.some(function(r) { return String(r["Active"] || "").trim() !== ""; })) errs.push("Vendor Inventory has no active/inactive info for this warehouse, so rows were NOT checked for inactive items");
 
       // If TP-DOH file is loaded, enrich each result with Daily Run Rate.
       // Recipe (changed June 2026: divisor is now days in the current month, not Days on Hand):
@@ -3245,8 +3292,9 @@ function CycleCountTool(props) {
   //   - If DOH file loaded: include unflagged rows + flagged rows that have been approved
   function getUploadRows() {
     var hasDoh = dohRows && dohRows.length > 0;
-    if (!hasDoh) return results;
     return results.filter(function(r) {
+      if (!ccIncluded(r)) return false;
+      if (!hasDoh) return true;
       if (!r.isFlagged) return true;
       return !!approvals[ccApprKey(r)];
     });
@@ -3298,6 +3346,9 @@ function CycleCountTool(props) {
       totalQty: Math.round(totalQty * 100) / 100,
       adds: adds,
       removes: removes,
+      nInactive: rows.filter(function(r) { return r.inactive; }).length,
+      nOpenPo: rows.filter(function(r) { return r.openPos; }).length,
+      nHeld: results.filter(function(r) { return !ccIncluded(r); }).length,
     });
   }
 
@@ -3459,7 +3510,7 @@ function CycleCountTool(props) {
           {loading ? "Processing..." : "Generate Cycle Count"}
         </button>
         {results.length > 0 && <button onClick={openAdjustmentConfirm} title="Create the adjustment directly in Acumatica, on hold (not released) for your review" style={{ background: "#047857", color: "#FFFFFF", border: "none", padding: "10px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>→ Create adjustment in Acumatica</button>}
-        {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{dohRows && dohRows.length > 0 ? " (" + getUploadRows().length + ")" : ""}</button>}
+        {results.length > 0 && <button onClick={downloadCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC upload{getUploadRows().length !== results.length || (dohRows && dohRows.length > 0) ? " (" + getUploadRows().length + ")" : ""}</button>}
         {results.length > 0 && dohRows && dohRows.length > 0 && getCheckRows().length > 0 && <button onClick={downloadDrrCSV} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px" })}><IconDL /> CC check ({getCheckRows().length})</button>}
         {results.length > 0 && <span style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{results.length} items</span>}
         {(ndcText.trim() || vendorFile || results.length > 0) && <button onClick={function() { clearAll(true); }} style={Object.assign({}, S.btn("ghost"), { padding: "10px 16px", marginLeft: "auto" })}><IconTrash /> Clear</button>}
@@ -3512,14 +3563,23 @@ function CycleCountTool(props) {
         }
         setApprovals(u);
       }
+      var inactiveCount = results.filter(function(r) { return r.inactive; }).length;
+      var openPoCount = results.filter(function(r) { return r.openPos; }).length;
+      var hasWarn = inactiveCount > 0 || openPoCount > 0;
       return <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 300px)" })}>
         {hasDoh && flaggedCount > 0 && <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "rgba(220,38,38,0.04)", borderBottom: "1px solid rgba(220,38,38,0.15)", fontSize: 12, color: "var(--text-muted,#6B7280)" }}>
           <span style={{ color: "#DC2626", fontWeight: 600 }}>{"⚠"} {flaggedCount} flagged ({"|"}DoS{"|"} {">"} 14 days or unknown DRR)</span>
           <span style={{ color: "var(--text-faint,#9CA3AF)" }}>{"·"}</span>
           <span>Check to approve for CC upload; leave unchecked to route to CC check.</span>
         </div>}
+        {(inactiveCount > 0 || openPoCount > 0) && <div style={{ padding: "10px 14px", background: "rgba(217,119,6,0.06)", borderBottom: "1px solid rgba(217,119,6,0.2)", fontSize: 12, color: "var(--text-muted,#6B7280)", lineHeight: 1.6 }}>
+          {inactiveCount > 0 && <div><strong style={{ color: "#D97706" }}>{"⚠"} {inactiveCount} inactive in Pharmacy Admin</strong> {"·"} counts may be stale, so {inactiveCount === 1 ? "it is" : "they are"} left out of the adjustment unless you tick Include.</div>}
+          {openPoCount > 0 && <div><strong style={{ color: "#D97706" }}>{"⚠"} {openPoCount} with an open PO here</strong> {"·"} if the pharmacy already counted that stock, adjusting now and receiving later counts it twice. Untick Include to hold {openPoCount === 1 ? "it" : "one"} back.</div>}
+        </div>}
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
           <thead><tr>
+            {hasWarn && <th style={Object.assign({}, S.th, { width: 60, textAlign: "center" })}>Include</th>}
+            {hasWarn && <th style={S.th}>Warning</th>}
             {hasDoh && <th style={Object.assign({}, S.th, { width: 60, textAlign: "center" })}>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
                 <span>Approve</span>
@@ -3544,7 +3604,13 @@ function CycleCountTool(props) {
             var borderBottom = isLastNeedsCheck ? "2px solid rgba(220,38,38,0.2)" : undefined;
             var dosDisplay = r.daysOfSupply == null ? "—" : (r.daysOfSupply > 0 ? "+" : "") + r.daysOfSupply.toFixed(1);
             var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "var(--text-2,#374151)");
-            return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft }}>
+            var warned = ccHasWarn(r), included = ccIncluded(r);
+            return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft, opacity: included ? 1 : 0.55 }}>
+              {hasWarn && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{warned ? <input type="checkbox" className="hub-native" checked={included} title={included ? "Untick to leave this row out" : "Tick to include this row anyway"} onChange={function() { var u = Object.assign({}, includes); u[ccApprKey(r)] = !included; setIncludes(u); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
+              {hasWarn && <td style={Object.assign({}, S.td, { fontSize: 12, color: "var(--warn-text,#B45309)", minWidth: 150 })}>
+                {r.inactive && <div style={{ fontWeight: 600 }}>Inactive</div>}
+                {r.openPos && r.openPos.map(function(p) { return <div key={p.po}><strong>{p.po}</strong>: {p.left} not received{p.received > 0 ? " (" + p.received + " received)" : ""}</div>; })}
+              </td>}
               {hasDoh && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{r.isFlagged ? <input type="checkbox" className="hub-native" checked={approved} onChange={function() { toggleApproval(ccApprKey(r)); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
               <td style={Object.assign({}, S.td, { color: r.inventoryId.startsWith("GEN-") ? "#059669" : r.inventoryId.startsWith("UNV-") ? "#2563EB" : "var(--text-2,#374151)" })}>{r.inventoryId}</td>
               <td style={S.td}>{r.warehouse}</td>
@@ -3573,6 +3639,11 @@ function CycleCountTool(props) {
           <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Net qty change</span><span style={{ fontWeight: 600, color: adjConfirm.totalQty < 0 ? "#DC2626" : "#059669" }}>{adjConfirm.totalQty > 0 ? "+" : ""}{adjConfirm.totalQty}</span></div>
           <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span style={{ color: "var(--text-muted,#6B7280)" }}>Status on create</span><span style={{ fontWeight: 600, color: "#D97706" }}>On Hold (not released)</span></div>
         </div>
+        {(adjConfirm.nInactive > 0 || adjConfirm.nOpenPo > 0 || adjConfirm.nHeld > 0) && <div style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--warn-text,#B45309)", marginBottom: 14, lineHeight: 1.6 }}>
+          {adjConfirm.nInactive > 0 && <div>{"⚠"} Includes {adjConfirm.nInactive} inactive {adjConfirm.nInactive === 1 ? "item" : "items"}. Counts may be stale.</div>}
+          {adjConfirm.nOpenPo > 0 && <div>{"⚠"} Includes {adjConfirm.nOpenPo} {adjConfirm.nOpenPo === 1 ? "item" : "items"} with an open PO at this warehouse. Check for double-counting.</div>}
+          {adjConfirm.nHeld > 0 && <div>{adjConfirm.nHeld} warned {adjConfirm.nHeld === 1 ? "row is" : "rows are"} left out.</div>}
+        </div>}
         {adjConfirm.warehouses && adjConfirm.warehouses.length > 1 && <div style={{ background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--err-text,#B91C1C)", marginBottom: 14 }}>{"⚠"} These rows span {adjConfirm.warehouses.length} warehouses ({adjConfirm.warehouses.join(", ")}). An adjustment is single-warehouse — all lines will post under <strong>{adjConfirm.warehouse}</strong>. Fix the data if that's wrong.</div>}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
           <button onClick={function() { if (!adjSubmitting) setAdjConfirm(null); }} disabled={adjSubmitting} style={{ background: "transparent", color: "var(--text-muted,#6B7280)", border: "1px solid var(--border,#E5E7EB)", padding: "9px 16px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: adjSubmitting ? "not-allowed" : "pointer" }}>Cancel</button>
