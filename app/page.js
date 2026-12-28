@@ -2756,6 +2756,18 @@ function CycleCountTool(props) {
     } catch (e) { return null; }
   }
 
+  // On hand by location from Acumatica's Inventory Summary page (read-only).
+  async function fetchOnHand(ids, wh) {
+    try {
+      var resp = await fetch("/api/acumatica-inventory-summary", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: cred.username, password: cred.password, warehouse: wh, inventoryIds: ids }),
+      });
+      var json = await resp.json();
+      return { items: json.items || {}, failed: json.items ? (json.failed || []) : ids.map(function(id) { return { id: id, error: json.error }; }) };
+    } catch (e) { return { items: {}, failed: ids.map(function(id) { return { id: id, error: String(e) }; }) }; }
+  }
+
   async function fetchStockItems() {
     if (!cred || !cred.username || !cred.password) return null;
     try {
@@ -3110,15 +3122,32 @@ function CycleCountTool(props) {
         var id = String(skuMap[sku]["Manufacturer Number"] || "").trim();
         if (id) (byItem[id] = byItem[id] || []).push(sku);
       });
+      // Look up Acumatica's on hand for pasted items that are off, or have both on and off NDCs.
+      var lookup = {};
+      ndcs.forEach(function(ndc) {
+        var row = skuMap[ndc.replace(/-/g, "")], id = row ? String(row["Manufacturer Number"] || "").trim() : "";
+        if (id && byItem[id].some(function(sku) { return ccIsInactive(skuMap[sku]); })) lookup[id] = 1;
+      });
+      var onHand = {}, onHandFailed = [];
+      if (Object.keys(lookup).length > 0) {
+        toast("Checking Acumatica on hand for " + Object.keys(lookup).length + " item" + (Object.keys(lookup).length > 1 ? "s" : "") + "…");
+        var oh = await fetchOnHand(Object.keys(lookup), warehouse.trim());
+        onHand = oh.items; onHandFailed = oh.failed;
+      }
       Object.keys(byItem).forEach(function(id) {
         var lines = byItem[id].map(function(sku) {
           return { sku: sku, off: ccIsInactive(skuMap[sku]), reported: ccReported(sku, skuMap[sku]), stock: parseFloat(skuMap[sku]["Stock Qty"]) || 0 };
         });
-        var offWithStock = lines.some(function(l) { return l.off && (l.reported > 0 || l.stock !== 0); });
-        if (!offWithStock || !lines.some(function(l) { return !l.off; })) return;
-        var used = lines.filter(function(l) { return l.reported !== 0 || l.stock !== 0; });
+        if (!lines.some(function(l) { return l.off; }) || !lines.some(function(l) { return !l.off; })) return;
+        // What Acumatica holds per NDC (generics use the NDC as the location). This also
+        // catches an off NDC that Pharmacy Admin shows as all zeros.
+        var acu = onHand[id] || null;
+        lines.forEach(function(l) { l.acu = acu && acu[l.sku] !== undefined ? acu[l.sku] : null; });
+        var offWithStock = lines.some(function(l) { return l.off && (l.reported > 0 || l.stock !== 0 || l.acu); });
+        if (!offWithStock) return;
+        var used = lines.filter(function(l) { return l.reported !== 0 || l.stock !== 0 || l.acu; });
         var sum = function(k) { return Math.round(used.reduce(function(t, l) { return t + l[k]; }, 0) * 10) / 10; };
-        sharedMap[id] = { lines: used, reported: sum("reported"), stock: sum("stock") };
+        sharedMap[id] = { lines: used, reported: sum("reported"), stock: sum("stock"), acu: acu ? Math.round(Object.keys(acu).reduce(function(t, k) { return t + acu[k]; }, 0) * 100) / 100 : null };
       });
 
       // Build Inventory ID → Sales Unit + Base Unit maps from cached stock items
@@ -3172,6 +3201,8 @@ function CycleCountTool(props) {
         output.push({
           inactive: ccIsInactive(vendorRow),
           shared: sharedMap[invId] || null,
+          acuOnHand: onHand[invId] ? (onHand[invId][location] || 0) : null,
+          baseUnit: baseUnitMap[invId] || "",
           openPos: pos ? Object.keys(pos).map(function(po) { return { po: po, left: pos[po].left, received: pos[po].received }; }) : null,
           inventoryId: invId,
           warehouse: wh,
@@ -3186,6 +3217,7 @@ function CycleCountTool(props) {
         });
       });
 
+      if (onHandFailed.length > 0) errs.push("Couldn't read Acumatica on hand for " + onHandFailed.map(function(f) { return f.id; }).join(", ") + (onHandFailed[0].error ? " (" + String(onHandFailed[0].error).slice(0, 160) + ")" : ""));
       // Say so when a check couldn't run, so "no warning" is never mistaken for "checked".
       if (!openPoLines) errs.push("Couldn't load open POs from Acumatica, so rows were NOT checked for stock still on an open PO");
       if (output.length > 0 && !filteredVendor.some(function(r) { return String(r["Active"] || "").trim() !== ""; })) errs.push("Vendor Inventory has no active/inactive info for this warehouse, so rows were NOT checked for inactive items");
@@ -3631,13 +3663,18 @@ function CycleCountTool(props) {
             var dosDisplay = r.daysOfSupply == null ? "—" : (r.daysOfSupply > 0 ? "+" : "") + r.daysOfSupply.toFixed(1);
             var dosColor = r.daysOfSupply == null ? "#DC2626" : (Math.abs(r.daysOfSupply) > 14 ? "#DC2626" : "var(--text-2,#374151)");
             var warned = ccHasWarn(r), included = ccIncluded(r);
-            return <tr key={i} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft, opacity: included ? 1 : 0.55 }}>
+            return <tr key={i} className={included ? undefined : "cc-held"} style={{ background: rowBg, borderBottom: borderBottom, borderLeft: borderLeft }}>
               {hasWarn && <td style={Object.assign({}, S.td, { textAlign: "center" })}>{warned ? <input type="checkbox" className="hub-native" checked={included} title={included ? "Untick to leave this row out" : "Tick to include this row anyway"} onChange={function() { var u = Object.assign({}, includes); (r.shared ? results.filter(function(x) { return x.shared && x.inventoryId === r.inventoryId; }) : [r]).forEach(function(x) { u[ccApprKey(x)] = !included; }); setIncludes(u); }} style={{ cursor: "pointer", width: 16, height: 16 }} /> : <span style={{ color: "var(--text-faint,#D1D5DB)" }}>{"—"}</span>}</td>}
-              {hasWarn && <td style={Object.assign({}, S.td, { fontSize: 12, color: "var(--warn-text,#B45309)", minWidth: 150 })}>
+              {hasWarn && <td style={Object.assign({}, S.td, { fontSize: 12, color: "var(--warn-text,#B45309)", minWidth: 260 })}>
                 {r.inactive && <div style={{ fontWeight: 600 }}>Inactive</div>}
-                {r.shared && <div title={r.shared.lines.map(function(l) { return l.sku + (l.off ? " (off)" : "") + ": reported " + l.reported + ", stock " + l.stock; }).join("\n")} style={{ cursor: "help" }}>
-                  <strong>Shared stock</strong>: {r.shared.reported.toLocaleString()} reported vs {r.shared.stock.toLocaleString()} in stock across {r.shared.lines.length} NDCs
-                  {r.shared.lines.filter(function(l) { return !results.some(function(x) { return x.ndcClean === l.sku; }); }).map(function(l) { return <div key={l.sku}>Not in your list: {l.sku}{l.off ? " (off)" : ""}</div>; })}
+                {!r.shared && r.inactive && r.acuOnHand !== null && r.acuOnHand !== undefined && <div>Acumatica on hand: {r.acuOnHand.toLocaleString()} {r.baseUnit}</div>}
+                {r.shared && <div>
+                  <strong>Shared stock, item total</strong>
+                  <div>Pharmacy reports {r.shared.reported.toLocaleString()} {"·"} Pharmacy Admin {r.shared.stock.toLocaleString()}{r.shared.acu !== null ? <> {"·"} <strong>Acumatica {r.shared.acu.toLocaleString()} {r.baseUnit}</strong></> : ""}</div>
+                  {r.shared.lines.map(function(l) {
+                    var listed = results.some(function(x) { return x.ndcClean === l.sku; });
+                    return <div key={l.sku} style={{ fontWeight: l.sku === r.ndcClean ? 600 : 400 }}>{l.sku}{l.off ? " (off)" : ""}{l.acu !== null ? ": " + l.acu.toLocaleString() + " in Acumatica" : ""}{listed ? "" : ", not in your list"}</div>;
+                  })}
                 </div>}
                 {r.openPos && r.openPos.map(function(p) { return <div key={p.po}><strong>{p.po}</strong>: {p.left} not received{p.received > 0 ? " (" + p.received + " received)" : ""}</div>; })}
               </td>}
@@ -7036,7 +7073,7 @@ var HUB_ARCH_BASE_EDGES = [
   ["t_trans", "t_potools", { w: 1, note: "Marks a PO done on its warehouse tab after a test PO is deleted." }],
   // Vendor Inventory / Cycle Counting
   ["t_vendinv", "snowflake"], ["t_vendinv", "kv", { w: 1, note: "Refreshes the shared vendor inventory cache." }],
-  ["t_cycle", "acumatica", { w: 1, note: "Creates an inventory adjustment ON HOLD (never released)." }],
+  ["t_cycle", "acumatica", { w: 1, note: "Creates an inventory adjustment ON HOLD (never released). Also reads on hand by location from the Inventory Summary page." }],
   ["t_cycle", "snowflake"], ["t_cycle", "kv", { note: "Reads the shared vendor inventory cache." }],
   // Trackers
   ["t_short", "google", { w: 1, note: "Creates a vendor Gmail draft (Clipper drafts include the Vendor Alt ID column)." }], ["t_short", "kv", { w: 1 }],
@@ -12715,6 +12752,8 @@ html[data-theme="dark"] .app-main input::placeholder{color:#6B7280}
    only overriding the near-black greys. */
 html[data-theme="dark"] .app-main .copycell{background:#2B3142 !important;border-color:#394155 !important}
 html[data-theme="dark"] .app-main .copycell > span:first-child{color:#D5D9E2 !important}
+/* cycle count rows left out: fade the numbers, not the checkbox or the warning */
+.cc-held > td:nth-child(n+3){opacity:0.45}
 /* theme wipe: both pictures stay solid, only the blob edge moves */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-old(root){z-index:1}
