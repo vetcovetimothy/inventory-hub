@@ -12185,25 +12185,26 @@ export default function Hub() {
     var toDark = next;
     var ox = e && e.clientX != null ? e.clientX : window.innerWidth - 60;
     var oy = e && e.clientY != null ? e.clientY : 60;
-    var newBase = toDark ? "#1A1D29" : "#F4F6FA";   // the theme we're moving to
+    var oldBase = toDark ? "#F4F6FA" : "#1A1D29";   // the theme we're leaving
     var reach = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 80;
     var DUR = 1.4;               // slow spread
-    // Keep the page on the OLD theme while a TRANSLUCENT wash of the new base color
-    // spreads over it in a chunky paint-splatter shape — so the page keeps its
-    // elements the whole time (you see them through the wash). Flip the real theme
-    // only once the wash has covered the screen, then fade the wash out, so it
-    // reads like paint being washed over the page rather than a blank wipe.
+    // Flip the real theme to NEW right away, then cover the whole screen with a
+    // SOLID (full-color) block of the OLD base color and grow a chunky blob HOLE
+    // in it. The already-new-themed page shows through the growing hole, so the
+    // screen radiates from old color to the full new theme with a hard paint edge.
+    updatePrefs("darkMode", toDark);
     var fid = "blobmask" + Date.now();
     var ov = document.createElement("div");
-    ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;opacity:0.7;background:" + newBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
-    // mask: black rect hides the wash everywhere; the growing white blob shows it
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none;background:" + oldBase + ";-webkit-mask:url(#" + fid + ");mask:url(#" + fid + ")";
+    // mask: white rect shows the old-color cover everywhere; the growing black
+    // blob punches a hole so the new theme is revealed through it
     var seed = (Math.random() * 100) | 0;
     var svg = "<svg width='100%' height='100%' style='position:absolute;inset:0' preserveAspectRatio='none'><defs>" +
       // very low frequency = big chunky lobes; heavy displacement = thick gooey paint edge
       "<filter id='" + fid + "f' x='-50%' y='-50%' width='200%' height='200%'><feTurbulence type='fractalNoise' baseFrequency='0.0022 0.0032' numOctaves='2' seed='" + seed + "' result='n'/>" +
       "<feDisplacementMap in='SourceGraphic' in2='n' scale='220' xChannelSelector='R' yChannelSelector='G'/></filter>" +
-      "<mask id='" + fid + "'><rect width='100%' height='100%' fill='black'/>" +
-      "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='white' filter='url(#" + fid + "f)'>" +
+      "<mask id='" + fid + "'><rect width='100%' height='100%' fill='white'/>" +
+      "<circle cx='" + ox + "' cy='" + oy + "' r='0' fill='black' filter='url(#" + fid + "f)'>" +
       "<animate attributeName='r' from='0' to='" + reach + "' dur='" + DUR.toFixed(2) + "s' begin='0s' fill='freeze' calcMode='spline' keySplines='0.3 0 0.35 1' keyTimes='0;1'/>" +
       "</circle></mask></defs></svg>";
     var holder = document.createElement("div");
@@ -12211,10 +12212,8 @@ export default function Hub() {
     holder.innerHTML = svg;
     document.body.appendChild(holder);
     document.body.appendChild(ov);
-    // flip the real theme once the wash has (mostly) covered the screen
-    setTimeout(function() { updatePrefs("darkMode", toDark); }, DUR * 1000 * 0.92);
-    // then fade the wash away to reveal the fully new-themed page
-    setTimeout(function() { ov.style.transition = "opacity 0.45s ease"; ov.style.opacity = "0"; setTimeout(function() { ov.remove(); holder.remove(); }, 480); }, DUR * 1000 + 60);
+    // the hole fully covers the screen by DUR; remove the (now gone) cover
+    setTimeout(function() { ov.remove(); holder.remove(); }, DUR * 1000 + 120);
   }
   var _sdExempt = useState({ fuze: {}, ggm: {} }), sdExempt = _sdExempt[0], setSdExempt = _sdExempt[1];
   function toggleSection(key) { var u = Object.assign({}, sideCollapsed); u[key] = !u[key]; setSideCollapsed(u); sSet("sidebar-collapsed", u); }
