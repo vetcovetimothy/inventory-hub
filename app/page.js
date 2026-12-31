@@ -10552,7 +10552,6 @@ function OpenPosTool(props) {
   function noteFor(r) {
     if (r.trackerReceived) return <span style={Object.assign({ whiteSpace: "nowrap" }, S.badge("warning"))} title="The receiving tracker says this was received, but Acumatica still shows it open.">Received on tracker</span>;
     if (r.landed) return <span style={Object.assign({ whiteSpace: "nowrap" }, S.badge("blue"))}>Landed onsite</span>;
-    if (r.received > 0) return <span style={Object.assign({ whiteSpace: "nowrap" }, S.badge("purple"))}>Partly received</span>;
     return null;
   }
   function exportXlsx() {
@@ -10564,27 +10563,24 @@ function OpenPosTool(props) {
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Open PO Lines");
     XLSX.writeFile(wb, "Open PO Lines " + localISO() + ".xlsx");
   }
-  var COLS = [["po", "PO #"], ["ref", "Vendor Ref"], ["wh", "Warehouse"], ["id", "Item"], ["description", "Description"], ["vendor", "Vendor"], ["ordered", "Ordered", 1], ["received", "Received", 1], ["open", "Open", 1], ["orderMs", "Order Date"], ["etaMs", "ETA"], [null, ""]];
+  var COLS = [["po", "PO # / Vendor Ref"], ["wh", "Warehouse"], ["description", "Item"], ["vendor", "Vendor"], ["open", "Still open", 1], ["orderMs", "Order Date"], ["etaMs", "ETA"]];
   function head(c, i) {
     var on = c[0] && sort.col === c[0];
     return <th key={i} onClick={c[0] ? function() { setSort({ col: c[0], dir: on && sort.dir === "asc" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, { cursor: c[0] ? "pointer" : "default", textAlign: c[2] ? "right" : "left", whiteSpace: "nowrap", padding: "10px 12px" })}>{c[1]}{on ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</th>;
   }
   var td = Object.assign({}, S.td, { padding: "min(10px,var(--row-y,99px)) 12px", fontSize: 12.5, verticalAlign: "top" });
   var mono = Object.assign({}, td, { fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap" }), right = Object.assign({}, td, { textAlign: "right", fontVariantNumeric: "tabular-nums" });
+  var sub = { fontSize: 11, color: "var(--text-muted,#6B7280)", marginTop: 2, fontWeight: 400, overflowWrap: "anywhere" };
+  function dateCell(r) { return <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{day(r.orderDate)}{r.age != null ? <div style={sub}>{r.age === 0 ? "today" : r.age + (r.age === 1 ? " day ago" : " days ago")}</div> : null}</td>; }
   function lineRow(r, i, inside) {
     return <tr key={r.po + r.id + i} style={inside ? { background: "var(--panel-2,#F9FAFB)" } : undefined}>
-      <td style={Object.assign({}, mono, { fontWeight: 600, color: "var(--text,#1F2937)" })}>{inside ? "" : r.po}</td>
-      <td style={mono}>{inside ? "" : r.ref || "—"}</td>
+      <td style={Object.assign({}, mono, { fontWeight: 600, color: "var(--text,#1F2937)" })}>{inside ? "" : <>{r.po}{r.ref ? <div style={sub}>{r.ref}</div> : null}</>}</td>
       <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{inside ? "" : openPoWhName(r.wh)}</td>
-      <td style={mono}>{r.id}</td>
-      <td style={Object.assign({}, td, { minWidth: 220 })}>{r.description}{r.tracking ? <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 2, wordBreak: "break-all" }}>Tracking: {r.tracking}</div> : null}</td>
-      <td style={td}>{inside ? "" : r.vendor}</td>
-      <td style={right}>{qty(r.ordered)}</td>
-      <td style={right}>{r.received ? qty(r.received) : "—"}</td>
-      <td style={Object.assign({}, right, { fontWeight: 700, color: "var(--text,#1F2937)" })}>{qty(r.open)}</td>
-      <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{day(r.orderDate)}{r.age != null ? <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}> · {r.age}d</span> : null}</td>
-      <td style={td}>{etaCell(r)}</td>
-      <td style={td}>{noteFor(r)}</td>
+      <td style={Object.assign({}, td, { minWidth: 220, color: "var(--text,#1F2937)" })}>{r.description || r.id}<div style={Object.assign({}, sub, { fontFamily: "monospace" })}>{r.id}</div></td>
+      <td style={Object.assign({}, td, { minWidth: 120 })}>{inside ? "" : r.vendor}</td>
+      <td style={Object.assign({}, right, { fontWeight: 700, color: "var(--text,#1F2937)", whiteSpace: "nowrap" })}>{qty(r.open)}{r.received ? <div style={sub}>{qty(r.received)} of {qty(r.ordered)} received</div> : null}</td>
+      {dateCell(r)}
+      <td style={td}>{etaCell(r)}{r.tracking ? <div style={Object.assign({}, sub, { maxWidth: 190 })}>Tracking {r.tracking}</div> : null}{noteFor(r) ? <div style={{ marginTop: 4 }}>{noteFor(r)}</div> : null}</td>
     </tr>;
   }
   var CARDS = [["all", "Open lines", base.length, poCount + " PO" + (poCount === 1 ? "" : "s"), "blue", "#2563EB"], ["late", "Past ETA", count("late"), "should have arrived", "red", "#DC2626"], ["noeta", "No ETA", count("noeta"), "nothing on the tracker", "amber", "#D97706"], ["partial", "Partly received", count("partial"), "some still to come", "purple", "#7C3AED"]];
@@ -10615,14 +10611,14 @@ function OpenPosTool(props) {
       : <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 330px)", minHeight: 260 })}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
           {view === "pos"
-            ? <><thead><tr>{["PO #", "Vendor Ref", "Warehouse", "Lines", "", "Vendor", "", "", "Open", "Order Date", "First ETA", ""].map(function(h, i) { return <th key={i} style={Object.assign({}, S.th, { padding: "10px 12px", whiteSpace: "nowrap", textAlign: i === 8 ? "right" : "left" })}>{h}</th>; })}</tr></thead>
+            ? <><thead><tr>{["PO # / Vendor Ref", "Warehouse", "Lines", "Vendor", "Still open", "Order Date", "First ETA"].map(function(h, i) { return <th key={i} style={Object.assign({}, S.th, { padding: "10px 12px", whiteSpace: "nowrap", textAlign: i === 4 ? "right" : "left" })}>{h}</th>; })}</tr></thead>
               <tbody>{groups.slice(0, max).map(function(g) {
                 var on = !!openPo[g.po], flip = function() { setOpenPo(function(p) { var u = Object.assign({}, p); if (u[g.po]) delete u[g.po]; else u[g.po] = true; return u; }); };
                 return [<tr key={g.po} onClick={flip} style={{ cursor: "pointer" }}>
-                  <td style={Object.assign({}, mono, { fontWeight: 600, color: "var(--text,#1F2937)" })}><button aria-expanded={on} aria-label={(on ? "Hide" : "Show") + " lines for " + g.po} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted,#6B7280)", marginRight: 6, fontSize: 11 }}>{on ? "▾" : "▸"}</button>{g.po}</td>
-                  <td style={mono}>{g.ref || "—"}</td><td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{openPoWhName(g.wh)}</td><td style={td}>{g.lines.length}</td><td style={td}></td><td style={td}>{g.vendor}</td><td style={td}></td><td style={td}></td>
+                  <td style={Object.assign({}, mono, { fontWeight: 600, color: "var(--text,#1F2937)" })}><button aria-expanded={on} aria-label={(on ? "Hide" : "Show") + " lines for " + g.po} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted,#6B7280)", marginRight: 6, fontSize: 11 }}>{on ? "▾" : "▸"}</button>{g.po}{g.ref ? <div style={Object.assign({}, sub, { marginLeft: 20 })}>{g.ref}</div> : null}</td>
+                  <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{openPoWhName(g.wh)}</td><td style={td}>{g.lines.length} item{g.lines.length === 1 ? "" : "s"}</td><td style={td}>{g.vendor}</td>
                   <td style={Object.assign({}, right, { fontWeight: 700, color: "var(--text,#1F2937)" })}>{qty(g.lines.reduce(function(a, r) { return a + r.open; }, 0))}</td>
-                  <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{day(g.orderDate)}{g.age != null ? <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}> · {g.age}d</span> : null}</td><td style={td}>{etaCell(g)}</td><td style={td}></td>
+                  {dateCell(g)}<td style={td}>{etaCell(g)}</td>
                 </tr>].concat(on ? g.lines.map(function(r, i) { return lineRow(r, i, true); }) : []);
               })}</tbody></>
             : <><thead><tr>{COLS.map(head)}</tr></thead><tbody>{filtered.slice(0, max).map(function(r, i) { return lineRow(r, i, false); })}</tbody></>}
