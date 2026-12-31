@@ -21,7 +21,9 @@ const TYPES_TO_WARM = [
   "item-xref",
   "uom-conversions",
   "gen-pricing",
-  "gen-pricing-3prx",
+  "gen-pricing-tp",
+  "gen-pricing-ggm",
+  "gen-pricing-ct",
   "open-po-lines",
   "backorder",
 ];

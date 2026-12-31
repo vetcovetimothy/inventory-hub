@@ -18,12 +18,13 @@ export const maxDuration = 60;
 const BASE = process.env.ACUMATICA_BASE_URL || "https://vetcove.acumatica.com";
 const PREFIX = process.env.ACUMATICA_ODATA_PREFIX || "/odata/VetCove";
 const SITE_URL = process.env.SITE_URL || "https://inventory-hub-two.vercel.app";
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 const SNAPSHOT_KEY = "backorder-resolver-cron-snapshot";
 
 async function fetchGI(endpoint, username, password) {
-  const url = `${BASE}${PREFIX}/${endpoint}`;
+  // Ask for every row: a cut-short PO list would report items as having no open PO.
+  const url = `${BASE}${PREFIX}/${endpoint}?$top=100000`;
   const auth = Buffer.from(`${username}:${password}`).toString("base64");
   const resp = await fetch(url, {
     method: "GET",
@@ -41,7 +42,8 @@ async function kvGet(key) {
     headers: { Authorization: `Bearer ${KV_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify(["GET", key]),
   });
-  if (!resp.ok) return null;
+  // Stop on an error: treating it as "no snapshot" would announce every item as new.
+  if (!resp.ok) throw new Error("KV read failed: " + resp.status);
   const json = await resp.json();
   if (!json.result) return null;
   try { return JSON.parse(json.result); } catch { return null; }

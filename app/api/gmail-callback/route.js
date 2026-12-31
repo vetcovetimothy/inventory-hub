@@ -55,7 +55,15 @@ export async function GET(request) {
   const refreshToken = tokenData.refresh_token || "";
 
   // Determine redirect target
-  const appOrigin = state || new URL(request.url).origin;
+  // The token goes to this address, so only ever send it back to the hub itself.
+  const ownOrigin = new URL(request.url).origin;
+  let appOrigin = ownOrigin;
+  try {
+    const asked = new URL(state).origin;
+    const allowed = [ownOrigin, new URL(REDIRECT_URI).origin];
+    if (process.env.SITE_URL) allowed.push(new URL(process.env.SITE_URL).origin);
+    if (allowed.includes(asked) || new URL(asked).hostname === "localhost") appOrigin = asked;
+  } catch (e) { /* no usable origin: use our own */ }
 
   // Redirect back to the app with token info in the hash (never sent to server)
   const redirectUrl = appOrigin + "#gmail_token=" + encodeURIComponent(refreshToken) + "&gmail_email=" + encodeURIComponent(userEmail);

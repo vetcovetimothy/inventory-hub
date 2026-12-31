@@ -111,7 +111,8 @@ export async function POST(req) {
   if (!result.ok) {
     return json({
       ok: false,
-      stage: "create-adjustment",
+      // No clear answer from Acumatica = it may exist, so the hub must not say "nothing was created".
+      stage: result.networkError || result.status >= 502 ? "connection-lost" : "create-adjustment",
       status: result.status,
       error: result.networkError,
       errorDetails: result.errorDetails,
@@ -138,13 +139,10 @@ export async function POST(req) {
 async function createAdjustment(cookies, p) {
   const url = `${BASE}/entity/Default/${API_VERSION}/InventoryAdjustment?$expand=Details`;
 
-  // Document date = today (local date the request runs), per the user's spec.
+  // Document date = today in US Eastern time. The server runs on UTC, so its own
+  // "today" is already tomorrow in the evening (wrong day, and wrong period at month end).
   // Acumatica defaults the post period from this date, so we don't set PostPeriod.
-  const today = new Date();
-  const mm = String(today.getMonth() + 1).padStart(2, "0");
-  const dd = String(today.getDate()).padStart(2, "0");
-  const yyyy = today.getFullYear();
-  const dateStr = `${yyyy}-${mm}-${dd}T00:00:00`;
+  const dateStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) + "T00:00:00";
 
   const details = p.lines.map(l => {
     const d = {

@@ -112,12 +112,50 @@ function fmtMDY(v) {
   if (!m) return s;
   return parseInt(m[2], 10) + "/" + parseInt(m[3], 10) + "/" + m[1];
 }
+var KV_READ = {};   // keys that have loaded successfully in this tab
 function kvGet(key) {
-  return fetch("/api/kv?key=" + encodeURIComponent(key) + "&_t=" + Date.now(), { cache: "no-store", headers: kvHeaders() });
+  return fetch("/api/kv?key=" + encodeURIComponent(key) + "&_t=" + Date.now(), { cache: "no-store", headers: kvHeaders() }).then(function(r) {
+    if (r.ok) KV_READ[key] = true;
+    return r;
+  });
 }
 function kvPost(key, value) {
   return fetch("/api/kv", { method: "POST", headers: kvHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ key: key, value: value }) });
 }
+// Save one key in order, one request at a time, always ending on the latest value.
+// Saving on every keystroke with kvPost let an older request land last and cut off
+// what was typed.
+var KV_QUEUE = {};
+function kvPending(key) { return !!KV_QUEUE[key]; }
+function kvSave(key, value) {
+  var q = KV_QUEUE[key];
+  if (q) { q.next = { v: value }; return q.done; }
+  q = KV_QUEUE[key] = { next: { v: value } };
+  q.done = (async function() {
+    var resp = null, err = null;
+    while (q.next) {
+      var v = q.next.v; q.next = null; err = null;
+      try { resp = await kvPost(key, v); } catch (e) { err = e; }
+    }
+    delete KV_QUEUE[key];
+    if (err) throw err;
+    return resp;
+  })();
+  return q.done;
+}
+// For shared lists that are saved as a whole. If the list never loaded, this tab only
+// knows about its own change, and saving would wipe everyone else's entries.
+function kvSaveShared(key, value, toast) {
+  if (!KV_READ[key]) {
+    if (toast) toast("The shared data hasn't loaded, so this change isn't saved for the team. Reload the page and try again.", "error");
+    return Promise.resolve(null);
+  }
+  return kvSave(key, value).then(function(r) {
+    if (r && !r.ok && toast) toast("Couldn't save that change for the team. Try again.", "error");
+    return r;
+  }).catch(function() { if (toast) toast("Couldn't save that change for the team. Try again.", "error"); return null; });
+}
+function localISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
 /* ═══════ API HELPERS ═══════ */
 async function fetchAcumatica(type, warehouse, username, password) {
@@ -160,7 +198,7 @@ async function postGmailDrafts(drafts, refreshToken) {
     body: JSON.stringify({ drafts, refreshToken: refreshToken || undefined }),
   });
   const json = await resp.json();
-  if (!resp.ok) throw new Error(json.error || "Gmail draft creation failed");
+  if (!resp.ok) throw new Error((json.error || "Gmail draft creation failed") + (json.detail ? " (" + String(json.detail).slice(0, 200) + ")" : ""));
   return json;
 }
 
@@ -267,7 +305,7 @@ function evalShip(rule, total) {
     } else if (p.startsWith("range:")) {
       const [rp, cp] = p.replace("range:", "").split("=");
       const [mn, mx] = rp.split("-").map(x => parseFloat(x));
-      if (total >= mn && total <= mx) {
+      if (cp && total >= mn && total <= mx) {
         result = cp.includes("%") ? "$" + ((parseFloat(cp) * total) / 100).toFixed(2) + " Shipping Fee" : cp;
         matchedRange = true;
       }
@@ -536,9 +574,10 @@ function TrackerTool(props) {
     if (!cfg) return rows;
     try {
       var r = await kvGet(cfg.kvKey);
+      if (!r.ok) return rows;   // couldn't read the saved dates: never start over from today
       var map = {};
-      if (r.ok) { var d = await r.json(); if (d && d.data) map = d.data; }
-      var today = new Date().toISOString().slice(0, 10);
+      var d = await r.json(); if (d && d.data) map = d.data;
+      var today = localISO();
       var changed = false;
       rows.forEach(function(row) {
         if (!cfg.filter(row)) return;
@@ -837,6 +876,9 @@ function TrackerTool(props) {
 }
 
 /* ═══════ PO WAREHOUSE TOOL ═══════ */
+// Changes whenever any note changes. (It used to be the text length, so swapping one
+// reference for another of the same length was never picked up by other open tabs.)
+function shipNotesHash(sn) { var t = JSON.stringify(sn), h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; }
 function WHT(props) {
   var whKey = props.whKey, cfg = props.cfg, toast = props.toast, ok = props.ok, lp = props.lp, cred = props.cred, gmail = props.gmail, SHIP_RULES = props.shipRules || {};
   var vendorChannels = props.vendorChannels || {};
@@ -950,11 +992,14 @@ function WHT(props) {
   }
   var S = useMemo(function() { return makeStyles(cfg.color); }, [cfg.color]);
   var kvKey = "po:" + whKey;
+  var lastSaved = useRef(null);
+  // Latest values for code that runs after a wait (a fetch, a timer).
+  var latest = useRef({}); latest.current.notes = shipNotes; latest.current.data = data;
   // Tiny change-marker written alongside po:<wh> so idle tabs can poll a few bytes
   // instead of the whole dataset. Encodes everything the poll reacts to.
   function markerFor(p) {
     if (!p || !p.data || p.data.length === 0) return "empty";
-    return (p.runTime || "") + "|" + (p.emailSent ? "1" : "0") + "|" + (p.shipNotes ? JSON.stringify(p.shipNotes).length : 0);
+    return (p.runTime || "") + "|" + (p.emailSent ? "1" : "0") + "|" + (p.shipNotes ? shipNotesHash(p.shipNotes) : 0);
   }
 
   // Load from KV on mount, fall back to localStorage
@@ -966,13 +1011,14 @@ function WHT(props) {
       // Try KV first
       try {
         var resp = await kvGet(kvKey);
+        if (!resp.ok) throw new Error("HTTP " + resp.status);   // an error is not "no data"
         var json = await resp.json();
         kvResponded = true;
         if (m && json.data && json.data.data && json.data.data.length > 0) {
           setData(json.data.data); setEmailSent(json.data.emailSent || false); setRunBy(json.data.runBy || null); setRunTime(json.data.runTime || null); setSubPage("data");
-          // Load shipNotes: prefer separate storage, fall back to KV bundled notes
-          var savedNotes = sGet("ship-notes-" + whKey);
-          setShipNotes(savedNotes || json.data.shipNotes || {});
+          // Notes come from the shared copy only. This browser's own copy can be days old,
+          // and preferring it put old vendor references back on new POs.
+          setShipNotes(json.data.shipNotes || {});
           if (m) setKvStatus("loaded-kv:" + json.data.data.length);
           loaded = true;
         } else {
@@ -1020,16 +1066,20 @@ function WHT(props) {
     var lastMarker = null;
     var poll = setInterval(async function() {
       try {
+        if (kvPending(kvKey)) return;   // our own save is still going out
+        var savedBefore = lastSaved.current;
         var vr = await kvGet(kvKey + ":v");
+        if (!vr.ok) return;
         var vj = await vr.json();
         if (!m) return;
         var marker = (vj && vj.data != null) ? String(vj.data) : "";
         if (marker === lastMarker) return;   // nothing changed → no full read
-        lastMarker = marker;
         // Marker changed (or first run) → fetch the full dataset once.
         var resp = await kvGet(kvKey);
+        if (!resp.ok) return;   // an error is not "someone cleared it"
         var json = await resp.json();
-        if (!m) return;
+        if (!m || kvPending(kvKey) || lastSaved.current !== savedBefore) return;   // we changed something meanwhile
+        lastMarker = marker;
         var remote = json.data;
         var remoteEmpty = !remote || !remote.data || remote.data.length === 0;
         if (remoteEmpty) {
@@ -1061,12 +1111,14 @@ function WHT(props) {
     // Save to localStorage as cache
     sSet("wh-data-" + whKey, payload);
     // Save to KV for sharing with other users
+    lastSaved.current = payload;
     try {
       var sizeKB = Math.round(JSON.stringify(payload).length / 1024);
-      var resp = await kvPost(kvKey, payload);
-      kvPost(kvKey + ":v", markerFor(payload)).catch(function() {});   // bump tiny marker for pollers
-      var json = await resp.json();
-      if (!resp.ok || json.error) { setKvStatus("save-fail:" + sizeKB + "KB " + (json.error || resp.status)); return; }
+      var resp = await kvSave(kvKey, payload);
+      if (lastSaved.current !== payload) return;   // a newer save took over and reports instead
+      if (!resp.ok) { var ej = await resp.json().catch(function() { return {}; }); setKvStatus("save-fail:" + sizeKB + "KB " + (ej.error || resp.status)); return; }
+      kvSave(kvKey + ":v", markerFor(payload)).catch(function() {});   // bump tiny marker for pollers
+      if (!d || d.length === 0) { setKvStatus("no-data"); return; }
       // Verify: read it back immediately
       var vResp = await kvGet(kvKey);
       var vJson = await vResp.json();
@@ -1158,7 +1210,8 @@ function WHT(props) {
         } else {
           raw = PO_DEMO[whKey] || [];
         }
-        var excluded = isGGM ? EXCLUDED.filter(function(ex) { return ex !== "vetcove generics"; }) : EXCLUDED;
+        // GoGoMeds and Caretria order Vetcove Generics directly, so those lines stay visible there.
+        var excluded = (isGGM || whKey.indexOf("CT") === 0) ? EXCLUDED.filter(function(ex) { return ex !== "vetcove generics"; }) : EXCLUDED;
         var rows = raw.filter(function(r) { return r.SKUNDC && (r.Warehouse || "").trim() === whKey && !excluded.some(function(ex) { return (r.VendorName || "").toLowerCase().indexOf(ex) >= 0; }); }).map(function(r) { return Object.assign({}, r, { Price: Number(r.Price) || 0, OrderQty: Number(r.OrderQty) || 0, TotalPrice: +((Number(r.Price) || 0) * (Number(r.OrderQty) || 0)).toFixed(2) }); });
 
         // Fetch default prices from cross reference for items with $0 price
@@ -1186,44 +1239,32 @@ function WHT(props) {
 
         var now = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         var who = cred && cred.username ? cred.username : "You";
-        // Carry over existing shipNotes to new data.
-        // 1) Exact (Vendor || PO) matches keep their full note as-is.
-        // 2) For a new key whose exact match is gone (PO number changed on
-        //    re-fetch), we still carry the Vendor Reference (notes) and PO field
-        //    forward from the SAME VENDOR's most-recent prior note, so a ref the
-        //    user already entered isn't lost just because the PO number changed.
-        //    We deliberately do NOT carry the `done`/`addedToTracker` flags across
-        //    a PO change — only the human-entered reference text — so a changed
-        //    PO still gets re-processed, but the ref the user typed survives.
-        var prevNotes = Object.assign({}, sGet("ship-notes-" + whKey) || {}, shipNotes);
-        // Index prior notes per vendor. Only carry a reference forward when the
-        // vendor had exactly ONE prior PO — if a vendor had multiple concurrent
-        // POs we can't know which ref belongs to which new PO, so we don't guess
-        // (avoids mis-assigning one PO's ref to another).
-        var prevByVendor = {};
-        Object.keys(prevNotes).forEach(function(oldKey) {
-          var vend = oldKey.split(" || ")[0];
-          var n = prevNotes[oldKey] || {};
-          var ref = (typeof n.notes === "string" && n.notes.trim() !== "") ? n.notes : (n.po || "");
-          if (!prevByVendor[vend]) prevByVendor[vend] = { count: 0, notes: "", po: "" };
-          prevByVendor[vend].count++;
-          if (ref) { prevByVendor[vend].notes = n.notes || ""; prevByVendor[vend].po = n.po || ""; }
-        });
-        var newGroups = {};
-        rows.forEach(function(r) { var k = r.VendorName + " || " + (r.OrderNbr || ""); newGroups[k] = 1; });
-        // Count POs per vendor in the NEW data. Only carry a ref forward by vendor
-        // when the vendor has exactly ONE PO in BOTH the old and new data — otherwise
-        // we could copy one PO's ref onto a sibling PO that was intentionally left
-        // blank (the bug: typing a ref on one of two same-vendor POs, then a refresh
-        // filling both). With multiple POs, require an exact Vendor||PO match.
-        var newCountByVendor = {};
-        Object.keys(newGroups).forEach(function(k) { var vend = k.split(" || ")[0]; newCountByVendor[vend] = (newCountByVendor[vend] || 0) + 1; });
+        // Carry notes over to the new data.
+        // 1) Same Vendor + PO number: keep the whole note.
+        // 2) PO number changed on a re-fetch: keep the vendor reference only if it is clearly
+        //    the same order, meaning the vendor had one PO before and has one now, for the same
+        //    order date, and the old one wasn't finished. Notes left from earlier days never
+        //    move onto a new PO.
+        var prevNotes = latest.current.notes || {};
+        var byVendor = function(list) {
+          var g = {}, v = {};
+          list.forEach(function(r) {
+            var k = r.VendorName + " || " + (r.OrderNbr || "");
+            if (g[k]) return;
+            g[k] = 1;
+            if (!v[r.VendorName]) v[r.VendorName] = { count: 0, key: k, day: String(r.OrderDate || "").slice(0, 10) };
+            v[r.VendorName].count++;
+          });
+          return { groups: g, vendors: v };
+        };
+        var was = byVendor(latest.current.data || []), is = byVendor(rows);
         var carried = {};
-        Object.keys(newGroups).forEach(function(newKey) {
-          if (prevNotes[newKey]) { carried[newKey] = prevNotes[newKey]; return; }
-          var vend = newKey.split(" || ")[0];
-          var pv = prevByVendor[vend];
-          if (pv && pv.count === 1 && newCountByVendor[vend] === 1 && (pv.notes || pv.po)) { carried[newKey] = { notes: pv.notes || "", po: pv.po || "" }; }
+        Object.keys(is.groups).forEach(function(k) { if (prevNotes[k]) carried[k] = prevNotes[k]; });
+        Object.keys(is.vendors).forEach(function(v) {
+          var a = was.vendors[v], b = is.vendors[v];
+          if (!a || a.count !== 1 || b.count !== 1 || a.key === b.key || !a.day || a.day !== b.day) return;
+          var n = prevNotes[a.key];
+          if (n && !n.done && (n.notes || n.po)) carried[b.key] = { notes: n.notes || "", po: n.po || "" };
         });
         setData(rows); setRunBy(who); setRunTime(now); setLoading(false); setSubPage("data"); setShipNotes(carried); setDismissed({}); persist(rows, false, who, now, carried); toast(cfg.label + ": Fetched " + rows.length + " lines");
       } catch (err) {
@@ -1234,7 +1275,7 @@ function WHT(props) {
       }
     })();
   }, [whKey, cred, cfg.label, toast, ok, lp, persist]);
-  var clearAll = useCallback(async function() { if (!ok) { lp(); return; } setData([]); setSearch(""); setVendorFilter("all"); setFlagsOnly(false); setEmailSent(false); setConfirmClear(false); setRunBy(null); setRunTime(null); setSubPage("overview"); setShipNotes({}); sDel("wh-data-" + whKey); sDel("ship-notes-" + whKey); try { await kvPost(kvKey, {}); kvPost(kvKey + ":v", "empty").catch(function() {}); } catch (e) {} toast(cfg.label + ": Cleared"); }, [cfg.label, toast, ok, lp, kvKey, whKey]);
+  var clearAll = useCallback(async function() { if (!ok) { lp(); return; } setData([]); setSearch(""); setVendorFilter("all"); setFlagsOnly(false); setEmailSent(false); setConfirmClear(false); setRunBy(null); setRunTime(null); setSubPage("overview"); setShipNotes({}); sDel("wh-data-" + whKey); sDel("ship-notes-" + whKey); lastSaved.current = {}; try { await kvSave(kvKey, {}); kvSave(kvKey + ":v", "empty").catch(function() {}); } catch (e) {} toast(cfg.label + ": Cleared"); }, [cfg.label, toast, ok, lp, kvKey, whKey]);
 
   // ─── Acumatica: remove flagged lines from existing POs ───
   var _acuRemove = useState(false), acuRemoveLoading = _acuRemove[0], setAcuRemoveLoading = _acuRemove[1];
@@ -1300,7 +1341,7 @@ function WHT(props) {
             if (r.status) bits.push("HTTP " + r.status);
             if (r.stage) bits.push(r.stage);
             var det = r.error || "";
-            if (Array.isArray(r.errorDetails) && r.errorDetails.length) det = r.errorDetails.join("; ");
+            if (Array.isArray(r.errorDetails) && r.errorDetails.length) det = r.errorDetails.map(function(e) { return (e && e.message) || String(e); }).join("; ");
             else if (r.rawBody) det = String(r.rawBody).slice(0, 200);
             if (det) bits.push(det);
             why = r.orderNbr + " (" + (bits.join(" — ") || "failed") + ")";
@@ -1458,6 +1499,8 @@ function WHT(props) {
     }
   }
 
+  latest.current.process = onProcessAllPOsClick;
+
   // Called when user confirms the categorize modal.
   // Saves the picked channels to KV, then auto-continues the Process All POs flow.
   function onCategorizeConfirm() {
@@ -1478,9 +1521,8 @@ function WHT(props) {
     // The dropdown writes update synchronously to React state; small timeout
     // ensures the next render sees vendorChannels updated.
     setTimeout(function() {
-      // Build a fresh list using the new channels. Since vendorChannels prop
-      // may not have updated by the time this runs, we re-derive locally.
-      onProcessAllPOsClick();
+      // Go through "latest": this function still sees the channels from before the pick.
+      latest.current.process();
     }, 0);
   }
 
@@ -1902,7 +1944,7 @@ function WHT(props) {
             <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text,#1F2937)", marginBottom: 4 }}>{title}</div>
             {sub && <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)" }}>{sub}</div>}
           </div>
-          <button disabled={btnDisabled} onClick={onProcessAllPOsClick} title={!ok ? "Acumatica credentials required" : !hasReady ? "Nothing ready to process" : "Per PO: write Vendor Ref, then for Email vendors release Hold + email; for TrueCommerce EDI / Website Ordering vendors leave on Hold."} style={{ background: btnDisabled ? "var(--text-faint,#D1D5DB)" : "#047857", color: "#FFFFFF", border: "none", padding: "10px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: btnDisabled ? "not-allowed" : "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6 }}>{acuProcLoading ? <><Spinner /> Processing...</> : <>{"→"} Process All POs</>}</button>
+          <button disabled={btnDisabled} onClick={onProcessAllPOsClick} title={!ok ? "Acumatica credentials required" : !hasReady ? "Nothing ready to process" : "Per PO: write Vendor Ref, then Email vendors: release Hold + email; TrueCommerce EDI vendors: release Hold + send to EDI; Website Ordering vendors: leave on Hold."} style={{ background: btnDisabled ? "var(--text-faint,#D1D5DB)" : "#047857", color: "#FFFFFF", border: "none", padding: "10px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: btnDisabled ? "not-allowed" : "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6 }}>{acuProcLoading ? <><Spinner /> Processing...</> : <>{"→"} Process All POs</>}</button>
         </div>;
       })()}
       {data.length > 0 ? <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto" })}>
@@ -1980,12 +2022,13 @@ function WHT(props) {
         var built = buildProcessablePOs();
         var p = built.processable;
         var emailCount = p.filter(function(x) { return x.channel === "Email"; }).length;
-        var holdCount = p.length - emailCount;
+        var ediCount = p.filter(function(x) { return x.channel === "TrueCommerce EDI"; }).length;
+      var holdCount = p.length - emailCount - ediCount;
         return <div onClick={function() { setAcuProcConfirm(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
           <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, maxWidth: 720, width: "94%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 8 }}>Confirm Process All POs</div>
             <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 16, lineHeight: 1.5 }}>
-              About to process <strong>{p.length} POs</strong>: {emailCount} will be released and emailed; {holdCount} will get Vendor Ref written but stay On Hold (TrueCommerce EDI / Website Ordering). <strong>Email is irreversible</strong> — sent emails cannot be unsent.
+              About to process <strong>{p.length} POs</strong>: {emailCount} will be released and emailed; {ediCount} will be released and sent to TrueCommerce EDI; {holdCount} will get the Vendor Ref written but stay On Hold (Website Ordering). <strong>Emails and EDI orders can't be undone.</strong>
             </div>
             <div style={{ border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, maxHeight: 320, overflow: "auto", marginBottom: 16 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
@@ -2012,6 +2055,7 @@ function WHT(props) {
         var r = acuProcResult.resp || {};
         var s = r.summary || {};
         var rs = Array.isArray(r.results) ? r.results : [];
+      var pkgWarnings = acuProcResult.pkgWarnings || [];
         return <div onClick={function() { setAcuProcResult(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
           <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 12, padding: 24, maxWidth: 760, width: "94%", maxHeight: "85vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
@@ -2025,9 +2069,9 @@ function WHT(props) {
               {s.vendorRefOnlyCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-amber,#FFF7ED)", color: "#C2410C", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.vendorRefOnlyCount} vendor-ref only</div>}
               {s.ediFailedCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-red,#FEF2F2)", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.ediFailedCount} EDI failed</div>}
               {s.failedCount > 0 && <div style={{ padding: "8px 14px", background: "var(--tint-red,#FEF2F2)", color: "#DC2626", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{s.failedCount} failed</div>}
-              {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ padding: "8px 14px", background: "var(--tint-amber,#FFFBEB)", color: "var(--warn-text,#B45309)", border: "1px solid #FCD34D", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>{"⚠ " + r.pkgWarnings.length + " pack size unknown"}</div>}
+              {(pkgWarnings && pkgWarnings.length > 0) && <div style={{ padding: "8px 14px", background: "var(--tint-amber,#FFFBEB)", color: "var(--warn-text,#B45309)", border: "1px solid #FCD34D", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>{"⚠ " + pkgWarnings.length + " pack size unknown"}</div>}
             </div>
-            {(r.pkgWarnings && r.pkgWarnings.length > 0) && <div style={{ background: "var(--tint-amber,#FFFBEB)", border: "1px solid #FCD34D", borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
+            {(pkgWarnings && pkgWarnings.length > 0) && <div style={{ background: "var(--tint-amber,#FFFBEB)", border: "1px solid #FCD34D", borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "var(--warn-text,#92400E)", marginBottom: 6 }}>{"⚠ Pack size couldn't be determined — wrote 1 as a placeholder"}</div>
               <div style={{ fontSize: 12, color: "var(--warn-text,#92400E)", marginBottom: 8 }}>These lines went to the tracker with a pack size of <strong>1</strong> because no pack size was found in <em>PURCH - Pack Size Reference</em> by Inventory ID or NDC, and the UOM has no number. Set BOHPKSIZE on these items in Acumatica, then fix the tracker row(s).</div>
               <div style={{ overflow: "auto", maxHeight: "22vh", border: "1px solid #FDE68A", borderRadius: 6 }}>
@@ -2038,7 +2082,7 @@ function WHT(props) {
                     <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>Description</th>
                     <th style={{ padding: "min(6px,var(--row-y,99px)) 10px", textAlign: "left", color: "var(--warn-text,#92400E)", fontWeight: 700 }}>UOM</th>
                   </tr></thead>
-                  <tbody>{r.pkgWarnings.map(function(w, wi) {
+                  <tbody>{pkgWarnings.map(function(w, wi) {
                     return <tr key={wi} style={{ borderTop: "1px solid #FDE68A" }}>
                       <td style={{ padding: "5px 10px", color: "var(--warn-text,#78350F)", fontFamily: "monospace" }}>{w.po || w.orderNbr || "—"}</td>
                       <td style={{ padding: "5px 10px", color: "var(--warn-text,#78350F)", fontFamily: "monospace" }}>{w.inventoryId || "—"}</td>
@@ -2058,9 +2102,9 @@ function WHT(props) {
                   else if (row.ok && row.ediSent) { resultText = "✓ Released + Sent to EDI"; resultColor = "#059669"; }
                   else if (row.ok && row.pendingEdiSend && !row.ediSent) { resultText = "⚠ Released but EDI failed: " + (row.ediError || "unknown"); resultColor = "#DC2626"; }
                   else if (row.ok && row.emailSkipped && row.channel === "Website Ordering") { resultText = "✓ Vendor Ref written (still On Hold)"; resultColor = "#059669"; }
-                  else if (row.ok && row.emailError) { resultText = "⚠ Released but email failed"; resultColor = "#D97706"; }
+                  else if (row.emailError) { resultText = "⚠ Released, but the email to the vendor failed. Send it from Acumatica. Not added to the tracker."; resultColor = "#D97706"; }
                   else if (row.stage === "status-check") { resultText = "✗ Skipped: " + (row.currentStatus || "not on hold"); resultColor = "#DC2626"; }
-                  else if (row.stage === "read-po") { resultText = "✗ PO not found"; resultColor = "#DC2626"; }
+                  else if (row.stage === "read-po") { resultText = "✗ " + (row.error || "PO not found"); resultColor = "#DC2626"; }
                   else { resultText = "✗ " + (row.error || row.stage || "unknown error"); resultColor = "#DC2626"; }
                   var ts = (acuProcResult.trackerStatus || {})[String(row.orderNbr || "").trim()];
                   var tOutcome = acuProcResult.trackerOutcome;
@@ -2347,7 +2391,7 @@ function DropZone(props) {
   function handleInput(e) { var files = Array.from(e.target.files || []); if (files.length > 0) onFiles(files); e.target.value = ""; }
 
   var boxStyle = {
-    border: "2px dashed " + (dragging ? accent : "#D5D0C8"),
+    border: "2px dashed " + (dragging ? accent : "var(--border,#D5D0C8)"),
     borderRadius: 12,
     padding: "20px 16px",
     textAlign: "center",
@@ -2435,7 +2479,8 @@ function HillsMasterTool(props) {
     }).filter(function(x) { return x.id && x.palletWeight > 0; });
     var data = { items: clean, uploadedAt: Date.now(), fileName: (meta.fileName || "edited-in-hub") };
     setSaving(true);
-    kvPost("hills-master", data).then(function() {
+    kvPost("hills-master", data).then(function(r) {
+      if (!r.ok) throw new Error("save failed");
       setItems(clean); setMeta({ uploadedAt: data.uploadedAt, fileName: data.fileName }); setDirty(false); setSaving(false);
       toast("Hills Master saved (" + clean.length + " items)", "success");
     }).catch(function() { setSaving(false); toast("Save failed", "error"); });
@@ -2711,6 +2756,8 @@ function CycleCountTool(props) {
   //               the daily auto-refresh on Generate.
   //   true/"live" — read the table live without rebuilding.
   //   (falsy)   — read the fast KV cache.
+  // Set when a rebuild didn't finish, so the counts on screen may be older than today.
+  var viStale = useRef("");
   async function fetchVendorInventory(mode) {
     try {
       var qs = (mode === "refresh") ? "?refresh=1" : (mode === true || mode === "live") ? "" : "?cached=1";
@@ -2744,7 +2791,8 @@ function CycleCountTool(props) {
       sSet("cc-vendor-wh-counts", whCounts);
       // Stamp the pull time so the daily auto-refresh knows it's current. A
       // rebuild ("refresh") or a plain live read both count as fresh for the day.
-      if (mode === "refresh" || mode === true || mode === "live") { var now = Date.now(); setVendorFetchedAt(now); sSet("cc-vendor-fetched", now); }
+      if (mode === "refresh") viStale.current = json.refreshed ? "" : (json.refreshError || "the rebuild didn't finish");
+      if ((mode === "refresh" && json.refreshed) || mode === true || mode === "live") { var now = Date.now(); setVendorFetchedAt(now); sSet("cc-vendor-fetched", now); }
       return rows;
     } catch (e) { return null; }
   }
@@ -3095,7 +3143,7 @@ function CycleCountTool(props) {
         // Inbound SFTP "Warehouse Code" values per hub warehouse.
         // TP-LI (Long Island) = NY02, TP-SD (San Diego) = CA02.
         var sftpWhMap = { "TP-CA": "CA01", "TP-NY": "NY01", "TP-OH": "OH01", "TP-TX": "TX01", "TP-LI": "NY02", "TP-SD": "CA02", "TRUEPILL_BROOKLYN": "NY01", "TRUEPILL_SEVEN_HILLS": "OH01", "TRUEPILL_HAYWARD": "CA01" };
-        var sftpWhCode = sftpWhMap[csvWhSelected] || sftpWhMap[wh] || "";
+        var sftpWhCode = sftpWhMap[csvWhSelected] || sftpWhMap[warehouse.trim().toUpperCase()] || "";
         if (!sftpWhCode) {
           // Try partial match
           var csvLower = (csvWhSelected || "").toLowerCase();
@@ -3254,6 +3302,7 @@ function CycleCountTool(props) {
         });
       });
 
+      if (!isToday && viStale.current) errs.push("Vendor Inventory couldn't be rebuilt today, so these are the last saved counts and may be old (" + String(viStale.current).slice(0, 160) + ")");
       if (onHandFailed.length > 0) errs.push("Couldn't read Acumatica on hand for " + onHandFailed.map(function(f) { return f.id; }).join(", ") + (onHandFailed[0].error ? " (" + String(onHandFailed[0].error).slice(0, 160) + ")" : ""));
       // Say so when a check couldn't run, so "no warning" is never mistaken for "checked".
       if (!openPoLines) errs.push("Couldn't load open POs from Acumatica, so rows were NOT checked for stock still on an open PO");
@@ -3532,7 +3581,8 @@ function CycleCountTool(props) {
               toast("Rebuilding Vendor Inventory from Snowflake…");
               try {
                 var vr = await fetchVendorInventory("refresh");
-                if (vr && vr.length) toast("Vendor Inventory refreshed — " + vr.length.toLocaleString() + " rows", "success");
+                if (vr && vr.length && viStale.current) toast("Snowflake's rebuild didn't finish, so these are the last saved counts. Try again in a minute.", "error");
+                else if (vr && vr.length) toast("Vendor Inventory refreshed — " + vr.length.toLocaleString() + " rows", "success");
                 else toast("Refresh failed — try again in a moment.", "error");
               } finally { setVendorRefreshing(false); }
             }} disabled={vendorRefreshing} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: vendorRefreshing ? "rgba(20,184,166,0.08)" : "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: vendorRefreshing ? "wait" : "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 6, opacity: vendorRefreshing ? 0.85 : 1 }}>{vendorRefreshing ? <><Spinner color={TOOL_COLOR} size={11} /> Rebuilding…</> : <>{"↻"} Refresh (rebuild)</>}</button>
@@ -3783,7 +3833,7 @@ function CycleCountTool(props) {
           </div>
         </> : <>
           <div style={{ fontSize: 17, fontWeight: 700, color: "#DC2626", marginBottom: 8 }}>⚠ Adjustment failed</div>
-          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. Nothing was created.</div>
+          <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 8 }}>Stage: {adjResult.stage}{adjResult.status ? " · HTTP " + adjResult.status : ""}. {adjResult.stage === "network" || adjResult.stage === "connection-lost" ? "The connection dropped, so it may have been created. Check Adjustments (IN303000) in Acumatica before trying again." : "Nothing was created."}</div>
           {adjResult.errorDetails && adjResult.errorDetails.length > 0 && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "var(--err-text,#991B1B)", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.errorDetails.join("\n")}</div>}
           {!adjResult.errorDetails && (adjResult.error || adjResult.rawBody) && <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid #FECACA", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "var(--err-text,#991B1B)", fontFamily: "monospace", whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{adjResult.error || adjResult.rawBody}</div>}
         </>}
@@ -4880,6 +4930,9 @@ function CycleCountToolOld(props) {
 function POImportTool(props) {
   var toast = props.toast, cred = props.cred, ok = props.ok, lp = props.lp;
   var TOOL_COLOR = "#06B6D4";
+  // Edits belong to one line of one PDF. By NDC alone, editing an item on one PO also
+  // changed it on every other PO that had the same NDC.
+  function ek(r) { return (r.sourceFile || "") + "|" + r.ndc; }
 
   var _vendor = useState("other"), vendor = _vendor[0], setVendor = _vendor[1];
   var _pdfs = useState([]), pdfs = _pdfs[0], setPdfs = _pdfs[1];
@@ -4920,7 +4973,7 @@ function POImportTool(props) {
     var steps = createProgress.steps || [];
     var allDone = steps.every(function(s) { return s.status === "done" || s.status === "skipped" || s.status === "failed"; });
     var anyFailed = steps.some(function(s) { return s.status === "failed"; });
-    return <div style={{ marginBottom: 16, border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "14px 16px", background: "#FbFcFd" }}>
+    return <div style={{ marginBottom: 16, border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, padding: "14px 16px", background: "var(--panel-2,#FBFCFD)" }}>
       <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text,#1F2937)", marginBottom: 10 }}>{allDone ? (anyFailed ? "Finished with issues" : "All steps complete") : "Working…"}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
         {steps.map(function(s) {
@@ -4951,8 +5004,10 @@ function POImportTool(props) {
   // locks after its action runs (whether that was a create, a tracker-add, or
   // both) and the result popup can report tracker outcome + errors. Reset on a
   // fresh parse or Clear.
+  var seenInAcu = useRef({});
   var _batchDone = useState(null), batchDone = _batchDone[0], setBatchDone = _batchDone[1];
   var _trackerPreview = useState(null), trackerPreview = _trackerPreview[0], setTrackerPreview = _trackerPreview[1];
+  var trackerWriting = useRef(null);
   var _trackerBusy = useState(false), trackerBusy = _trackerBusy[0], setTrackerBusy = _trackerBusy[1];
   var _trackerAdded = useState(null), trackerAdded = _trackerAdded[0], setTrackerAdded = _trackerAdded[1];
   // Unified post-parse status: where each parsed PO already lives (tracker /
@@ -5169,7 +5224,8 @@ function POImportTool(props) {
         r.ndc || "",
         r.acumaticaDesc || r.drugName || "",
         pkgSizeVal,
-        r.qty != null ? r.qty : "",
+        // Same quantity the PO is created with, including edits and McKesson portal quantities.
+        screenshotQtys[ek(r)] != null && !isNaN(parseInt(screenshotQtys[ek(r)])) ? parseInt(screenshotQtys[ek(r)]) : (r.qty != null ? r.qty : ""),
         "=INDEX(D:D,ROW())*INDEX(E:E,ROW())",
         r.poNumber || "",
         r.orderDate || "",
@@ -5213,7 +5269,16 @@ function POImportTool(props) {
     return have ? allow : null;
   }
 
+  // One tracker write at a time: a second click while the first is still going out could
+  // add the same rows twice, because neither would see the other's.
   async function addToTracker(allowRefs) {
+    if (trackerWriting.current) return trackerWriting.current;
+    setTrackerBusy(true);
+    trackerWriting.current = addToTrackerNow(allowRefs);
+    try { return await trackerWriting.current; }
+    finally { trackerWriting.current = null; setTrackerBusy(false); }
+  }
+  async function addToTrackerNow(allowRefs) {
     var targets = buildTrackerTargets(allowRefs || null);
     var heldRefs = targets.heldRefs || [];
     var sk = targets.skipped || {};
@@ -5413,34 +5478,34 @@ function POImportTool(props) {
     // they bleed across Vendor Types (a McKesson "added" would show on a
     // non-McKesson PO after switching back).
     if (vendor === "other") {
-      otherCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
+      otherCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus, batchDone: batchDone };
     } else if (vendor === "mckesson") {
-      mckCache.current = { pdfs: pdfs, results: results, mckPaste: mckPaste, mckParsed: mckParsed, mckFile: mckFile, mckPortalPrices: mckPortalPrices, editedPrices: editedPrices, screenshotQtys: screenshotQtys, mckWarnings: mckWarnings, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
+      mckCache.current = { pdfs: pdfs, results: results, mckPaste: mckPaste, mckParsed: mckParsed, mckFile: mckFile, mckPortalPrices: mckPortalPrices, editedPrices: editedPrices, screenshotQtys: screenshotQtys, mckWarnings: mckWarnings, error: error, trackerAdded: trackerAdded, poStatus: poStatus, batchDone: batchDone };
     } else if (vendor === "ggm-crossovers") {
-      ggmCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
+      ggmCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus, batchDone: batchDone };
     } else if (vendor === "caretria") {
-      caretriaCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus };
+      caretriaCache.current = { pdfs: pdfs, results: results, editedPrices: editedPrices, screenshotQtys: screenshotQtys, error: error, trackerAdded: trackerAdded, poStatus: poStatus, batchDone: batchDone };
     }
     // Restore from cache (default tracker status to null so a vendor with no
     // cached status shows a clean slate, not the previous vendor's).
     if (newVendor === "other") {
       var c = otherCache.current;
       setPdfs(c.pdfs); setResults(c.results); setEditedPrices(c.editedPrices); setScreenshotQtys(c.screenshotQtys); setError(c.error);
-      setTrackerAdded(c.trackerAdded || null); setPoStatus(c.poStatus || null);
+      setTrackerAdded(c.trackerAdded || null); setPoStatus(c.poStatus || null); setBatchDone(c.batchDone || null);
       setMckWarnings([]);
     } else if (newVendor === "mckesson") {
       var m = mckCache.current;
       setPdfs(m.pdfs); setResults(m.results); setMckPaste(m.mckPaste); setMckParsed(m.mckParsed); setMckFile(m.mckFile); setMckPortalPrices(m.mckPortalPrices); setEditedPrices(m.editedPrices); setScreenshotQtys(m.screenshotQtys); setMckWarnings(m.mckWarnings); setError(m.error);
-      setTrackerAdded(m.trackerAdded || null); setPoStatus(m.poStatus || null);
+      setTrackerAdded(m.trackerAdded || null); setPoStatus(m.poStatus || null); setBatchDone(m.batchDone || null);
     } else if (newVendor === "ggm-crossovers") {
       var g = ggmCache.current;
       setPdfs(g.pdfs); setResults(g.results); setEditedPrices(g.editedPrices); setScreenshotQtys(g.screenshotQtys); setError(g.error);
-      setTrackerAdded(g.trackerAdded || null); setPoStatus(g.poStatus || null);
+      setTrackerAdded(g.trackerAdded || null); setPoStatus(g.poStatus || null); setBatchDone(g.batchDone || null);
       setMckWarnings([]);
     } else if (newVendor === "caretria") {
       var ct = caretriaCache.current;
       setPdfs(ct.pdfs); setResults(ct.results); setEditedPrices(ct.editedPrices); setScreenshotQtys(ct.screenshotQtys); setError(ct.error);
-      setTrackerAdded(ct.trackerAdded || null); setPoStatus(ct.poStatus || null);
+      setTrackerAdded(ct.trackerAdded || null); setPoStatus(ct.poStatus || null); setBatchDone(ct.batchDone || null);
       setMckWarnings([]);
     }
     setVendor(newVendor);
@@ -5458,6 +5523,7 @@ function POImportTool(props) {
   async function handlePdfChange(files) {
     var converted = await Promise.all(files.map(async function(f) { return { data: await fileToBase64(f), name: f.name }; }));
     setPdfs(converted);
+    setEditedPrices({}); setScreenshotQtys({});   // new files start without the last ones' edits
   }
 
   function normalizeNdcForCompare(ndc) {
@@ -5764,7 +5830,7 @@ function POImportTool(props) {
   async function handleValidate() {
     if (pdfs.length === 0) { toast("Upload at least one PDF", "error"); return; }
     if (!ok) { lp(); return; }
-    setLoading(true); setError(null); setResults([]); setMckWarnings([]); setTrackerAdded(null); setPoStatus(null); setShowAdvanced(false); setBatchDone(null);
+    setLoading(true); setError(null); setResults([]); setMckWarnings([]); setTrackerAdded(null); setPoStatus(null); seenInAcu.current = {}; setShowAdvanced(false); setBatchDone(null);
     try {
       // Step 1: Parse each PDF separately to avoid text extraction state issues
       var pdfItems = [];
@@ -5880,7 +5946,7 @@ function POImportTool(props) {
           var portalMatch = mckParsed.find(function(pi) { return pi.ndc === ndcNorm; });
           if (portalMatch && portalMatch.qty && pdfItem.qty && portalMatch.qty !== pdfItem.qty) {
             warnings.push({ type: "qty-mismatch", msg: pdfItem.drugName + " (NDC " + pdfItem.ndc + "): PDF says qty " + pdfItem.qty + " but portal shows " + portalMatch.qty, item: pdfItem });
-            qtyOverrides[pdfItem.ndc] = String(portalMatch.qty);
+            qtyOverrides[ek(pdfItem)] = String(portalMatch.qty);
           }
         });
 
@@ -5986,8 +6052,8 @@ function POImportTool(props) {
     var csvRows = rows || results;
     var header = "Status,Inventory ID,Warehouse,Description (Acumatica),UOM,Drug Name (PO),Alternate ID,Vendor,Order Qty.,Unit Cost,Ext. Cost,PO#,Source File\r\n";
     var lines = csvRows.map(function(r) {
-      var editedQty = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty;
-      var editedPrice = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice;
+      var editedQty = screenshotQtys[ek(r)] != null ? parseInt(screenshotQtys[ek(r)]) : r.qty;
+      var editedPrice = editedPrices[ek(r)] != null ? parseFloat(editedPrices[ek(r)]) : r.unitPrice;
       var extCost = (editedQty && editedPrice) ? (editedQty * editedPrice).toFixed(2) : (r.totalPrice || "");
       return [r.ndcFound ? "MATCHED" : "NOT FOUND", r.inventoryId || "", r.warehouse, r.acumaticaDesc || "", r.uom || "", r.drugName, r.ndc, r.vendorSource, editedQty || "", editedPrice ? editedPrice.toFixed(4) : "", extCost, r.poNumber, r.sourceFile || ""]
         .map(function(v) { return "\"" + String(v == null ? "" : v).replace(/"/g, "\"\"") + "\""; }).join(",");
@@ -6010,7 +6076,7 @@ function POImportTool(props) {
   }
 
   function reset() {
-    setPdfs([]); setMckPaste(""); setMckParsed(null); setMckFile(null); setMckPortalPrices({}); setScreenshotQtys({}); setEditedPrices({}); setResults([]); setMckWarnings([]); setError(null); setActiveFileTab(null); setStatedAmounts({}); setTrackerAdded(null);
+    setPdfs([]); setMckPaste(""); setMckParsed(null); setMckFile(null); setMckPortalPrices({}); setScreenshotQtys({}); setEditedPrices({}); setResults([]); setMckWarnings([]); setError(null); setActiveFileTab(null); setStatedAmounts({}); setTrackerAdded(null); setPoStatus(null); seenInAcu.current = {}; setBatchDone(null);
   }
 
   // ── Acumatica auto-create: group results into POs, then validate each ─────
@@ -6118,8 +6184,8 @@ function POImportTool(props) {
       var warehouse = String(warehouseList[0] || "").replace(/[\s ​﻿]+/g, "");
       // Build line items with edited prices / edited qtys taking precedence
       var lines = items.map(function(r) {
-        var qty = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty;
-        var price = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice;
+        var qty = screenshotQtys[ek(r)] != null ? parseInt(screenshotQtys[ek(r)]) : r.qty;
+        var price = editedPrices[ek(r)] != null ? parseFloat(editedPrices[ek(r)]) : r.unitPrice;
         return {
           inventoryId: r.inventoryId,
           warehouse: warehouse,
@@ -6158,9 +6224,39 @@ function POImportTool(props) {
     return { pos: pos, blocked: blocked };
   }
 
+  // Remember POs we have just seen in Acumatica (created, or found by the final check), so
+  // the next click on Create only handles the ones still missing. Cleared by a new parse.
+  function markInAcumatica(list) {
+    if (!list || list.length === 0) return;
+    var found = {};
+    list.forEach(function(e) { var ref = String(e.vendorRef || "").trim(); if (ref) { found[ref] = { orderNbr: e.orderNbr, status: e.status }; seenInAcu.current[ref] = found[ref]; } });
+    setPoStatus(function(prev) {
+      if (!prev || !Array.isArray(prev.perPo)) return prev;
+      var perPo = prev.perPo.map(function(p) {
+        var f = found[String(p.po).trim()];
+        return f ? Object.assign({}, p, { inAcumatica: true, acu: f, state: p.onTracker ? "synced" : "acu-only" }) : p;
+      });
+      var same = perPo.length > 0 && perPo.every(function(p) { return p.state === perPo[0].state; });
+      return Object.assign({}, prev, { perPo: perPo, overall: same ? perPo[0].state : "mixed" });
+    });
+  }
+
   function onCreatePOsClick() {
     if (!ok) { lp(); return; }
     var built = buildAcumaticaPOs();
+    // Leave out POs the status check already found in Acumatica. The final check before
+    // creating blocks the whole batch if any exist, so a mixed batch could never go through.
+    var known = {};
+    ((poStatus && poStatus.perPo) || []).forEach(function(p) { if (p.inAcumatica) known[String(p.po).trim()] = p.acu || {}; });
+    Object.keys(seenInAcu.current).forEach(function(k) { if (!known[k]) known[k] = seenInAcu.current[k]; });
+    var already = built.pos.filter(function(p) { return known[String(p.vendorRef).trim()]; });
+    if (already.length > 0 && already.length < built.pos.length) {
+      built.pos = built.pos.filter(function(p) { return !known[String(p.vendorRef).trim()]; });
+      already.forEach(function(p) { built.blocked.push({ file: p.file, reason: "Already in Acumatica as " + (known[String(p.vendorRef).trim()].orderNbr || "a PO") + ". It won't be created again, but any lines missing from the tracker will be added." }); });
+    } else if (already.length > 0) {
+      addToTracker(allowRefsFromState()).then(function() { setAcuCreateResult({ data: { ok: true, succeeded: [], trackerOnly: true }, requested: [] }); });
+      return;
+    }
     if (built.pos.length === 0) {
       if (built.blocked.length > 0) {
         toast("Cannot create any POs. " + built.blocked.length + " blocked — see below", "error");
@@ -6211,6 +6307,9 @@ function POImportTool(props) {
         }
         if (chk.existing && chk.existing.length) {
           progStep("verify", "failed", chk.existingRefs.length + " already in Acumatica — batch blocked");
+          progStep("create", "skipped", "Nothing created");
+          progStep("tracker", "skipped");
+          markInAcumatica(chk.existing);
           setAcuCreateResult({ data: { ok: false, stage: "already-exists", alreadyExists: chk.existing, succeeded: [] }, requested: posToCreate });
           toast(chk.existingRefs.length + " PO(s) already in Acumatica — batch blocked, nothing created", "error");
           setAcuCreateLoading(false);
@@ -6251,6 +6350,7 @@ function POImportTool(props) {
       // It carries the new Acumatica PO number, the line-by-line NDC confirmation,
       // and (for GGM) the dummy-cleanup result — worth keeping visible.
       setAcuCreateResult({ data: data, requested: posToCreate });
+      markInAcumatica(data.succeeded);
       if (data.ok) {
         progStep("create", "done", (data.succeeded ? data.succeeded.length : 0) + " PO(s) created");
         setBatchDone(function (prev) {
@@ -6265,7 +6365,7 @@ function POImportTool(props) {
       }
     } catch (err) {
       progStep("create", "failed", "Network error");
-      setAcuCreateResult({ data: { ok: false, stage: "fetch-error", failure: { stage: "fetch", errorDetails: [{ message: String(err) }] }, succeeded: [] }, requested: posToCreate });
+      setAcuCreateResult({ data: { ok: false, stage: "fetch-error", failure: { stage: "connection-lost", errorDetails: [{ message: "The connection dropped before we heard back, so some of these POs may have been created. Check Acumatica for these Vendor Refs before trying again: " + posToCreate.map(function(p) { return p.vendorRef; }).join(", ") + "." }] }, succeeded: [] }, requested: posToCreate });
       toast("Network error — see results", "error");
     } finally {
       setAcuCreateLoading(false);
@@ -6290,6 +6390,7 @@ function POImportTool(props) {
       // a partial success can never write a phantom row for a PO that didn't post.
       var createdAllow = {};
       (data.succeeded || []).forEach(function (s) { if (s.vendorRef) createdAllow[String(s.vendorRef).trim()] = true; });
+      ((poStatus && poStatus.perPo) || []).forEach(function (p) { if (p.inAcumatica && p.po) createdAllow[String(p.po).trim()] = true; });
       var trackerOutcome = await addToTracker(Object.keys(createdAllow).length ? createdAllow : null);
       if (trackerOutcome && trackerOutcome.failMsg) progStep("tracker", "failed", trackerOutcome.failMsg);
       else { var addedN = trackerOutcome ? trackerOutcome.okCount : 0; var skipN = trackerOutcome ? trackerOutcome.skipped : 0; progStep("tracker", "done", addedN + " added" + (skipN ? ", " + skipN + " already there" : "")); }
@@ -6389,7 +6490,7 @@ function POImportTool(props) {
       sSet("ship-notes-" + warehouse, notes); // immediate for same-browser mount
       await kvPost(kvKey, bundle);             // shared + picked up by the PO Tool poll
       // Bump the tiny marker so PO Tool tabs (which poll po:<wh>:v) notice this change.
-      var mk = (!bundle || !bundle.data || bundle.data.length === 0) ? "empty" : ((bundle.runTime || "") + "|" + (bundle.emailSent ? "1" : "0") + "|" + (bundle.shipNotes ? JSON.stringify(bundle.shipNotes).length : 0));
+      var mk = (!bundle || !bundle.data || bundle.data.length === 0) ? "empty" : ((bundle.runTime || "") + "|" + (bundle.emailSent ? "1" : "0") + "|" + (bundle.shipNotes ? shipNotesHash(bundle.shipNotes) : 0));
       kvPost(kvKey + ":v", mk).catch(function() {});
     } catch (e) { /* best-effort cleanup marking; ignore */ }
   }
@@ -6411,7 +6512,7 @@ function POImportTool(props) {
     if (!(r.uomConvFactor && r.uomConvFactor > 0)) return "NO_CONV";
     var avgPerPkg = r.avgCost * r.uomConvFactor;
     if (avgPerPkg <= 0) return null;
-    var unitCost = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice;
+    var unitCost = editedPrices[ek(r)] != null ? parseFloat(editedPrices[ek(r)]) : r.unitPrice;
     if (!unitCost) return null;
     return ((unitCost - avgPerPkg) / avgPerPkg) * 100;
   }
@@ -6471,12 +6572,12 @@ function POImportTool(props) {
   }, [activeResults, deltaSort, editedPrices]);
   var foundCount = activeResults.filter(function(r) { return r.ndcFound; }).length;
   var notFoundCount = activeResults.length - foundCount;
-  var qtyMismatchCount = activeResults.filter(function(r) { return screenshotQtys[r.ndc] != null && parseInt(screenshotQtys[r.ndc]) !== r.qty; }).length;
+  var qtyMismatchCount = activeResults.filter(function(r) { return screenshotQtys[ek(r)] != null && parseInt(screenshotQtys[ek(r)]) !== r.qty; }).length;
 
   return (
     <div>
       <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-        {[["translator", "PO Translator"], ["check", "Price Check/Message"], ["netnew", "Net New" + ((netNewList && netNewList.length) ? " (" + netNewList.length + ")" : "")]].map(function(t) { var on = subTab === t[0]; return <button key={t[0]} onClick={function() { setSubTab(t[0]); }} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{t[1]}</button>; })}
+        {[["translator", "PO Translator"], ["check", "Price Check/Message"], ["netnew", "Net New" + ((netNewList && netNewList.length) ? " (" + netNewList.length + ")" : "")]].map(function(t) { var on = subTab === t[0]; return <button key={t[0]} onClick={function() { setSubTab(t[0]); }} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: on ? TOOL_COLOR : "var(--panel,#FFFFFF)", color: on ? "#fff" : "var(--text-muted,#6B7280)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{t[1]}</button>; })}
       </div>
 
       {subTab === "check" && <div>
@@ -6486,7 +6587,7 @@ function POImportTool(props) {
           <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
             {[["default", "Company-wide (default)"], ["tp", "TP"], ["ggm", "GGM"], ["ct", "CareTria"]].map(function(s) {
               var on = pcSource === s[0];
-              return <button key={s[0]} onClick={function() { setPcSource(s[0]); if (pcResult && pcQuery.trim()) pcLookup(); }} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: on ? TOOL_COLOR : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{s[1]}</button>;
+              return <button key={s[0]} onClick={function() { setPcSource(s[0]); if (pcResult && pcQuery.trim()) pcLookup(); }} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid " + (on ? TOOL_COLOR : "var(--border,#E5E7EB)"), background: on ? TOOL_COLOR : "var(--panel,#FFFFFF)", color: on ? "#fff" : "var(--text-muted,#6B7280)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{s[1]}</button>;
             })}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", fontWeight: 500, marginBottom: 8 }}>Search by NDC or Mfr No (GEN- Inventory ID)</div>
@@ -6738,7 +6839,7 @@ function POImportTool(props) {
         </div>}
         <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
           {(function() { var pos = {}; var vendors = {}; var whs = {}; activeResults.forEach(function(r) { if (r.poNumber) pos[r.poNumber] = 1; if (r.vendorSource) vendors[r.vendorSource] = 1; if (r.warehouse) whs[r.warehouse] = 1; }); var poList = Object.keys(pos); var vendorList = Object.keys(vendors); var whList = Object.keys(whs); function copyVal(val) { navigator.clipboard.writeText(val).then(function() { toast("Copied: " + val); }).catch(function() {}); } return <>{poList.length > 0 && <div onClick={function() { copyVal(poList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>PO #</div><div style={{ fontSize: 20, fontWeight: 700, color: TOOL_COLOR, marginTop: 4 }}>{poList.join(", ")}</div></div>}{vendorList.length > 0 && <div onClick={function() { copyVal(vendorList.join(", ")); }} style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0, cursor: "pointer", transition: "all 0.15s" })} title="Click to copy"><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Vendor</div><div style={{ fontSize: 18, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{vendorList.join(", ")}</div></div>}{whList.length > 0 && <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Warehouse</div><div style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{whList.join(", ")}</div></div>}</>; })()}
-          {(function() { var totalExt = 0; activeResults.forEach(function(r) { var eq = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty; var ep = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice; if (eq && ep) totalExt += Math.round(eq * ep * 100) / 100; else if (r.totalPrice) totalExt += r.totalPrice; }); var activeStated = null; if ((vendor === "other" || vendor === "caretria") && activeFileTab && statedAmounts[activeFileTab] != null) { var currentFiles = {}; results.forEach(function(r) { if (r.sourceFile) currentFiles[r.sourceFile] = 1; }); if (currentFiles[activeFileTab]) { activeStated = statedAmounts[activeFileTab]; } } var matches = activeStated != null ? Math.abs(totalExt - activeStated) < 0.02 : null; return <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Total Price</div><div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}><span style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)" }}>{"$" + totalExt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{matches === true && <span style={{ color: "#059669", fontSize: 16 }}>{"✓"}</span>}{matches === false && <span style={{ color: "#DC2626", fontSize: 11, fontWeight: 500 }}>{"✗ off $" + Math.abs(totalExt - activeStated).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}</div></div>; })()}
+          {(function() { var totalExt = 0; activeResults.forEach(function(r) { var eq = screenshotQtys[ek(r)] != null ? parseInt(screenshotQtys[ek(r)]) : r.qty; var ep = editedPrices[ek(r)] != null ? parseFloat(editedPrices[ek(r)]) : r.unitPrice; if (eq && ep) totalExt += Math.round(eq * ep * 100) / 100; else if (r.totalPrice) totalExt += r.totalPrice; }); var activeStated = null; if ((vendor === "other" || vendor === "caretria") && activeFileTab && statedAmounts[activeFileTab] != null) { var currentFiles = {}; results.forEach(function(r) { if (r.sourceFile) currentFiles[r.sourceFile] = 1; }); if (currentFiles[activeFileTab]) { activeStated = statedAmounts[activeFileTab]; } } var matches = activeStated != null ? Math.abs(totalExt - activeStated) < 0.02 : null; return <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Total Price</div><div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}><span style={{ fontSize: 20, fontWeight: 700, color: "var(--text,#1F2937)" }}>{"$" + totalExt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{matches === true && <span style={{ color: "#059669", fontSize: 16 }}>{"✓"}</span>}{matches === false && <span style={{ color: "#DC2626", fontSize: 11, fontWeight: 500 }}>{"✗ off $" + Math.abs(totalExt - activeStated).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}</div></div>; })()}
           <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Total Items</div><div style={{ fontSize: 24, fontWeight: 700, color: "var(--text,#1F2937)", marginTop: 4 }}>{activeResults.length}</div></div>
           <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>In OData</div><div style={{ fontSize: 24, fontWeight: 700, color: "#059669", marginTop: 4 }}>{foundCount}</div></div>
           <div style={Object.assign({}, S.card, { flex: 1, padding: "16px 20px", marginBottom: 0 })}><div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", textTransform: "uppercase", fontWeight: 600 }}>Not in OData</div><div style={{ fontSize: 24, fontWeight: 700, color: notFoundCount > 0 ? "#DC2626" : "#059669", marginTop: 4 }}>{notFoundCount}</div></div>
@@ -6785,14 +6886,16 @@ function POImportTool(props) {
               {!(perFileTabs && fileList.length > 1) && <button onClick={function() { downloadCSV(results); }} style={Object.assign({}, S.btn(), { padding: "6px 14px", fontSize: 12 })}><IconCSV /> Download CSV</button>}
               {(function() {
                 var ov = poStatus ? poStatus.overall : null;
-                var busy = poStatusBusy || acuCreateLoading;
+                var busy = poStatusBusy || acuCreateLoading || trackerBusy;
                 var bd = batchDone || {};
                 var didCreate = !!bd.created;
                 var didTracker = !!(bd.tracker && bd.tracker.ok);
+                // A PO that still isn't in Acumatica keeps the button live, even if the rest is done.
+                var stillMissing = !!(poStatus && (poStatus.perPo || []).some(function(p) { return !p.inAcumatica; }));
                 // Primary action label + handler by status.
                 var primary = null;
                 if (busy) {
-                  primary = { label: acuCreateLoading ? "Creating…" : "Checking…", disabled: true, spin: true, fn: function(){} };
+                  primary = { label: acuCreateLoading ? "Creating…" : trackerBusy ? "Adding to tracker…" : "Checking…", disabled: true, spin: true, fn: function(){} };
                 } else if (!poStatus) {
                   primary = didCreate
                     ? { label: "✓ Done", disabled: true, fn: function(){}, title: "Completed this batch — Clear or re-parse to run again" }
@@ -6815,11 +6918,11 @@ function POImportTool(props) {
                 } else if (ov === "synced") {
                   primary = { label: "✓ Already complete", disabled: true, fn: function(){}, title: "This PO is already in Acumatica and on the tracker" };
                 } else { // mixed
-                  primary = (didCreate || didTracker)
+                  primary = (didCreate || didTracker) && !stillMissing
                     ? { label: "✓ Done", disabled: true, fn: function(){}, title: "Completed this batch — Clear or re-parse to run again" }
                     : { label: "→ Create + add where needed", disabled: !ok, fn: onCreatePOsClick, title: "Acts per-PO; already-existing ones are skipped" };
                 }
-                var lockCreate = didCreate; // for the Advanced "create only" item
+                var lockCreate = didCreate && !stillMissing; // for the Advanced "create only" item
                 return <>
                   <button onClick={primary.fn} disabled={primary.disabled} title={primary.title || ""} style={{ background: primary.disabled ? "var(--text-faint,#D1D5DB)" : "#047857", color: "#FFFFFF", border: "none", padding: "6px 14px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: primary.disabled ? "not-allowed" : "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>{primary.spin ? <><Spinner /> {primary.label}</> : primary.label}</button>
                   <div style={{ position: "relative", display: "inline-block" }}>
@@ -6849,10 +6952,10 @@ function POImportTool(props) {
               <th onClick={function() { setDeltaSort(deltaSort === "desc" ? "asc" : deltaSort === "asc" ? null : "desc"); }} style={Object.assign({}, S.th, { padding: "min(9px,var(--row-y,99px)) 10px", textAlign: "right", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" })}>{"Δ% Unit Cost"}{deltaSort === "desc" ? " ▾" : deltaSort === "asc" ? " ▴" : ""}</th>
             </tr></thead>
             <tbody>{sortedActiveResults.map(function(r, i) {
-              var editedQty = screenshotQtys[r.ndc] != null ? parseInt(screenshotQtys[r.ndc]) : r.qty;
-              var qtyChanged = screenshotQtys[r.ndc] != null && parseInt(screenshotQtys[r.ndc]) !== r.qty;
-              var editedPrice = editedPrices[r.ndc] != null ? parseFloat(editedPrices[r.ndc]) : r.unitPrice;
-              var priceChanged = editedPrices[r.ndc] != null && parseFloat(editedPrices[r.ndc]) !== r.unitPrice;
+              var editedQty = screenshotQtys[ek(r)] != null ? parseInt(screenshotQtys[ek(r)]) : r.qty;
+              var qtyChanged = screenshotQtys[ek(r)] != null && parseInt(screenshotQtys[ek(r)]) !== r.qty;
+              var editedPrice = editedPrices[ek(r)] != null ? parseFloat(editedPrices[ek(r)]) : r.unitPrice;
+              var priceChanged = editedPrices[ek(r)] != null && parseFloat(editedPrices[ek(r)]) !== r.unitPrice;
               var extCost = (editedQty && editedPrice) ? Math.round(editedQty * editedPrice * 100) / 100 : r.totalPrice;
               var descMM = descMismatch(r);
               // Row background: edited (amber) wins, then a description mismatch
@@ -6868,8 +6971,8 @@ function POImportTool(props) {
                 <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", minWidth: 150, wordBreak: "normal", overflowWrap: "break-word", color: descMM ? "#7E22CE" : undefined, fontWeight: descMM ? 600 : undefined })}>{r.acumaticaDesc || "—"}</td>
                 <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", whiteSpace: "nowrap", color: r.uom ? "#06B6D4" : "#9CA3AF" })}>{r.uom || "—"}</td>
                 <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", color: descMM ? "#7E22CE" : "var(--text-muted,#6B7280)", fontWeight: descMM ? 600 : undefined, minWidth: 150, wordBreak: "normal", overflowWrap: "break-word" })}>{r.drugName || "—"}</td>
-                <td style={Object.assign({}, S.td, { padding: "min(8px,var(--row-y,99px)) 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "var(--text,#374151)", background: qtyChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" value={screenshotQtys[r.ndc] != null ? screenshotQtys[r.ndc] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[r.ndc] = e.target.value; setScreenshotQtys(updated); }} /></td>
-                <td style={Object.assign({}, S.td, { padding: "min(8px,var(--row-y,99px)) 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" step="0.01" value={editedPrices[r.ndc] != null ? editedPrices[r.ndc] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[r.ndc] = e.target.value; setEditedPrices(updated); }} /></td>
+                <td style={Object.assign({}, S.td, { padding: "min(8px,var(--row-y,99px)) 8px", textAlign: "center" })}><input style={Object.assign({}, S.inp, { width: 64, padding: "6px 8px", textAlign: "center", color: qtyChanged ? "#D97706" : "var(--text,#374151)", background: qtyChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" value={screenshotQtys[ek(r)] != null ? screenshotQtys[ek(r)] : (r.qty || "")} onChange={function(e) { var updated = Object.assign({}, screenshotQtys); updated[ek(r)] = e.target.value; setScreenshotQtys(updated); }} /></td>
+                <td style={Object.assign({}, S.td, { padding: "min(8px,var(--row-y,99px)) 8px", textAlign: "right" })}><input style={Object.assign({}, S.inp, { width: 82, padding: "6px 8px", textAlign: "right", color: priceChanged ? "#D97706" : "#059669", background: priceChanged ? "rgba(245,158,11,0.1)" : "var(--panel-2,#F8F9FB)" })} type="number" step="0.01" value={editedPrices[ek(r)] != null ? editedPrices[ek(r)] : (r.unitPrice || "")} onChange={function(e) { var updated = Object.assign({}, editedPrices); updated[ek(r)] = e.target.value; setEditedPrices(updated); }} /></td>
                 <td style={Object.assign({}, S.td, { padding: "min(11px,var(--row-y,99px)) 10px", textAlign: "right", whiteSpace: "nowrap" })}>{extCost ? "$" + extCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
                 {(function() {
                   var hasAvg = r.avgCost != null && r.avgCost > 0;
@@ -6965,7 +7068,7 @@ function POImportTool(props) {
         var alreadyExists = data.alreadyExists || null;
         var allOk = data.ok === true && !failure;
         var failureRequested = failure ? requested[failure.poIndex] : null;
-        var notAttempted = failure ? requested.slice(failure.poIndex + 1) : [];
+        var notAttempted = failure && failure.poIndex != null ? requested.slice(failure.poIndex + 1) : [];
         var trackerOnly = data.trackerOnly === true;
         return <div onClick={function() { setAcuCreateResult(null); setDummyDelete(null); setCreateProgress(null); }} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
           <div onClick={function(e) { e.stopPropagation(); }} style={{ background: "var(--panel,#FFFFFF)", borderRadius: 8, padding: 24, width: "min(720px, 92vw)", maxHeight: "85vh", overflow: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>
@@ -6975,7 +7078,11 @@ function POImportTool(props) {
             {renderProgressSteps(TOOL_COLOR)}
 
             {alreadyExists && <div style={{ background: "rgba(180,83,9,0.06)", border: "1px solid rgba(180,83,9,0.25)", borderRadius: 6, padding: 12, marginBottom: 16 }}>
-              <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 10 }}>These POs already exist in Acumatica, so nothing was created. You can still add them to the receiving tracker below (any already on the tracker are skipped).</div>
+              <div style={{ fontSize: 13, color: "var(--text-2,#374151)", marginBottom: 10 }}>{(function() {
+                var have = {}; alreadyExists.forEach(function(e) { have[String(e.vendorRef).trim()] = 1; });
+                var missing = requested.filter(function(p) { return !have[String(p.vendorRef).trim()]; }).length;
+                return "These POs already exist in Acumatica, so nothing was created. You can still add them to the receiving tracker below (any already on the tracker are skipped)." + (missing > 0 ? " " + missing + " other PO" + (missing === 1 ? " isn't" : "s aren't") + " in Acumatica yet: close this and click Create again to create just " + (missing === 1 ? "that one." : "those.") : "");
+              })()}</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {alreadyExists.map(function(e, i) {
                   return <div key={i} style={{ fontSize: 12, background: "var(--panel,#FFFFFF)", border: "1px solid #FED7AA", borderRadius: 6, padding: "8px 10px" }}>
@@ -7066,9 +7173,9 @@ function POImportTool(props) {
             </div>}
 
             {failure && <div style={{ background: "rgba(220,38,38,0.04)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 6, padding: 12, marginBottom: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#DC2626", marginBottom: 6 }}>Failed PO #{failure.poIndex + 1}:</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#DC2626", marginBottom: 6 }}>{failure.poIndex != null ? "Failed PO #" + (failure.poIndex + 1) + ":" : "What happened:"}</div>
               <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", marginBottom: 8 }}>
-                <div>Vendor Ref: <span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{failure.vendorRef}</span>{failureRequested ? <> {"·"} File: <span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{(failureRequested.file || "").split("/").pop()}</span></> : null}</div>
+                {failure.vendorRef && <div>Vendor Ref: <span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{failure.vendorRef}</span>{failureRequested ? <> {"·"} File: <span style={{ fontFamily: "monospace", color: "var(--text-2,#374151)" }}>{(failureRequested.file || "").split("/").pop()}</span></> : null}</div>}
                 <div>Stage: <span style={{ color: "var(--text-2,#374151)" }}>{failure.stage}</span>{failure.status ? <> {"·"} HTTP {failure.status}</> : null}</div>
               </div>
               {failure.errorDetails && failure.errorDetails.length > 0 && <div style={{ background: "var(--panel,#FFFFFF)", border: "1px solid #FECACA", borderRadius: 4, padding: 8, fontSize: 11, color: "var(--err-text,#7F1D1D)" }}>
@@ -7120,7 +7227,7 @@ function POImportTool(props) {
                   <thead><tr style={{ background: "var(--panel-2,#F9FAFB)" }}>{["Supplier", "NDC", "Product Description", "Pkg Size", "Pkg Qty", "Expected BOH", "PO No.", "Order Date"].map(function(h) { return <th key={h} style={{ padding: "5px 8px", textAlign: "left", color: "var(--text-muted,#6B7280)", fontWeight: 600, whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--panel-2,#F9FAFB)" }}>{h}</th>; })}</tr></thead>
                   <tbody>{t.rows.map(function(row, ri) {
                     return <tr key={ri} style={{ borderTop: "1px solid var(--border-soft,#F3F4F6)" }}>{row.map(function(cell, ci) {
-                      return <td key={ci} style={{ padding: "5px 8px", color: "var(--text-2,#374151)", whiteSpace: "nowrap", maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", fontStyle: ci === 5 ? "italic" : "normal", color: ci === 5 ? "#9CA3AF" : "var(--text-2,#374151)" }}>{ci === 5 ? "= Pkg Size × Pkg Qty" : String(cell)}</td>;
+                      return <td key={ci} style={{ padding: "5px 8px", whiteSpace: "nowrap", maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", fontStyle: ci === 5 ? "italic" : "normal", color: ci === 5 ? "#9CA3AF" : "var(--text-2,#374151)" }}>{ci === 5 ? "= Pkg Size × Pkg Qty" : String(cell)}</td>;
                     })}</tr>;
                   })}</tbody>
                 </table>
@@ -7213,9 +7320,12 @@ function HillsTracker(props) {
     var m = true;
     var poll = setInterval(async function() {
       try {
+        if (kvPending(kvMetaKey)) return;
+        var before = metaRef.current;
         var resp = await kvGet(kvMetaKey);
         var json = await resp.json();
         if (!m || !json.data || typeof json.data !== "object") return;
+        if (kvPending(kvMetaKey) || metaRef.current !== before) return;   // typed something meanwhile
         var remote = json.data;
         if (JSON.stringify(remote) !== JSON.stringify(metaRef.current)) {
           // Merge: remote wins for fields the local user hasn't touched recently
@@ -7230,12 +7340,12 @@ function HillsTracker(props) {
 
   function updateMeta(po, field, value) {
     var updated = Object.assign({}, meta);
-    if (!updated[po]) updated[po] = {};
+    updated[po] = Object.assign({}, updated[po] || {});
     updated[po][field] = value;
     setMeta(updated);
     sSet(storageKey, updated);
     // Save to KV for sharing
-    kvPost(kvMetaKey, updated).catch(function() {});
+    kvSaveShared(kvMetaKey, updated, toast);
   }
 
   // Arrow up/down move focus between rows within the same editable column (ETA / Notes).
@@ -7385,6 +7495,7 @@ function HillsTracker(props) {
   // grouped BY WAREHOUSE (CA, PA, CO, NJ, ...). One draft per warehouse, each to
   // that warehouse's own contacts. Pawtree and any non-Hills warehouse are
   // skipped (no contact mapping to email).
+  // Pawtree POs ship to the Central Pet warehouse code, so they are skipped by vendor.
   var overdueByWh = useMemo(function() {
     var groups = {}; // rawWh -> { wh, label, vendor, to, cc, pos:[{po, eta, ordered}] }
     data.forEach(function(r) {
@@ -7392,9 +7503,10 @@ function HillsTracker(props) {
       var pm = meta[po] || {};
       if (!pm.eta || !isDatePast(pm.eta)) return;        // only red ETAs
       var wh = (r.Warehouse || "").trim();
+      if (simplifyWarehouse(wh, r.Vendor) === "CA - Pawtree") return;
       var info = hpVendorInfo(wh);
       if (!info) return;                                  // not an emailable Hills wh
-      if (!groups[wh]) groups[wh] = { wh: wh, label: info.label, short: info.short, vendor: info.vendor, to: info.to, cc: info.cc, pos: [] };
+      if (!groups[wh]) groups[wh] = { wh: wh, label: info.label, short: info.short, vendor: info.vendor, to: info.to, cc: info.cc, usedOverride: info.usedOverride, pos: [] };
       groups[wh].pos.push({ po: po, eta: pm.eta, ordered: formatDate(r.DateOrdered) });
     });
     return groups;
@@ -7552,7 +7664,7 @@ function HillsTracker(props) {
               </div>
             </td>
             <td style={S.td}>
-              <input type="text" data-navcol="eta" data-navrow={i} onKeyDown={function(e) { hpNav(e, "eta", i); }} value={poMeta.eta || ""} onChange={function(e) { updateMeta(po, "eta", e.target.value); }} onBlur={function(e) { var norm = normalizeEta(e.target.value, orderedDate); if (norm !== (poMeta.eta || "")) updateMeta(po, "eta", norm); }} placeholder="mm/dd/yyyy" style={Object.assign({}, S.inp, { padding: "6px 10px", background: etaPast ? "rgba(220,38,38,0.06)" : (poMeta.eta ? "var(--panel-2,#F9FAFB)" : "#FBEADB"), borderColor: etaPast ? "rgba(220,38,38,0.3)" : (poMeta.eta ? "var(--border,#E5E7EB)" : "transparent"), color: etaPast ? "#DC2626" : "var(--text-2,#374151)" })} />
+              <input type="text" data-navcol="eta" data-navrow={i} onKeyDown={function(e) { hpNav(e, "eta", i); }} value={poMeta.eta || ""} onChange={function(e) { updateMeta(po, "eta", e.target.value); }} onBlur={function(e) { var norm = normalizeEta(e.target.value, orderedDate); if (norm !== (poMeta.eta || "")) updateMeta(po, "eta", norm); }} placeholder="mm/dd/yyyy" style={Object.assign({}, S.inp, { padding: "6px 10px", background: etaPast ? "rgba(220,38,38,0.06)" : (poMeta.eta ? "var(--panel-2,#F9FAFB)" : "var(--eta-empty,#FBEADB)"), borderColor: etaPast ? "rgba(220,38,38,0.3)" : (poMeta.eta ? "var(--border,#E5E7EB)" : "transparent"), color: etaPast ? "#DC2626" : "var(--text-2,#374151)" })} />
               {etaPast && <div style={{ fontSize: 10, color: "#DC2626", marginTop: 2, fontWeight: 500 }}>Should be delivered</div>}
             </td>
             <td style={S.td}>
@@ -7616,15 +7728,15 @@ function FuzeTracker(props) {
   }, [cred]);
 
   var _lastFetched = useState(null), lastFetched = _lastFetched[0], setLastFetched = _lastFetched[1];
+  var whNow = useRef(whTab); whNow.current = whTab;   // so a slow answer never lands under another warehouse
   var fetchSheet = useCallback(function(wh, silent) {
     if (!silent) setLoading(true);
     fetch("/api/sheets?wh=" + encodeURIComponent(wh) + "&_t=" + Date.now(), { cache: "no-store" })
       .then(function(r) { return r.json(); })
       .then(function(json) {
-        if (json.error) { if (!silent) toast(json.error, "error"); setData([]); }
+        if (json.error) { if (!silent) { toast(json.error, "error"); if (whNow.current === wh) setData([]); } }   // a background refresh that fails keeps what's on screen
         else {
-          setData(json.data || []);
-          setLastFetched(Date.now());
+          if (whNow.current === wh) { setData(json.data || []); setLastFetched(Date.now()); }
           if (!silent) toast("Loaded " + (json.count || 0) + " items for " + wh);
           kvPost("fuze-tracker-" + wh, { data: json.data || [], fetchedAt: Date.now() }).catch(function() {});
         }
@@ -7643,10 +7755,11 @@ function FuzeTracker(props) {
 
   useEffect(function() {
     var m = true;
+    setData([]); setLastFetched(null); setLoading(true);   // don't show the last warehouse's rows under this one
     kvGet("fuze-tracker-" + whTab).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
       if (!m) return;
       if (d && d.data && d.data.data && d.data.data.length > 0) {
-        setData(d.data.data);
+        setData(d.data.data); setLastFetched(d.data.fetchedAt || null); setLoading(false);
         var resetTime = getTodayReset();
         if (d.data.fetchedAt && d.data.fetchedAt < resetTime) {
           fetchSheet(whTab, true);
@@ -7804,15 +7917,15 @@ function GGMTracker(props) {
   }, [cred]);
 
   var _lastFetched = useState(null), lastFetched = _lastFetched[0], setLastFetched = _lastFetched[1];
+  var whNow = useRef(whTab); whNow.current = whTab;   // so a slow answer never lands under another warehouse
   var fetchSheet = useCallback(function(wh, silent) {
     if (!silent) setLoading(true);
     fetch("/api/sheets?wh=" + encodeURIComponent(wh) + "&_t=" + Date.now(), { cache: "no-store" })
       .then(function(r) { return r.json(); })
       .then(function(json) {
-        if (json.error) { if (!silent) toast(json.error, "error"); setData([]); }
+        if (json.error) { if (!silent) { toast(json.error, "error"); if (whNow.current === wh) setData([]); } }   // a background refresh that fails keeps what's on screen
         else {
-          setData(json.data || []);
-          setLastFetched(Date.now());
+          if (whNow.current === wh) { setData(json.data || []); setLastFetched(Date.now()); }
           if (!silent) toast("Loaded " + (json.count || 0) + " items for " + wh);
           kvPost(KV_PREFIX + wh, { data: json.data || [], fetchedAt: Date.now() }).catch(function() {});
         }
@@ -7831,10 +7944,11 @@ function GGMTracker(props) {
 
   useEffect(function() {
     var m = true;
+    setData([]); setLastFetched(null); setLoading(true);   // don't show the last warehouse's rows under this one
     kvGet(KV_PREFIX + whTab).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
       if (!m) return;
       if (d && d.data && d.data.data && d.data.data.length > 0) {
-        setData(d.data.data);
+        setData(d.data.data); setLastFetched(d.data.fetchedAt || null); setLoading(false);
         var resetTime = getTodayReset();
         if (d.data.fetchedAt && d.data.fetchedAt < resetTime) {
           fetchSheet(whTab, true);
@@ -8724,7 +8838,7 @@ function TruckloaderTool(props) {
     "HILL-CP-CA": { label: "California", shortCode: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
     "PHIL-PA":    { label: "Pennsylvania", shortCode: "PA", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-CO":    { label: "Colorado", shortCode: "CO", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-SC":    { label: "South Carolina", shortCode: "SC", cpTo: "PHIL_SC_RECIPIENTS_TODO, hd-purchaseorders@vetcove.com" },
+    "PHIL-SC":    { label: "South Carolina", shortCode: "SC", cpTo: "hd-purchaseorders@vetcove.com" },
   };
   var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
 
@@ -8994,38 +9108,30 @@ function TruckloaderTool(props) {
   function setAssignmentPallets(truckLabel, inventoryID, newPallets) {
     var np = parseInt(newPallets, 10);
     if (isNaN(np) || np < 0) return;
-    setTruckGroups(function(prev) {
-      if (!prev) return prev;
-      return prev.map(function(tk) {
-        if (tk.isError || tk.label !== truckLabel) return tk;
-        var newAssign = tk.assignments.map(function(a) {
-          if (a.inventoryID !== inventoryID) return a;
-          var perPalletQty = (a.pallets > 0) ? (a.orderQty / a.pallets) : 0;
-          var perPalletLbs = (a.pallets > 0) ? ((a.lbs || 0) / a.pallets) : 0;
-          return Object.assign({}, a, {
-            pallets: np,
-            orderQty: Math.round(perPalletQty * np),
-            lbs: Math.round(perPalletLbs * np * 10) / 10,
-          });
-        });
-        var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0);
-        return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT });
+    // Per-pallet amounts come from the order table, so a line set to 0 can go back up.
+    var src = orderItems.find(function(it) { return it.inventoryID === inventoryID; }) || {};
+    var cpp = src.casesPerPallet || 1, lpp = src.lbsPerPallet || 0;
+    // An item can be split over two trucks: the order table needs the total of both.
+    var totalPals = 0;
+    var next = (truckGroups || []).map(function(tk) {
+      if (tk.isError) return tk;
+      var mine = tk.label === truckLabel;
+      var newAssign = tk.assignments.map(function(a) {
+        if (a.inventoryID !== inventoryID) return a;
+        totalPals += mine ? np : a.pallets;
+        return mine ? Object.assign({}, a, { pallets: np, orderQty: np * cpp, lbs: Math.round(np * lpp * 10) / 10 }) : a;
       });
+      if (!mine) return tk;
+      var newLbs = newAssign.reduce(function(s, x) { return s + (x.lbs || 0); }, 0);
+      return Object.assign({}, tk, { assignments: newAssign, totalLbs: newLbs, remaining: TARGET - newLbs, needsFill: newLbs < MIN_WEIGHT });
     });
+    setTruckGroups(next);
     // Also write the pallet change back to orderItems (the source of truth that
     // optimizeTrucks rebuilds from) so a later re-optimize remembers the edit.
-    setOrderItems(function(prev) {
-      return (prev || []).map(function(it) {
-        if (it.inventoryID !== inventoryID) return it;
-        var cpp = it.casesPerPallet || 1;
-        return Object.assign({}, it, {
-          roundedPallets: np,
-          caseNeed: np * cpp,
-          orderQty: np * cpp,
-          totalLbs: np * it.lbsPerPallet,
-        });
-      });
-    });
+    setOrderItems(orderItems.map(function(it) {
+      if (it.inventoryID !== inventoryID) return it;
+      return Object.assign({}, it, { roundedPallets: totalPals, caseNeed: totalPals * cpp, orderQty: totalPals * cpp, totalLbs: totalPals * lpp });
+    }));
   }
 
   function optimizeTrucks() {
@@ -9041,7 +9147,12 @@ function TruckloaderTool(props) {
     var errors = [];
     orderItems.forEach(function(item, idx) {
       var weight = Math.round(item.totalLbs * 100);
-      if (weight <= 0) return;
+      if (weight <= 0) {
+        // No pallet weight = can't be put on a truck. Say so instead of dropping it silently.
+        // Zero pallets on a known item was the user's choice; on an unknown one it just means we have no pallet size.
+        if (item.roundedPallets > 0 || (!item.inHillsMaster && item.caseNeed > 0)) errors.push({ idx: idx, reason: item.inHillsMaster ? "No pallet weight in Hills Master" : "Not in Hills Master" });
+        return;
+      }
       var doh = dohLookup[item.inventoryID] != null ? dohLookup[item.inventoryID] : null;
       var urgency = doh != null ? doh : item.qtyAvail;
       if (weight > target) {
@@ -9092,10 +9203,12 @@ function TruckloaderTool(props) {
     setTruckGroups(trucks);
     setFillAdded([]);
     setStep("trucks");
+    var nTrucks = trucks.filter(function(t) { return !t.isError; }).length;
     var underFill = trucks.filter(function(t) { return t.needsFill; }).length;
     var dohNote = Object.keys(dohLookup).length > 0 ? " (sorted by DOH)" : " (sorted by available qty)";
-    if (underFill > 0) toast(trucks.length + " trucks created" + dohNote + ". " + underFill + " flagged to fill (<35k lbs)", "info");
-    else toast(trucks.length + " trucks optimized" + dohNote + "!");
+    if (underFill > 0) toast(nTrucks + " trucks created" + dohNote + ". " + underFill + " flagged to fill (<35k lbs)", "info");
+    else toast(nTrucks + " trucks optimized" + dohNote + "!");
+    if (errors.length > 0) toast(errors.length + (errors.length === 1 ? " item isn't" : " items aren't") + " on any truck. See the list above the trucks.", "error");
   }
 
   // Incrementally add the chosen fill items to the EXISTING truck layout without
@@ -9212,8 +9325,12 @@ function TruckloaderTool(props) {
   var _ediSending = useState(false), ediSending = _ediSending[0], setEdiSending = _ediSending[1];
   var _ediConfirm = useState(false), ediConfirm = _ediConfirm[0], setEdiConfirm = _ediConfirm[1];
   var _ediResult  = useState(null),  ediResult  = _ediResult[0],  setEdiResult  = _ediResult[1];
-  var _ediSent    = useState(false), ediSent    = _ediSent[0],    setEdiSent    = _ediSent[1];
-  var _createdPOs = useState([]),    createdPOs = _createdPOs[0],  setCreatedPOs = _createdPOs[1];
+  // Kept per warehouse, so one warehouse's POs can't be sent or emailed under another.
+  var _made = useState({}), made = _made[0], setMade = _made[1];
+  function patchMade(p) { var w = warehouse; setMade(function(prev) { var u = Object.assign({}, prev); u[w] = Object.assign({}, prev[w] || {}, p); return u; }); }
+  var ediSent = !!(made[warehouse] || {}).sent, createdPOs = (made[warehouse] || {}).pos || [];
+  function setEdiSent(v) { patchMade({ sent: v }); }
+  function setCreatedPOs(v) { patchMade({ pos: v }); }
 
   async function createPOsInAcumatica() {
     setAcuConfirm(false);
@@ -9226,7 +9343,7 @@ function TruckloaderTool(props) {
     var trucksPayload = validTrucks.map(function(t) {
       return {
         label: t.label,
-        lines: t.assignments.filter(function(a) { return !a.error; }).map(function(a) {
+        lines: t.assignments.filter(function(a) { return !a.error && a.orderQty > 0; }).map(function(a) {
           return {
             inventoryID: String(a.inventoryID),
             orderQty: Number.isInteger(a.orderQty) ? a.orderQty : Math.round(a.orderQty)
@@ -9695,6 +9812,14 @@ function TruckloaderTool(props) {
 
     {/* TRUCK ASSIGNMENTS */}
     {step === "trucks" && truckGroups && <div>
+      {(function() {
+        var off = truckGroups.filter(function(t) { return t.isError; })[0];
+        if (!off) return null;
+        return <div style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid rgba(220,38,38,0.3)", borderRadius: 12, padding: "12px 16px", marginBottom: 16, fontSize: 13, color: "var(--err-text,#B91C1C)" }}>
+          <strong>{"⚠"} {off.assignments.length} {off.assignments.length === 1 ? "item isn't" : "items aren't"} on any truck and won't be ordered</strong>
+          {off.assignments.map(function(a, i) { return <div key={i} style={{ marginTop: 4, fontSize: 12 }}><span style={{ fontFamily: "monospace", fontWeight: 600 }}>{a.inventoryID}</span> {a.description} {"·"} {a.error}</div>; })}
+        </div>;
+      })()}
       <div style={Object.assign({}, S.card, { display: "flex", justifyContent: "space-between", alignItems: "center" })}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ fontWeight: 600, color: "var(--text-2,#374151)" }}>Truck Assignments</span>
@@ -9722,6 +9847,9 @@ function TruckloaderTool(props) {
           <div style={{ fontSize: 13, color: "var(--text-muted,#6B7280)", background: "var(--tint-amber,#FEF3C7)", border: "1px solid #FCD34D", borderRadius: 8, padding: "10px 12px", marginBottom: 16 }}>
             All POs will be created with status <b>On Hold</b>. They will not release, print, or email Hill's until you manually click <b>Remove Hold</b> in Acumatica.
           </div>
+          {createdPOs.length > 0 && <div style={{ fontSize: 13, color: "#DC2626", background: "var(--tint-red,#FEF2F2)", border: "1px solid rgba(220,38,38,0.3)", borderRadius: 8, padding: "10px 12px", marginBottom: 16 }}>
+            {"⚠"} You already created {createdPOs.length} PO{createdPOs.length === 1 ? "" : "s"} for {warehouse} ({createdPOs.map(function(p) { return p.orderNbr; }).join(", ")}). Continuing creates new ones as well.
+          </div>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <button onClick={function() { setAcuConfirm(false); }} style={S.btn("ghost")}>Cancel</button>
             <button onClick={createPOsInAcumatica} style={Object.assign({}, S.btn(), { background: "#1E40AF", borderColor: "#1E40AF" })}>Yes, Create POs</button>
@@ -9773,7 +9901,7 @@ function TruckloaderTool(props) {
                 } else {
                   label = "Acumatica";
                 }
-                return <div key={ei} style={{ background: "#FFF", borderLeft: "3px solid " + (e.scope === "header" ? "#B91C1C" : e.scope === "line" ? "#D97706" : "#6B7280"), padding: "6px 10px", marginBottom: 4, borderRadius: 4 }}>
+                return <div key={ei} style={{ background: "var(--panel,#FFFFFF)", borderLeft: "3px solid " + (e.scope === "header" ? "#B91C1C" : e.scope === "line" ? "#D97706" : "#6B7280"), padding: "6px 10px", marginBottom: 4, borderRadius: 4 }}>
                   <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 2 }}>{label}</div>
                   <div style={{ fontSize: 12, color: "var(--text,#1F2937)" }}>{e.message}</div>
                   {e.value !== undefined && e.value !== null && e.value !== "" && <div style={{ fontSize: 10, fontFamily: "monospace", color: "var(--text-muted,#6B7280)", marginTop: 2 }}>value sent: {String(e.value)}</div>}
@@ -9782,7 +9910,7 @@ function TruckloaderTool(props) {
             </div>}
             {acuResult.failure.rawBody && <details style={{ fontSize: 11, marginTop: 8 }}>
               <summary style={{ cursor: "pointer", color: "var(--text-muted,#6B7280)" }}>Show technical details</summary>
-              <pre style={{ background: "#FFF", padding: 8, borderRadius: 4, overflow: "auto", maxHeight: 200, marginTop: 4 }}>{acuResult.failure.rawBody}</pre>
+              <pre style={{ background: "var(--panel,#FFFFFF)", padding: 8, borderRadius: 4, overflow: "auto", maxHeight: 200, marginTop: 4 }}>{acuResult.failure.rawBody}</pre>
             </details>}
           </div>}
           {acuResult.error && <div style={{ background: "var(--tint-red,#FEE2E2)", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12, marginBottom: 12, fontSize: 13, color: "var(--err-text,#991B1B)" }}>
@@ -9881,7 +10009,7 @@ function TruckloaderTool(props) {
                 })}
               </tr></thead>
               <tbody>{sortedFillList().slice(0, 150).map(function(f, fi, arr) {
-                var urgBg = f.combined === 0 ? "var(--tint-red,#FEF2F2)" : f.combined <= 14 ? "var(--tint-amber,#FFF7ED)" : f.combined <= 30 ? "var(--tint-amber,#FFFBEB)" : "#FFFFFF";
+                var urgBg = f.combined === 0 ? "var(--tint-red,#FEF2F2)" : f.combined <= 14 ? "var(--tint-amber,#FFF7ED)" : f.combined <= 30 ? "var(--tint-amber,#FFFBEB)" : "var(--panel,#FFFFFF)";
                 var urgCol = f.combined === 0 ? "#DC2626" : f.combined <= 14 ? "#EA580C" : f.combined <= 30 ? "#CA8A04" : "#16A34A";
                 var c = fillCalc(f);
                 var dailySales = c.dailySales;
@@ -10386,7 +10514,7 @@ function VendorInventoryTool(props) {
   function CheckList(opts) {
     var items = opts.items, sel = opts.sel, setter = opts.setter, title = opts.title, count = opts.count, groups = opts.groups;
     var rowStyle = { display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", cursor: "pointer", fontSize: 12.5, color: "var(--text-2,#374151)", borderRadius: 5 };
-    function box(checked) { return <span style={{ width: 15, height: 15, flexShrink: 0, borderRadius: 4, border: checked ? "none" : "1.5px solid #CBD5E1", background: checked ? TOOL : "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>{checked ? <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : null}</span>; }
+    function box(checked) { return <span style={{ width: 15, height: 15, flexShrink: 0, borderRadius: 4, border: checked ? "none" : "1.5px solid #CBD5E1", background: checked ? TOOL : "var(--panel,#FFFFFF)", display: "flex", alignItems: "center", justifyContent: "center" }}>{checked ? <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : null}</span>; }
     function row(value, label) {
       var checked = !!sel[value];
       return <div key={value} onClick={function() { toggleIn(setter, sel, value); }} style={Object.assign({}, rowStyle, { background: checked ? "rgba(8,145,178,0.06)" : "transparent" })}>{box(checked)}<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span></div>;
@@ -10429,7 +10557,7 @@ function VendorInventoryTool(props) {
       <div style={{ display: "flex", flexDirection: "column", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, overflow: "hidden" }}>
         {[["all", "All"], ["yes", "Backordered"], ["no", "Not backordered"]].map(function(opt, i) {
           var on = boFilter === opt[0];
-          return <button key={opt[0]} onClick={function() { setBoFilter(opt[0]); }} style={{ padding: "7px 12px", fontSize: 12.5, fontWeight: on ? 700 : 500, border: "none", borderTop: i === 0 ? "none" : "1px solid #E5E7EB", background: on ? TOOL : "#fff", color: on ? "#fff" : "#6B7280", cursor: "pointer", textAlign: "left", fontFamily: "'Varela Round', sans-serif" }}>{opt[1]}</button>;
+          return <button key={opt[0]} onClick={function() { setBoFilter(opt[0]); }} style={{ padding: "7px 12px", fontSize: 12.5, fontWeight: on ? 700 : 500, border: "none", borderTop: i === 0 ? "none" : "1px solid var(--border,#E5E7EB)", background: on ? TOOL : "var(--panel,#FFFFFF)", color: on ? "#fff" : "var(--text-muted,#6B7280)", cursor: "pointer", textAlign: "left", fontFamily: "'Varela Round', sans-serif" }}>{opt[1]}</button>;
         })}
       </div>
     </div>
@@ -10589,14 +10717,19 @@ function DiscontinuedTool(props) {
       // Assign a permanent discontinue date to any item we haven't seen before
       // (for this vendor). Existing dates are never changed.
       var vend = tabId;
-      var nextDates = Object.assign({}, discDates);
+      // Re-read the saved dates first. If they can't be read, don't date anything: saving a
+      // list built from nothing would reset every vendor's discontinued dates to today.
+      var dRes = await kvGet(DATES_KV);
+      var dJson = dRes.ok ? await dRes.json() : null;
+      if (dJson && dJson.data && typeof dJson.data === "object") setDiscDates(dJson.data);
+      var nextDates = Object.assign({}, (dJson && dJson.data) || {});
       var changed = false;
       rows.forEach(function(r) {
         if (!r.inventoryId) return;
         var key = vend + "||" + r.inventoryId;
         if (!nextDates[key]) { nextDates[key] = todayISO(); changed = true; }
       });
-      if (changed) saveDates(nextDates);
+      if (changed && dJson) saveDates(nextDates);
       setRowsByTab(function(prev) { return Object.assign({}, prev, { [tabId]: rows }); });
       setLastPull(function(prev) { return Object.assign({}, prev, { [tabId]: Date.now() }); });
     } catch (e) {
@@ -10641,7 +10774,7 @@ function DiscontinuedTool(props) {
 
     {/* Vendor sub-tabs */}
     <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-      {VENDOR_TABS.map(function(t) { var on = tab === t.id; return <button key={t.id} onClick={function() { setTab(t.id); }} style={{ padding: "8px 20px", borderRadius: 8, border: "1px solid " + (on ? TOOL : "var(--border,#E5E7EB)"), background: on ? TOOL : "#fff", color: on ? "#fff" : "#6B7280", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'Varela Round', sans-serif" }}>{t.label}</button>; })}
+      {VENDOR_TABS.map(function(t) { var on = tab === t.id; return <button key={t.id} onClick={function() { setTab(t.id); }} style={{ padding: "8px 20px", borderRadius: 8, border: "1px solid " + (on ? TOOL : "var(--border,#E5E7EB)"), background: on ? TOOL : "var(--panel,#FFFFFF)", color: on ? "#fff" : "var(--text-muted,#6B7280)", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'Varela Round', sans-serif" }}>{t.label}</button>; })}
     </div>
 
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
@@ -10704,7 +10837,9 @@ function OOSTracker(props) {
   function normalizeNdc(s) { return (s || "").replace(/\D/g, ""); }
   // Which Acumatica warehouses (and which Google Sheets) are relevant per OOS tab
   var TAB_WAREHOUSES = { fuzerx: ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC"], gogomeds: ["GGM-KY", "GGM-AZ"], cgp: [], phillips: ["PHIL-CO", "PHIL-PA", "PHIL-SC"], caretria: ["CT-FL"] };
+  var orderReq = useRef(0);   // only the newest request may fill the table (tabs can be switched mid-load)
   function loadOrderMap(forceFresh) {
+    var req = ++orderReq.current;
     var whsForTab = TAB_WAREHOUSES[tab] || [];
     setOrderMapLoading(true);
     var refreshParam = forceFresh ? "?refresh=1" : "";
@@ -10740,6 +10875,7 @@ function OOSTracker(props) {
       var d = new Date(t); return isNaN(d.getTime()) ? null : d.getTime();
     }
     Promise.all([sheetPromise, openPoPromise, hillsMetaPromise, crossRefPromise, ndcLookupPromise]).then(function(all) {
+      if (req !== orderReq.current) return;
       var sheetResults = all[0];
       var openPoJson = all[1];
       var hillsMetaResp = all[2];
@@ -10956,6 +11092,8 @@ function OOSTracker(props) {
         if (parsed.fuze) parsed.fuze.forEach(function(r) { prevIds["fuzerx:" + r.MANUFACTURER_NO] = true; });
         if (parsed.ggm) parsed.ggm.forEach(function(r) { prevIds["gogomeds:" + r.MANUFACTURER_NO] = true; });
         if (parsed.cgp) parsed.cgp.forEach(function(r) { prevIds["cgp:" + r.MANUFACTURER_NO] = true; });
+        if (parsed.ph) parsed.ph.forEach(function(r) { prevIds["phillips:" + r.MANUFACTURER_NO] = true; });
+        if (parsed.ct) parsed.ct.forEach(function(r) { prevIds["caretria:" + r.MANUFACTURER_NO] = true; });
         // Only rotate prevItems if current data actually has rows — otherwise keep whatever's already in prev
         if (Object.keys(prevIds).length > 0) {
           kvPost(OOS_PREV_ITEMS_KEY, prevIds);
@@ -11018,6 +11156,9 @@ function OOSTracker(props) {
       kvGet(OOS_NOTES_MISS_KEY).then(function(r) { return r.ok ? r.json() : null; })
     ]).then(function(results) {
       if (!m) return;
+      // A failed read must not look like "no notes yet": the first-time setup below would
+      // save the old legacy notes over everyone's current ones.
+      if (!results[0] || !results[3]) { toast("Couldn't load the shared notes. Reload the page before adding any.", "error"); return; }
       var permRaw = results[0] && results[0].data ? (typeof results[0].data === "string" ? JSON.parse(results[0].data) : results[0].data) : null;
       var missRaw = results[3] && results[3].data ? (typeof results[3].data === "string" ? JSON.parse(results[3].data) : results[3].data) : {};
       delete missRaw._savedAt;
@@ -11048,18 +11189,19 @@ function OOSTracker(props) {
     // so we don't needlessly re-render when nothing is new.
     var lastNotesSaved = null, lastPermSaved = null;
     var iv = setInterval(function() {
+      if (kvPending(OOS_KV_KEY) || kvPending(OOS_NOTES_PERM_KEY)) return;   // still saving what was just typed
       kvGet(OOS_KV_KEY).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
         if (d && d.data) {
           var parsed = typeof d.data === "string" ? JSON.parse(d.data) : d.data;
           var sa = parsed._savedAt || 0;
-          if (sa !== lastNotesSaved) { lastNotesSaved = sa; delete parsed._savedAt; setNotes(parsed); }
+          if (sa !== lastNotesSaved && !kvPending(OOS_KV_KEY)) { lastNotesSaved = sa; delete parsed._savedAt; setNotes(parsed); }
         }
       }).catch(function() {});
       kvGet(OOS_NOTES_PERM_KEY).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
         if (d && d.data) {
           var parsed = typeof d.data === "string" ? JSON.parse(d.data) : d.data;
           var sa = parsed._savedAt || 0;
-          if (sa !== lastPermSaved) { lastPermSaved = sa; delete parsed._savedAt; setPermNotes(parsed); }
+          if (sa !== lastPermSaved && !kvPending(OOS_NOTES_PERM_KEY)) { lastPermSaved = sa; delete parsed._savedAt; setPermNotes(parsed); }
         }
       }).catch(function() {});
     }, 60000);
@@ -11125,7 +11267,7 @@ function OOSTracker(props) {
     return { fuze: fuze, ggm: ggm, cgp: cgp, ct: ct, ph: ph };
   }
   function whStyle(d) {
-    var bg = d === "Brooklyn" ? "var(--tint-blue,#EFF6FF)" : d === "Ohio" ? "var(--tint-green,#ECFDF5)" : d === "Hayward" ? "var(--tint-amber,#FFF7ED)" : d === "Dallas" ? "#ECFEFF" : d === "Long Island" ? "#EEF2FF" : d === "San Diego" ? "var(--tint-amber,#FFF7ED)" : d === "Firebird" ? "var(--tint-purple,#F5F3FF)" : d === "Kentucky" ? "var(--tint-purple,#F5F3FF)" : d === "Arizona" ? "#FDF2F8" : d === "Hills CA" ? "#FEF9C3" : d === "Hills NJ" ? "#E0F2FE" : d === "Hills FL" ? "#FFE4E6" : d === "Hills TX" ? "#CCFBF1" : "var(--border-soft,#F3F4F6)";
+    var bg = d === "Brooklyn" ? "var(--tint-blue,#EFF6FF)" : d === "Ohio" ? "var(--tint-green,#ECFDF5)" : d === "Hayward" ? "var(--tint-amber,#FFF7ED)" : d === "Dallas" ? "rgba(6,182,212,0.10)" : d === "Long Island" ? "rgba(99,102,241,0.10)" : d === "San Diego" ? "var(--tint-amber,#FFF7ED)" : d === "Firebird" ? "var(--tint-purple,#F5F3FF)" : d === "Kentucky" ? "var(--tint-purple,#F5F3FF)" : d === "Arizona" ? "rgba(219,39,119,0.08)" : d === "Hills CA" ? "rgba(234,179,8,0.20)" : d === "Hills NJ" ? "rgba(14,165,233,0.14)" : d === "Hills FL" ? "rgba(244,63,94,0.12)" : d === "Hills TX" ? "rgba(20,184,166,0.18)" : "var(--border-soft,#F3F4F6)";
     var color = d === "Brooklyn" ? "#2563EB" : d === "Ohio" ? "#059669" : d === "Hayward" ? "#D97706" : d === "Dallas" ? "#0891B2" : d === "Long Island" ? "#6366F1" : d === "San Diego" ? "#F97316" : d === "Firebird" ? "#7C3AED" : d === "Kentucky" ? "#7C3AED" : d === "Arizona" ? "#DB2777" : d === "Hills CA" ? "#A16207" : d === "Hills NJ" ? "#0369A1" : d === "Hills FL" ? "#BE123C" : d === "Hills TX" ? "#0F766E" : "#6B7280";
     return { bg: bg, color: color };
   }
@@ -11135,11 +11277,11 @@ function OOSTracker(props) {
     if (field === "note") {
       // Permanent notes — no rotation, persist indefinitely
       var pu = Object.assign({}, permNotes); pu[key] = value; setPermNotes(pu);
-      kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, pu, { _savedAt: Date.now() })).catch(function() {});
+      kvSaveShared(OOS_NOTES_PERM_KEY, Object.assign({}, pu, { _savedAt: Date.now() }), toast);
     } else {
       // SD/BO go to daily-reset storage
       var u = Object.assign({}, notes); u[key] = Object.assign({}, u[key] || {}); u[key][field] = value; setNotes(u);
-      var toSave = Object.assign({}, u, { _savedAt: Date.now() }); kvPost(OOS_KV_KEY, toSave).catch(function() {});
+      var toSave = Object.assign({}, u, { _savedAt: Date.now() }); kvSaveShared(OOS_KV_KEY, toSave, toast);
     }
   }
 
@@ -11262,7 +11404,7 @@ function OOSTracker(props) {
         var nm2 = "Snowflake · " + new Date().toLocaleString();
         setAllWhseData(rows2); setAllWhseName(nm2);
         kvPost(OOS_ALLWHSE_KEY, { rows: rows2, name: nm2, _savedAt: Date.now() }).catch(function() {});
-      }
+      } else { toast("The All Warehouse table didn't refresh: " + ((d2 && (d2.message || d2.error)) || "unknown error"), "error"); }
     }).catch(function() {});
     // Totals (TOTALITEMSEVER) for the % Mfr Nos OOS denominator.
     fetch("/api/oos-total-items-ever", { cache: "no-store" }).then(function(r) { return r.json(); }).then(function(dt) {
@@ -11303,13 +11445,13 @@ function OOSTracker(props) {
       var pulledAt = Date.now(), pulledBy = cred && cred.username ? cred.username : "";
       setLastPull({ at: pulledAt, by: pulledBy });
       kvPost(OOS_LASTPULL_KEY, { at: pulledAt, by: pulledBy, _savedAt: pulledAt }).catch(function() {});
-      toast("Loaded " + (fuze.length + ggm.length + cgp.length + ct.length) + " OOS items from Snowflake" + (dropped > 0 ? " (" + dropped + " other-vendor rows skipped)" : ""));
+      toast("Loaded " + (fuze.length + ggm.length + cgp.length + ct.length + ph.length) + " OOS items from Snowflake" + (dropped > 0 ? " (" + dropped + " other-vendor rows skipped)" : ""));
     }).catch(function(e) { setSfLoading(false); toast("Snowflake fetch error: " + (e && e.message || e), "error"); });
   }
 
   function uploadZone() {
     return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 40 })}>
-      <div onDragOver={function(e) { e.preventDefault(); }} onDrop={function(e) { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }} style={{ border: "2px dashed #E5E7EB", borderRadius: 12, padding: 40, cursor: "pointer" }} onClick={function() { var inp = document.createElement("input"); inp.type = "file"; inp.accept = ".csv"; inp.onchange = function(e) { handleFile(e.target.files[0]); }; inp.click(); }}>
+      <div onDragOver={function(e) { e.preventDefault(); }} onDrop={function(e) { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }} style={{ border: "2px dashed var(--border,#E5E7EB)", borderRadius: 12, padding: 40, cursor: "pointer" }} onClick={function() { var inp = document.createElement("input"); inp.type = "file"; inp.accept = ".csv"; inp.onchange = function(e) { handleFile(e.target.files[0]); }; inp.click(); }}>
         <div style={{ fontSize: 32, marginBottom: 8 }}>{"📄"}</div>
         <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-2,#374151)", marginBottom: 4 }}>Upload OOS CSV (all vendors)</div>
         <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{"Drag and drop or click to browse · or Fetch from Snowflake above"}</div>
@@ -11418,8 +11560,8 @@ function OOSTracker(props) {
               <td style={S.td}><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(r._whs || []).map(function(w, wi) { var st = whStyle(w); return <span key={wi} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, fontWeight: 500, background: st.bg, color: st.color }}>{w}</span>; })}</div></td>
               <td style={S.td}>{(function() {
                 // Map OOS row's display warehouse to Acumatica warehouse codes
-                var OOS_TO_ACU = { "Brooklyn": ["TP-NY"], "Ohio": ["TP-OH"], "Hayward": ["TP-CA"], "Dallas": ["TP-TX"], "Long Island": ["TP-LI"], "San Diego": ["TP-SD"], "Firebird": ["TP-OTC"], "Kentucky": ["GGM-KY"], "Arizona": ["GGM-AZ"], "Hills CA": ["HILL-CP-CA"], "Hills NJ": ["HILL-CP-NJ"], "Hills FL": ["HILL-CP-FL"], "Hills TX": ["HILL-CP-TX"] };
-                var allowed = []; (r._whs || []).forEach(function(dn) { (OOS_TO_ACU[dn] || []).forEach(function(c) { if (allowed.indexOf(c) < 0) allowed.push(c); }); }); if (allowed.length === 0) allowed = null;
+                var OOS_TO_ACU = { "Brooklyn": ["TP-NY"], "Ohio": ["TP-OH"], "Hayward": ["TP-CA"], "Dallas": ["TP-TX"], "Long Island": ["TP-LI"], "San Diego": ["TP-SD"], "Firebird": ["TP-OTC"], "Kentucky": ["GGM-KY"], "Arizona": ["GGM-AZ"], "Hills CA": ["HILL-CP-CA"], "Hills NJ": ["HILL-CP-NJ"], "Hills FL": ["HILL-CP-FL"], "Hills TX": ["HILL-CP-TX"], "Phillips PA": ["PHIL-PA"], "Phillips CO": ["PHIL-CO"], "Phillips SC": ["PHIL-SC"] };
+                var allowed = []; (r._whs || []).forEach(function(dn) { (OOS_TO_ACU[dn] || []).forEach(function(c) { if (allowed.indexOf(c) < 0) allowed.push(c); }); }); if (allowed.length === 0) allowed = TAB_WAREHOUSES[tab].length > 0 ? TAB_WAREHOUSES[tab] : null;
                 var allMatches = orderMap[String(r.MANUFACTURER_NO)] || [];
                 var matches = allowed ? allMatches.filter(function(m) { return allowed.indexOf((m.wh || "").trim().toUpperCase()) >= 0; }) : allMatches;
                 if (matches.length === 0) return <span style={{ color: "var(--text-faint,#D1D5DB)", fontSize: 13 }}>{"—"}</span>;
@@ -11454,7 +11596,7 @@ function OOSTracker(props) {
                             <span style={{ fontWeight: 600, opacity: 0.7 }}>Order Date</span>
                             <span style={{ fontWeight: 500 }}>{ordStr}</span>
                           </span>}
-                          {etaStr && <span title={m.etaSource ? "ETA source: " + m.etaSource : ""} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "#9A3412", background: m.received ? "var(--panel-2,#F9FAFB)" : "#FFEDD5", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap", cursor: m.etaSource ? "help" : "default" }}>
+                          {etaStr && <span title={m.etaSource ? "ETA source: " + m.etaSource : ""} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: m.received ? "#9CA3AF" : "var(--warn-text,#9A3412)", background: m.received ? "var(--panel-2,#F9FAFB)" : "var(--eta-empty,#FFEDD5)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap", cursor: m.etaSource ? "help" : "default" }}>
                             <span style={{ fontWeight: 700, opacity: 0.85 }}>ETA</span>
                             <span style={{ fontWeight: 600 }}>{etaStr}</span>
                           </span>}
@@ -11609,7 +11751,10 @@ function BackorderResolver(props) {
       fetch("/api/acumatica" + refreshParam, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "open-po-lines", username: cred.username, password: cred.password }) }).then(function(r) { return r.json(); }),
       fetch("/api/vendor-inventory?cached=1", { cache: "no-store" }).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; }),
     ]).then(function(both) {
-      var bo = both[0].data || []; var pos = both[1].data || [];
+      // Without the PO list every backorder would look like it has no open PO.
+      if (!Array.isArray(both[0].data)) throw new Error("Backorder list didn't load: " + (both[0].error || "unknown error"));
+      if (!Array.isArray(both[1].data)) throw new Error("Open PO lines didn't load: " + (both[1].error || "unknown error"));
+      var bo = both[0].data, pos = both[1].data;
       // Cache freshness based on the older of the two responses
       var ts0 = both[0]._cachedAt || Date.now();
       var ts1 = both[1]._cachedAt || Date.now();
@@ -11656,7 +11801,7 @@ function BackorderResolver(props) {
 
   useEffect(function() { if (cred && cred.username) fetchAll(); }, [cred]);
 
-  function updateNote(id, v) { var u = Object.assign({}, notes); u[id] = v; setNotes(u); kvPost(KV_NOTES, Object.assign({}, u, { _savedAt: Date.now() })).catch(function() {}); }
+  function updateNote(id, v) { var u = Object.assign({}, notes); u[id] = v; setNotes(u); kvSaveShared(KV_NOTES, Object.assign({}, u, { _savedAt: Date.now() }), toast); }
   function updateStatus(id, s) { var u = Object.assign({}, statusMap); if (s === "new") delete u[id]; else u[id] = s; setStatusMap(u); kvPost(KV_STATUS, Object.assign({}, u, { _savedAt: Date.now() })).catch(function() {}); }
 
   var vendors = useMemo(function() { return Array.from(new Set(resolved.map(function(r) { return r.VendorName; }).filter(Boolean))).sort(); }, [resolved]);
@@ -11875,14 +12020,14 @@ function VendorSettingsPage(props) {
         })}</tbody>
       </table>
     </div>
-    <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 8 }}>Shared with team &middot; Channel controls PO Tools behavior (Email = Acumatica email; TrueCommerce EDI / Website Ordering = write Vendor Ref only, keep On Hold). Shipping Rule controls free-shipping logic on PO Tools.</div>
+    <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 8 }}>Shared with team &middot; Channel controls PO Tools behavior (Email = release Hold and email from Acumatica; TrueCommerce EDI = release Hold and send to EDI; Website Ordering = write Vendor Ref only, keep On Hold). Shipping Rule controls free-shipping logic on PO Tools.</div>
   </div>;
 }
 
 
 /* ═══════ MAIN HUB ═══════ */
 /* ═══════ FORECASTING TOOL (Phase 1: ingest + auto-format + export; Phase 2: methods) ═══════ */
-var FC_KNOWN_WAREHOUSES = ["TP-NY", "TP-OH", "TP-CA", "GGM-KY", "GGM-AZ", "HILL-CP-CA", "HILL-CP-NJ", "HILL-CP-FL", "HILL-CP-TX", "PHIL-PA", "PHIL-CO", "PHIL-SC", "CT-FL"];
+var FC_KNOWN_WAREHOUSES = ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC", "GGM-KY", "GGM-AZ", "HILL-CP-CA", "HILL-CP-NJ", "HILL-CP-FL", "HILL-CP-TX", "PHIL-PA", "PHIL-CO", "PHIL-SC", "CT-FL"];
 
 // Full-text, quote-aware CSV parser (handles commas/newlines inside quoted
 // fields and "" escapes). Returns an array of row-arrays; row 0 = headers.
@@ -11912,6 +12057,10 @@ function fcToCSV(headers, rowArrs) {
   return out.join("\r\n");
 }
 function fcDetectWarehouse(fname) {
+  // A real warehouse code first: "multi-forecast TP-NY.csv" otherwise reads as "ULTI-FORE".
+  var up = String(fname || "").toUpperCase().replace(/_/g, "-");
+  var known = FC_KNOWN_WAREHOUSES.slice().sort(function(a, b) { return b.length - a.length; }).filter(function(w) { return new RegExp("(^|[^A-Z])" + w + "([^A-Z]|$)").test(up); })[0];
+  if (known) return known;
   var m = String(fname || "").match(/([A-Za-z]{2,4}-[A-Za-z]{2,4}(?:-[A-Za-z]{2,4})?)/);
   return m ? m[1].toUpperCase() : "";
 }
@@ -12173,10 +12322,15 @@ function ReplenishUpdate(props) {
   }
   // Combined: both the included (upload) rows AND the decrease rows in one upload file,
   // in the standard IN Update Whse Replenish format — everything as-is, no review split.
+  // With "Include all" on, a decrease is already in the upload list, so don't add it twice.
+  function allUploadRows() {
+    var have = {}; result.included.forEach(function (r) { have[r.id + "|" + r.wh] = 1; });
+    return result.included.concat(result.decrease.filter(function (r) { return !have[r.id + "|" + r.wh]; }));
+  }
   function exportAll() {
     if (!result || (!result.included.length && !result.decrease.length)) { toast("Build first", "error"); return; }
     var XLSX = require("xlsx"); var ld = ldate();
-    var allRows = result.included.concat(result.decrease);
+    var allRows = allUploadRows();
     var aoa = [MAIN_HDR].concat(allRows.map(function (r) { return rowAoa(r, ld); }));
     var ws = XLSX.utils.aoa_to_sheet(aoa); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "DATA");
     XLSX.writeFile(wb, "IN_Update_Whse_Replenish_ALL_" + stamp() + ".xlsx");
@@ -12243,7 +12397,7 @@ function ReplenishUpdate(props) {
         <span style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
           <button onClick={exportMain} style={S.btn()}><IconDL /> Upload file ({result.included.length})</button>
           {result.decrease.length ? <button onClick={exportDecrease} style={Object.assign({}, S.btn("ghost"), { background: "var(--tint-purple,#F5F3FF)", color: "#6D28D9", border: "1px solid #C4B5FD" })}><IconDL /> Decrease file ({result.decrease.length})</button> : null}
-          {(result.included.length || result.decrease.length) ? <button onClick={exportAll} title="Combine the upload and decrease rows into one file, as-is" style={Object.assign({}, S.btn("ghost"), { background: "var(--tint-green,#ECFDF5)", color: "#047857", border: "1px solid #6EE7B7" })}><IconDL /> All upload file ({result.included.length + result.decrease.length})</button> : null}
+          {(result.included.length || result.decrease.length) ? <button onClick={exportAll} title="Combine the upload and decrease rows into one file, as-is" style={Object.assign({}, S.btn("ghost"), { background: "var(--tint-green,#ECFDF5)", color: "#047857", border: "1px solid #6EE7B7" })}><IconDL /> All upload file ({allUploadRows().length})</button> : null}
         </span>
       </div>}
 
@@ -12351,7 +12505,7 @@ function FcHeadFilter(props) {
   var lnk = { border: "none", background: "transparent", cursor: "pointer", padding: 0, fontSize: 11, fontWeight: 600 };
   return <th style={Object.assign({}, props.thStyle, props.align === "right" ? { textAlign: "right" } : {}, { whiteSpace: "nowrap", verticalAlign: "middle" })}>
     <span onClick={props.onSort} style={{ cursor: "pointer", userSelect: "none", verticalAlign: "middle" }}>{props.label}{props.sortActive ? (props.sortDir === "desc" ? " ▾" : " ▴") : ""}</span>
-    <button ref={btnRef} onClick={function (e) { e.stopPropagation(); if (open) commitAndClose(); else openMenu(); }} title="Filter" style={{ marginLeft: 6, verticalAlign: "middle", border: "none", background: active ? "#E0F2FE" : "transparent", cursor: "pointer", padding: 3, borderRadius: 5, color: active ? "#0284C7" : "#9CA3AF", lineHeight: 0 }}>
+    <button ref={btnRef} onClick={function (e) { e.stopPropagation(); if (open) commitAndClose(); else openMenu(); }} title="Filter" style={{ marginLeft: 6, verticalAlign: "middle", border: "none", background: active ? "var(--badge-blue-bg,#E0F2FE)" : "transparent", cursor: "pointer", padding: 3, borderRadius: 5, color: active ? "#0284C7" : "#9CA3AF", lineHeight: 0 }}>
       <svg width="12" height="12" viewBox="0 0 24 24" fill={active ? "#0284C7" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>
     </button>
     {open && <>
@@ -12365,7 +12519,7 @@ function FcHeadFilter(props) {
           {options.map(function (o) {
             var ck = isChecked(o.value);
             return <div key={o.value} onClick={function () { toggle(o.value); }} style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "5px 6px", borderRadius: 6, cursor: "pointer", fontSize: 13, color: "var(--text-2,#374151)" }}>
-              <span style={{ width: 16, height: 16, marginTop: 1, borderRadius: 4, border: "1.5px solid " + (ck ? "#0EA5E9" : "#CBD5E1"), background: ck ? "#0EA5E9" : "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ck && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</span>
+              <span style={{ width: 16, height: 16, marginTop: 1, borderRadius: 4, border: "1.5px solid " + (ck ? "#0EA5E9" : "#CBD5E1"), background: ck ? "#0EA5E9" : "var(--panel,#FFFFFF)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ck && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</span>
               <span style={{ flex: 1, lineHeight: 1.35 }}>{o.label}</span>
             </div>;
           })}
@@ -12392,7 +12546,7 @@ function FcTextFilter(props) {
   var modeBtn = function (m, lbl) { var on = mode === m; return <button onClick={function () { update(m, text); }} style={{ flex: 1, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "var(--input,#fff)", color: on ? "#fff" : "var(--text-muted,#6B7280)", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "6px 8px", borderRadius: 6 }}>{lbl}</button>; };
   return <th style={Object.assign({}, props.thStyle, props.align === "right" ? { textAlign: "right" } : {}, { whiteSpace: "nowrap", verticalAlign: "middle" })}>
     <span onClick={props.onSort} style={{ cursor: "pointer", userSelect: "none", verticalAlign: "middle" }}>{props.label}{props.sortActive ? (props.sortDir === "desc" ? " ▾" : " ▴") : ""}</span>
-    <button ref={btnRef} onClick={function (e) { e.stopPropagation(); if (open) setOpen(false); else openMenu(); }} title="Filter" style={{ marginLeft: 6, verticalAlign: "middle", border: "none", background: active ? "#E0F2FE" : "transparent", cursor: "pointer", padding: 3, borderRadius: 5, color: active ? "#0284C7" : "#9CA3AF", lineHeight: 0 }}>
+    <button ref={btnRef} onClick={function (e) { e.stopPropagation(); if (open) setOpen(false); else openMenu(); }} title="Filter" style={{ marginLeft: 6, verticalAlign: "middle", border: "none", background: active ? "var(--badge-blue-bg,#E0F2FE)" : "transparent", cursor: "pointer", padding: 3, borderRadius: 5, color: active ? "#0284C7" : "#9CA3AF", lineHeight: 0 }}>
       <svg width="12" height="12" viewBox="0 0 24 24" fill={active ? "#0284C7" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>
     </button>
     {open && <>
@@ -12431,7 +12585,7 @@ function ForecastingTool(props) {
   var _rg = useState({}), rowGrowth = _rg[0], setRowGrowth = _rg[1];
   var _me = useState({}), manualEdits = _me[0], setManualEdits = _me[1];
   var _dbf = useState(false), dropBelowFinal = _dbf[0], setDropBelowFinal = _dbf[1];
-  var _hd = useState(false), hideDropped = _hd[0], setHideDropped = _hd[1];
+  var _hdr = useState(false), hideDropped = _hdr[0], setHideDropped = _hdr[1];
   // Sales-exceeding-forecast overlay
   var _sef = useState([]), sefCodes = _sef[0], setSefCodes = _sef[1];
   var _sefn = useState(""), sefFileName = _sefn[0], setSefFileName = _sefn[1];
@@ -13144,7 +13298,7 @@ function ForecastingTool(props) {
           </div>
           <div style={{ overflow: "auto", flex: 1, border: "1px solid var(--border-soft,#F3F4F6)", borderRadius: 8, padding: 4 }}>
             {tpPending.warehouses.map(function (w) { var ck = !!tpPicked[w]; return <div key={w} onClick={function () { var p = Object.assign({}, tpPicked); if (p[w]) delete p[w]; else p[w] = true; setTpPicked(p); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 6, cursor: "pointer", fontSize: 14, color: "var(--text-2,#374151)" }}>
-              <span style={{ width: 18, height: 18, borderRadius: 4, border: "1.5px solid " + (ck ? "#0EA5E9" : "#CBD5E1"), background: ck ? "#0EA5E9" : "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ck && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</span>
+              <span style={{ width: 18, height: 18, borderRadius: 4, border: "1.5px solid " + (ck ? "#0EA5E9" : "#CBD5E1"), background: ck ? "#0EA5E9" : "var(--panel,#FFFFFF)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ck && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}</span>
               <span style={{ fontWeight: 500 }}>{w}</span>
             </div>; })}
           </div>
@@ -13157,7 +13311,7 @@ function ForecastingTool(props) {
 
       {tpSessions.length > 0 && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-          {tpSessions.map(function (s, i) { var on = i === tpActive; return <div key={s.id} onClick={function () { setTpActive(i); }} title={(s.warehouse || "(no warehouse)") + " — " + s.fileName} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", borderRadius: "10px 10px 0 0", cursor: "pointer", fontSize: 12.5, fontWeight: 600, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : "#6B7280", whiteSpace: "nowrap", flexShrink: 0 }}>
+          {tpSessions.map(function (s, i) { var on = i === tpActive; return <div key={s.id} onClick={function () { setTpActive(i); }} title={(s.warehouse || "(no warehouse)") + " — " + s.fileName} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", borderRadius: "10px 10px 0 0", cursor: "pointer", fontSize: 12.5, fontWeight: 600, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "var(--panel,#FFFFFF)", color: on ? "#fff" : "var(--text-muted,#6B7280)", whiteSpace: "nowrap", flexShrink: 0 }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180 }}>{s.warehouse || s.fileName}</span>
             <span onClick={function (e) { e.stopPropagation(); closeTpSession(i); }} title="Close this tab" style={{ fontWeight: 700, lineHeight: 1, opacity: 0.6 }}>{"×"}</span>
           </div>; })}
@@ -13312,7 +13466,7 @@ function ForecastingTool(props) {
             var on = targetCols.indexOf(u.idx) !== -1;
             var enabled = globalMethod === "B" ? (u.num >= anchorNum && u.num <= maxSelectedNum + 1) : (u.num === anchorNum);
             var disabled = !enabled;
-            return <button key={u.idx} disabled={disabled} onClick={function () { selectThrough(u.num); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "#fff", color: on ? "#fff" : (disabled ? "var(--text-faint,#D1D5DB)" : "#6B7280"), fontSize: 12, fontWeight: 500, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }}>{u.label}</button>;
+            return <button key={u.idx} disabled={disabled} onClick={function () { selectThrough(u.num); }} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid " + (on ? "#0EA5E9" : "var(--border,#E5E7EB)"), background: on ? "#0EA5E9" : "var(--panel,#FFFFFF)", color: on ? "#fff" : (disabled ? "var(--text-faint,#D1D5DB)" : "var(--text-muted,#6B7280)"), fontSize: 12, fontWeight: 500, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }}>{u.label}</button>;
           })}
         </div>
         <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginBottom: 4 }}>Only strategy B can span multiple months &mdash; click forward one month at a time, each compounding the growth. A, C, D, E and F fill the current month only. A typed cell overrides that month; a per-row strategy overrides the global one.</div>
@@ -13679,15 +13833,15 @@ export default function Hub() {
     var u = allSections(val);
     setSideCollapsed(u); sSet("sidebar-collapsed", u);
   }
-  function updateShipRules(newRules) { setShipRules(newRules); sSet("shipping-rules-v2", newRules); kvPost("shipping-rules-v2", newRules).catch(function() {}); }
-  function updateVendorContacts(newContacts) { setVendorContacts(newContacts); kvPost("vendor-contacts", newContacts).catch(function() {}); }
-  function updateVendorChannels(newChannels) { setVendorChannels(newChannels); kvPost("vendor-channels", newChannels).catch(function() {}); }
+  function updateShipRules(newRules) { setShipRules(newRules); sSet("shipping-rules-v2", newRules); kvSaveShared("shipping-rules-v2", newRules, showToast); }
+  function updateVendorContacts(newContacts) { setVendorContacts(newContacts); kvSaveShared("vendor-contacts", newContacts, showToast); }
+  function updateVendorChannels(newChannels) { setVendorChannels(newChannels); kvSaveShared("vendor-channels", newChannels, showToast); }
   // Short-dating exemptions, held here so all warehouse views share one live copy.
   function toggleSdExempt(group, invId, meta) {
     setSdExempt(function(prev) {
       var groupMap = Object.assign({}, prev[group] || {});
       if (groupMap[invId]) delete groupMap[invId]; else groupMap[invId] = meta || true;
-      kvPost("po-sd-exempt:" + group, Object.assign({}, groupMap, { _savedAt: Date.now() })).catch(function() {});
+      kvSaveShared("po-sd-exempt:" + group, Object.assign({}, groupMap, { _savedAt: Date.now() }), showToast);
       var next = Object.assign({}, prev); next[group] = groupMap; return next;
     });
   }
@@ -13697,7 +13851,7 @@ export default function Hub() {
       var changed = false;
       (invIds || []).forEach(function(id) { if (groupMap[id]) { delete groupMap[id]; changed = true; } });
       if (!changed) return prev;
-      kvPost("po-sd-exempt:" + group, Object.assign({}, groupMap, { _savedAt: Date.now() })).catch(function() {});
+      kvSaveShared("po-sd-exempt:" + group, Object.assign({}, groupMap, { _savedAt: Date.now() }), showToast);
       var next = Object.assign({}, prev); next[group] = groupMap; return next;
     });
   }
@@ -13712,12 +13866,17 @@ export default function Hub() {
         if (!hasDesc && metaByInv[id] && metaByInv[id].desc) { groupMap[id] = metaByInv[id]; changed = true; }
       });
       if (!changed) return prev;
-      kvPost("po-sd-exempt:" + group, Object.assign({}, groupMap, { _savedAt: Date.now() })).catch(function() {});
+      kvSaveShared("po-sd-exempt:" + group, Object.assign({}, groupMap, { _savedAt: Date.now() }), showToast);
       var next = Object.assign({}, prev); next[group] = groupMap; return next;
     });
   }
 
-  var showToast = useCallback(function(m, t) { setToast({ m: m, t: t || "success" }); setTimeout(function() { setToast(null); }, 3500); }, []);
+  var toastTimer = useRef(null);
+  var showToast = useCallback(function(m, t) {
+    clearTimeout(toastTimer.current);   // or the last message's timer hides this one early
+    setToast({ m: m, t: t || "success" });
+    toastTimer.current = setTimeout(function() { setToast(null); }, Math.min(9000, Math.max(3500, String(m).length * 55)));
+  }, []);
   useEffect(function() { var mt = true; (async function() { var s = sGet("user-credentials"); if (mt && s && s.username && s.password) { setCred(s); setOk(true); } var g = getGmailToken(); if (mt && g && g.token) { setGmail(g); } if (mt) setCredLoading(false); kvGet("vendor-contacts").then(function(r) { return r.ok ? r.json() : null; }).then(function(d) { if (mt && d && d.data && typeof d.data === "object" && Object.keys(d.data).length > 0) { setVendorContacts(d.data); } }).catch(function() {}); kvGet("vendor-channels").then(function(r) { return r.ok ? r.json() : null; }).then(function(d) { if (mt && d && d.data && typeof d.data === "object" && Object.keys(d.data).length > 0) { setVendorChannels(d.data); } }).catch(function() {}); kvGet("shipping-rules-v2").then(function(r) { return r.ok ? r.json() : null; }).then(function(d) { if (mt && d && d.data && typeof d.data === "object" && Object.keys(d.data).length > 0) { setShipRules(d.data); } }).catch(function() {}); })(); return function() { mt = false; }; }, []);
 
   useEffect(function() {
@@ -13764,7 +13923,7 @@ export default function Hub() {
     if (!cred.username || !cred.password) { showToast("Enter both username and password", "error"); return; }
     setLoginLoading(true);
     try {
-      var resp = await fetch("/api/acumatica", {
+      var resp = await fetch("/api/acumatica?refresh=1", {   // live check: the saved copy would accept any password
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "ndc-lookup", username: cred.username, password: cred.password }),
@@ -13872,6 +14031,7 @@ html[data-theme="dark"]{
   --th-bg:#20242F;--row-hover:rgba(255,255,255,0.04);--row-active:rgba(255,255,255,0.055);--err-text:#F87171;--warn-text:#FBBF24;--shadow:rgba(0,0,0,0.4);
   --badge-success-bg:rgba(16,185,129,0.15);--badge-success-fg:#34D399;--badge-danger-bg:rgba(239,68,68,0.15);--badge-danger-fg:#F87171;--badge-warning-bg:rgba(217,119,6,0.18);--badge-warning-fg:#FBBF24;--badge-purple-bg:rgba(124,58,237,0.2);--badge-purple-fg:#A78BFA;--badge-blue-bg:rgba(37,99,235,0.2);--badge-blue-fg:#60A5FA;--badge-exempt-bg:rgba(99,102,241,0.2);--badge-exempt-fg:#A5B4FC;--badge-default-bg:rgba(255,255,255,0.08);--badge-default-fg:#9BA1B0;
   --arch-bg:#1F2330;
+  --eta-empty:rgba(217,119,6,0.16);
   /* tinted-card fills: dark translucent versions so stat cards / info panels
      read on the dark theme instead of glowing white */
   --tint-blue:rgba(59,130,246,0.12);--tint-green:rgba(16,185,129,0.12);--tint-amber:rgba(217,119,6,0.14);--tint-red:rgba(239,68,68,0.12);--tint-purple:rgba(139,92,246,0.14);--tint-sky:rgba(14,165,233,0.12);
@@ -13882,6 +14042,8 @@ html[data-theme="dark"] .app-main ::-webkit-scrollbar-thumb{background:#3A4052}
 /* in dark mode, soften very-light tinted backels (success/warn/etc.) so they
    don't glow on the dark panels */
 html[data-theme="dark"] .app-main input::placeholder{color:#6B7280}
+/* boxes with no color of their own would otherwise stay browser-white */
+html[data-theme="dark"] .app-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),html[data-theme="dark"] .app-main select,html[data-theme="dark"] .app-main textarea{background-color:var(--input);color:var(--text);color-scheme:dark}
 /* compact table rows preference */
 .app-main.compact-rows{--row-y:5px}
 .app-main.compact-rows td .copycell{padding:2px 8px !important}

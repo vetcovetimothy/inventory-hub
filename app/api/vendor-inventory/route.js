@@ -46,8 +46,8 @@ function json(payload, status) {
 
 // KV cache (written in chunks by the vendor-inventory-cache cron, since the full
 // set exceeds a single KV value's size limit).
-var KV_URL = process.env.KV_REST_API_URL;
-var KV_TOKEN = process.env.KV_REST_API_TOKEN;
+var KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+var KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 var MANIFEST_KEY = "vi-cache-manifest";
 var CHUNK_PREFIX = "vi-cache-";
 async function kvGet(key) {
@@ -252,14 +252,18 @@ export async function GET(req) {
   var rows = toObjects(parsed.data);
 
   // Multi-partition result sets (this table is ~10k+ rows) — fetch the rest.
-  try {
-    for (var p = 1; p < partitionInfo.length; p++) {
-      var pres = await fetch("https://" + host + "/api/v2/statements/" + encodeURIComponent(statementHandle) + "?partition=" + p, { method: "GET", headers: headers });
-      if (!pres.ok) break;
-      var pjson = await pres.json();
-      rows = rows.concat(toObjects(pjson.data));
+  // A missing piece is an error: a partial list would look complete to everyone using it.
+  for (var p = 1; p < partitionInfo.length; p++) {
+    var pjson = null;
+    for (var tries = 0; tries < 3 && !pjson; tries++) {
+      try {
+        var pres = await fetch("https://" + host + "/api/v2/statements/" + encodeURIComponent(statementHandle) + "?partition=" + p, { method: "GET", headers: headers });
+        if (pres.ok) pjson = await pres.json();
+      } catch (e) { /* try again */ }
     }
-  } catch (e) { /* return what we have */ }
+    if (!pjson) return json({ ok: false, stage: "partitions", error: "Only part of the table came back from Snowflake (piece " + (p + 1) + " of " + partitionInfo.length + "). Try again." });
+    rows = rows.concat(toObjects(pjson.data));
+  }
 
   // If this request rebuilt the table (?refresh=1 succeeded), push the fresh rows
   // to the shared KV cache so the Vendor Inventory tab (which loads from cache)

@@ -103,9 +103,11 @@ export async function POST(req) {
   // concurrent login limit until Acumatica times it out.
   const succeeded = [];
   let failure = null;
+  let current = 0;
 
   try {
     for (let i = 0; i < trucks.length; i++) {
+      current = i;
       const truck = trucks[i];
       const description = `${shortCode} ${truck.label}`;
 
@@ -158,6 +160,15 @@ export async function POST(req) {
         orderTotal: createResult.orderTotal
       });
     }
+  } catch (err) {
+    // Connection dropped part-way. Report it, and keep the POs already created in the
+    // reply so nobody re-runs the whole batch and orders them twice.
+    failure = {
+      truckIndex: current,
+      truckLabel: trucks[current].label,
+      stage: "connection-lost",
+      errorDetails: [{ scope: "wrapper", message: `Lost the connection to Acumatica on ${trucks[current].label}, so its PO may or may not exist. Check Acumatica before trying again. (${String((err && err.message) || err)})` }]
+    };
   } finally {
     await logout(cookies);
   }

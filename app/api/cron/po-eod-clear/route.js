@@ -12,11 +12,11 @@
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 
 // Must match the WH keys in page.js
-var WH_KEYS = ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC", "GGM-KY", "GGM-AZ"];
+var WH_KEYS = ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC", "GGM-KY", "GGM-AZ", "CT-FL"];
 
 async function kvGet(key) {
   if (!KV_URL || !KV_TOKEN) return null;
@@ -90,6 +90,7 @@ async function run() {
         // the whole warehouse, exactly like pressing the manual Clear button:
         // write an empty object to the KV key so the warehouse resets to empty.
         await kvSet(key, {});
+        await kvSet(key + ":v", "empty");   // the marker open tabs watch, so they notice the clear
         entry.action = "cleared";
         entry.reason = payload.data.length + " lines: all checkmarked + referenced, warehouse cleared";
       } else {

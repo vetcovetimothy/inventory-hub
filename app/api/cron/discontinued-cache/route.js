@@ -20,8 +20,8 @@ export const maxDuration = 60;
 // SITE_URL (optional), CRON_SECRET (optional).
 
 const SITE_URL = process.env.SITE_URL || "https://inventory-hub-two.vercel.app";
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 
 const VENDOR_TYPES = ["disc-fuze", "disc-ggm", "disc-cgp", "disc-ct"];
 const DATES_KEY = "discontinued-dates";
@@ -31,7 +31,7 @@ const CACHE_PREFIX = "disc-cache-";
 async function kvGet(key) {
   if (!KV_URL || !KV_TOKEN) return null;
   const resp = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` }, cache: "no-store" });
-  if (!resp.ok) return null;
+  if (!resp.ok) throw new Error("KV read failed: " + resp.status);   // an error is not "nothing saved"
   const j = await resp.json();
   if (!j || j.result == null) return null;
   try { return JSON.parse(j.result); } catch { return j.result; }
@@ -85,7 +85,10 @@ export async function GET(request) {
   }
 
   // Shared discontinue-date map — add dates for newly-seen items (never overwrite).
-  const dates = (await kvGet(DATES_KEY)) || {};
+  // If the saved dates can't be read, skip dating this run. Starting from an empty map
+  // would reset every item's discontinued date to today.
+  let dates = null;
+  try { dates = (await kvGet(DATES_KEY)) || {}; } catch (e) { results.push({ type: "dates", errors: [String(e.message || e)] }); }
   let datesChanged = false;
 
   for (const type of VENDOR_TYPES) {
@@ -103,7 +106,7 @@ export async function GET(request) {
         };
       }).filter(function (r) { return r.inventoryId; });
 
-      rows.forEach(function (r) {
+      if (dates) rows.forEach(function (r) {
         const key = type + "||" + r.inventoryId;
         if (!dates[key]) { dates[key] = todayISO(); datesChanged = true; vResult.newDates++; }
       });

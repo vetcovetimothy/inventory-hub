@@ -19,8 +19,8 @@ export const maxDuration = 60;
 //   SITE_URL (optional; defaults to the prod URL)
 
 const SITE_URL = process.env.SITE_URL || "https://inventory-hub-two.vercel.app";
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 
 const SHEET_TAB = "Discontinued Items"; // the tab name inside each vendor sheet
 const SHEET_HEADER = ["Inventory ID", "NDC", "Description", "Discontinued Date", "Replaced By"];
@@ -47,18 +47,19 @@ function b64url(buf) {
 async function kvGet(key) {
   if (!KV_URL || !KV_TOKEN) return null;
   const resp = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` }, cache: "no-store" });
-  if (!resp.ok) return null;
+  if (!resp.ok) throw new Error("KV read failed: " + resp.status);   // an error is not "nothing saved"
   const j = await resp.json();
   if (!j || j.result == null) return null;
   try { return JSON.parse(j.result); } catch { return j.result; }
 }
 async function kvSet(key, value) {
   if (!KV_URL || !KV_TOKEN) return;
-  await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+  const resp = await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${KV_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify(value),
   });
+  if (!resp.ok) throw new Error("KV save failed: " + resp.status);
 }
 
 async function getServiceAccountToken() {
@@ -181,9 +182,14 @@ export async function GET(request) {
   let saToken = null;
 
   // Shared discontinue-date map (same key as the hub tab) and the sheeted tracker.
-  const dates = (await kvGet(DATES_KEY)) || {};
-  const sheeted = (await kvGet(SHEETED_KEY)) || {};
-  let datesChanged = false, sheetedChanged = false;
+  // Stop if they can't be read: starting empty would re-send every item to every vendor.
+  if (!KV_URL || !KV_TOKEN) return Response.json({ error: "Missing KV env vars" }, { status: 500 });
+  let dates, sheeted;
+  try {
+    dates = (await kvGet(DATES_KEY)) || {};
+    sheeted = (await kvGet(SHEETED_KEY)) || {};
+  } catch (e) { return Response.json({ ok: false, stage: "kv-read", error: String(e.message || e) }, { status: 502 }); }
+  let datesChanged = false;
 
   // Build the supersession map once (shared across vendors).
   let superMap = {};
@@ -241,7 +247,9 @@ export async function GET(request) {
         await appendRows(saToken, sheetId, sheetRows);
         vResult.appended = sheetRows.length;
         // Mark them as sheeted so we never re-append.
-        newItems.forEach(function (it) { sheeted[v.key + "||" + it.inventoryId] = true; sheetedChanged = true; });
+        // Saved right away, so a timeout on a later vendor can't make these send again.
+        newItems.forEach(function (it) { sheeted[v.key + "||" + it.inventoryId] = true; });
+        try { await kvSet(SHEETED_KEY, sheeted); } catch (e) { vResult.errors.push("couldn't record these as sent: " + String(e.message || e)); }
 
         // Post to this vendor's channel with this vendor's sheet link.
         if (webhook) {
@@ -259,8 +267,7 @@ export async function GET(request) {
     results.push(vResult);
   }
 
-  if (datesChanged) await kvSet(DATES_KEY, dates);
-  if (sheetedChanged) await kvSet(SHEETED_KEY, sheeted);
+  if (datesChanged) { try { await kvSet(DATES_KEY, dates); } catch (e) { results.push({ vendor: "dates", errors: [String(e.message || e)] }); } }
 
   return Response.json({ ok: true, ranAt: new Date().toISOString(), results });
 }

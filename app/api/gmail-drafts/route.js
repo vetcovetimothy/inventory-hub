@@ -204,7 +204,9 @@ export async function POST(request) {
       // Append signature to HTML body if available
       var finalHtmlBody = draft.htmlBody || "";
       if (signature) finalHtmlBody = finalHtmlBody + signature;
-      const raw = base64url(buildMimeMessage(Object.assign({}, draft, { htmlBody: finalHtmlBody })));
+      let raw;
+      try { raw = base64url(buildMimeMessage(Object.assign({}, draft, { htmlBody: finalHtmlBody }))); }
+      catch (e) { results.push({ to: draft.to, success: false, error: e.message }); continue; }
 
       const resp = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
         method: "POST",

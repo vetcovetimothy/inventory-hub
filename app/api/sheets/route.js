@@ -15,48 +15,40 @@ const SHEET_URLS = {
   "CT-FL": process.env.TRACKER_SHEET_URL_CT_FL,
 };
 
-function parseCSV(text) {
-  const lines = text.split("\n").map(l => l.replace(/\r/g, ""));
-  if (lines.length < 2) return [];
-
-  let headerIdx = 0;
-  for (let i = 0; i < Math.min(lines.length, 10); i++) {
-    if ((lines[i].includes("Supplier") || lines[i].includes("Manufacturer")) && lines[i].includes("NDC")) {
-      headerIdx = i;
-      break;
-    }
-  }
-
-  const headers = [];
-  let inQ = false, cur = "";
-  for (let c = 0; c < lines[headerIdx].length; c++) {
-    const ch = lines[headerIdx][c];
-    if (ch === '"') { inQ = !inQ; }
-    else if (ch === "," && !inQ) { headers.push(cur.trim()); cur = ""; }
-    else { cur += ch; }
-  }
-  headers.push(cur.trim());
-
+// Reads the whole text rather than line by line, so a cell with a line break or a
+// quote inside it stays in one piece.
+function splitCSV(text) {
   const rows = [];
-  for (let i = headerIdx + 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const vals = [];
-    let iq = false, cell = "";
-    for (let c = 0; c < lines[i].length; c++) {
-      const ch = lines[i][c];
-      if (ch === '"') { iq = !iq; }
-      else if (ch === "," && !iq) { vals.push(cell.trim()); cell = ""; }
-      else { cell += ch; }
-    }
-    vals.push(cell.trim());
+  let row = [], cell = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cell += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ",") { row.push(cell.trim()); cell = ""; }
+    else if (ch === "\n") { row.push(cell.trim()); rows.push(row); row = []; cell = ""; }
+    else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows;
+}
 
+function parseCSV(text) {
+  const all = splitCSV(text);
+  if (all.length < 2) return [];
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(all.length, 10); i++) {
+    const line = all[i].join(",");
+    if ((line.includes("Supplier") || line.includes("Manufacturer")) && line.includes("NDC")) { headerIdx = i; break; }
+  }
+  const headers = all[headerIdx];
+  return all.slice(headerIdx + 1).map((vals) => {
     const obj = {};
     headers.forEach((h, idx) => { obj[h] = vals[idx] || ""; });
-    if (obj["Supplier"] || obj["Manufacturer"] || obj["NDC"] || obj["Product Description"]) {
-      rows.push(obj);
-    }
-  }
-  return rows;
+    return obj;
+  }).filter((obj) => obj["Supplier"] || obj["Manufacturer"] || obj["NDC"] || obj["Product Description"]);
 }
 
 export async function GET(request) {

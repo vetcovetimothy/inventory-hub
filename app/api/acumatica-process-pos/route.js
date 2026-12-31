@@ -127,7 +127,13 @@ export async function POST(req) {
   try {
     for (let i = 0; i < pos.length; i++) {
       const p = pos[i];
-      const result = await processOnePO(cookies, p.orderNbr, p.vendorRef.trim(), p.channel);
+      let result;
+      try {
+        result = await processOnePO(cookies, p.orderNbr, p.vendorRef.trim(), p.channel);
+      } catch (err) {
+        // Keep going: earlier POs are already released and still need their EDI send.
+        result = { ok: false, stage: "connection-lost", error: `Lost the connection to Acumatica on ${p.orderNbr}: ${String((err && err.message) || err)}` };
+      }
       results.push(Object.assign({
         orderNbr: p.orderNbr,
         requestedVendorRef: p.vendorRef.trim(),

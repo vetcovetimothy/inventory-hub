@@ -224,6 +224,14 @@ async function createOnePO(cookies, p) {
     return { ok: true, parsed };
   }
 
+  // No clear yes/no from Acumatica (dropped connection, gateway timeout, unreadable
+  // reply): the PO may already exist, so stop here instead of trying again.
+  const unclear = r => !!(r.networkError || r.parseError || r.status >= 502);
+  const unclearResult = r => ({
+    ok: false, stage: "connection-lost", status: r.status, payloadSent: r.payloadSent,
+    errorDetails: [{ scope: "connection", message: `Lost the connection to Acumatica while creating this PO, so it may or may not exist. Look for Vendor Ref ${p.vendorRef} in Acumatica before trying again.` }]
+  });
+
   const norm = v => String(v == null ? "" : v).trim();
   const allHaveAlt = p.lines.every(l => norm(l.alternateId));
 
@@ -232,6 +240,7 @@ async function createOnePO(cookies, p) {
   if (allHaveAlt) {
     const a = await putCreate(detailsByBoth());
     if (a.ok) { attempt = a; method = "both"; }
+    else if (unclear(a)) return unclearResult(a);
     else { createAltError = { status: a.status, errorDetails: a.errorDetails, rawBody: a.rawBody, networkError: a.networkError }; }
   } else {
     createAltError = { reason: "not-all-lines-have-an-ndc" };
@@ -240,6 +249,7 @@ async function createOnePO(cookies, p) {
   // 2) Fall back to InventoryID-only create if the combined create was rejected.
   if (!attempt) {
     const b = await putCreate(detailsByInventory());
+    if (!b.ok && unclear(b)) return unclearResult(b);
     if (!b.ok) {
       return {
         ok: false, stage: "create-po",

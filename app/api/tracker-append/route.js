@@ -75,18 +75,19 @@ export async function POST(request) {
     var titles = (meta.sheets || []).map(function (s) { return s.properties.title; });
     if (titles.indexOf(tab) === -1) return json({ ok: false, stage: "tab-check", error: "Tab '" + tab + "' not found. Available: " + titles.join(", ") }, 400);
 
-    // Find the last row that has an actual NDC (column B), then write to the row
+    // Find the last row that has an NDC (column B) or a PO number (column G), then write to the row
     // right after it. Bare append (even scoped to A:H) treats pre-formatted empty
     // rows as part of the table and drops new rows into the blank gap below the
-    // real data. Reading VALUES in column B ignores formatting entirely.
-    var colResp = await fetch(base + "/values/" + encodeURIComponent(tab + "!B:B"), { headers: authHeaders });
+    // real data. Reading VALUES ignores formatting entirely. Column G matters because a
+    // line can arrive without an NDC, and the next append would overwrite it.
+    var colResp = await fetch(base + "/values/" + encodeURIComponent(tab + "!B:G"), { headers: authHeaders });
     if (!colResp.ok) return json({ ok: false, stage: "read-column", error: await colResp.text() }, 502);
     var colData = await colResp.json();
     var col = colData.values || [];
     var lastData = 0;
     for (var i = 0; i < col.length; i++) {
-      var cell = col[i] && col[i][0] != null ? String(col[i][0]).trim() : "";
-      if (cell) lastData = i + 1; // 1-based row number of the last non-empty NDC
+      var cells = col[i] || [];
+      if (String(cells[0] == null ? "" : cells[0]).trim() || String(cells[5] == null ? "" : cells[5]).trim()) lastData = i + 1; // 1-based row number
     }
     var nextRow = (lastData || 1) + 1;
 

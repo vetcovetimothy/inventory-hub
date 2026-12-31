@@ -99,7 +99,7 @@ async function findDeleteOne(cookies, t) {
   const filter = `VendorID eq '${vendorId}' and Hold eq true`;
   const findUrl =
     `${BASE}/entity/Default/${API_VERSION}/PurchaseOrder` +
-    `?$filter=${encodeURIComponent(filter)}&$expand=Details&$top=50`;
+    `?$filter=${encodeURIComponent(filter)}&$expand=Details&$top=500`;
 
   let list;
   try {
@@ -114,6 +114,10 @@ async function findDeleteOne(cookies, t) {
     return Object.assign(base, { reason: "find-network", error: String(err) });
   }
   if (!Array.isArray(list)) list = [];
+
+  if (list.length >= 500) {
+    return Object.assign(base, { reason: "too-many", error: `Too many On-Hold ${vendorId} POs to be sure which one is the dummy. Nothing was deleted.` });
+  }
 
   const wh = warehouse.trim().toUpperCase();
   const matches = list.filter(po => {

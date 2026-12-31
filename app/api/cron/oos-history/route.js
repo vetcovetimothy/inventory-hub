@@ -20,13 +20,13 @@ export const dynamic = "force-dynamic";
 import crypto from "crypto";
 
 const SITE_URL = process.env.SITE_URL || "https://inventory-hub-two.vercel.app";
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 const SHEET_ID = process.env.OOS_HISTORY_SHEET_ID || "1HJu5kVC-kM59ZGuBtjOGc9MBpBGgZdsdvIfZ8MLNsJs";
 const HEADER = ["Snapshot Date", "Warehouse", "Vendor", "Mfr No", "Manufacturer", "Product", "Supply Status", "Note", "SD", "BO", "Order Status"];
 
 const WH_MAP = { "TRUEPILL_BROOKLYN": "Brooklyn", "TRUEPILL_OHIO": "Ohio", "TRUEPILL_HAYWARD": "Hayward", "GOGOMEDS_KY": "Kentucky", "GOGOMEDS_AZ": "Arizona", "GOGOMEDS_KENTUCKY": "Kentucky", "GOGOMEDS_ARIZONA": "Arizona", "HILLS_CGP_WAREHOUSE_CA": "Hills CA", "HILLS_CGP_WAREHOUSE_NJ": "Hills NJ", "HILLS_CGP_WAREHOUSE_FL": "Hills FL", "HILLS_CGP_WAREHOUSE_TX": "Hills TX" };
-const TAB_VENDORS = { fuzerx: ["fuzerx", "fuze"], gogomeds: ["gogomeds", "gogo"], cgp: ["central garden", "cgp"] };
+const TAB_VENDORS = { fuzerx: ["fuzerx", "fuze"], gogomeds: ["gogomeds", "gogo"], cgp: ["central garden", "cgp"], phillips: ["phillips", "philips"], caretria: ["caretria", "caretia"] };
 const TAB_LABEL = { fuzerx: "FuzeRx", gogomeds: "GoGoMeds", cgp: "Central Garden & Pet" };
 
 function json(payload, status) {
@@ -111,7 +111,8 @@ export async function GET(request) {
     var oosResp = await fetch(SITE_URL + "/api/oos-allwhse-nos-oos", { cache: "no-store" });
     if (!oosResp.ok) return json({ ok: false, stage: "fetch-oos", error: "OOS endpoint " + oosResp.status }, 502);
     var oosData = await oosResp.json();
-    var rows = (oosData && oosData.rows) || [];
+    if (!oosData || !oosData.ok) return json({ ok: false, stage: "fetch-oos", error: (oosData && (oosData.message || oosData.error)) || "OOS data didn't load" }, 502);
+    var rows = oosData.rows || [];
 
     // 3. Notes: text (permanent bucket) and flags (shared bucket), keyed by "<tab>:<MANUFACTURER_NO>".
     var notes = (await kvGetRaw("oos-notes-permanent")) || {};
@@ -166,7 +167,7 @@ export async function GET(request) {
       var vendor = String(r.VENDOR_NAME == null ? "" : r.VENDOR_NAME);
       var tab = tabForVendor(vendor);
       var note = tab ? (notes[tab + ":" + r.MANUFACTURER_NO] || "") : "";
-      var vendorLabel = tab ? TAB_LABEL[tab] : vendor;
+      var vendorLabel = (tab && TAB_LABEL[tab]) || vendor;
       return [
         dateStr,
         mapWH(String(r.WAREHOUSE_SLUG == null ? "" : r.WAREHOUSE_SLUG)),

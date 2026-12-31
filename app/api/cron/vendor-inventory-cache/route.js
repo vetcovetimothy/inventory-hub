@@ -16,8 +16,8 @@ export const maxDuration = 60;
 // CRON_SECRET (optional; Vercel Cron sends it).
 
 const SITE_URL = process.env.SITE_URL || "https://inventory-hub-two.vercel.app";
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 
 const MANIFEST_KEY = "vi-cache-manifest";
 const CHUNK_PREFIX = "vi-cache-";

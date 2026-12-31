@@ -19,8 +19,8 @@
  * Lock key: acu-lock:<warehouse>
  */
 
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 const LOCK_TTL = 120; // seconds — must exceed the slowest Acumatica operation
 
 function lockKey(wh) { return "acu-lock:" + String(wh || "").trim(); }

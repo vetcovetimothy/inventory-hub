@@ -217,6 +217,7 @@ const COLUMN_MAP = {
     { label: "SafetyStock",     keys: ["SafetyStock", "Safety_Stock", "Safety Stock"] },
     { label: "OnSupply",        keys: ["OnSupply", "On_Supply", "QtyINAssemblySupply", "On Supply"] },
     { label: "OnPO",            keys: ["OnPO", "On_PO", "QtyPOOrders", "On PO"] },
+    { label: "POPrepared",      keys: ["POPrepared", "PO_Prepared", "PO Prepared", "QtyPOPrepared"] },
     { label: "SODemand",        keys: ["SODemand", "SO_Demand", "QtySOBooked", "SO Demand"] },
   ],
   "whse-replenish": [
@@ -430,17 +431,22 @@ export async function POST(request) {
     // For replenishment needs, fetch all and let client filter by warehouse
     // (GI parameters don't work with OData $filter — they need to be optional)
     if (type === "replenishment-needs") {
-      url += `?$top=5000`;
+      url += `?$top=100000`;
     }
 
     // For whse replenish, fetch all rows (current ROP / Safety Stock / Max Qty per item-warehouse)
     if (type === "whse-replenish") {
-      url += `?$top=15000`;
+      url += `?$top=100000`;
     }
 
     // For cross reference, get all records
     if (type === "item-xref") {
-      url += `?$top=10000`;
+      url += `?$top=100000`;
+    }
+
+    // Remaining full lists: ask for every row, so a list can never come back cut short.
+    if (["short-dating", "backorder", "hills-pawtree", "ndc-lookup", "stock-cross-ref", "net-new", "gen-pricing", "gen-pricing-tp", "gen-pricing-ggm", "gen-pricing-ct"].includes(type)) {
+      url += `?$top=100000`;
     }
 
     // For pack size reference, fetch all rows (item-master, a few thousand rows).
@@ -542,7 +548,7 @@ export async function POST(request) {
           if (dateStr !== todayStr) return false;
         }
 
-        // Exclude certain vendors (GGM-KY keeps Vetcove Generics)
+        // Exclude certain vendors (GoGoMeds and Caretria keep Vetcove Generics)
         let vendorName = "";
         for (const k of vendorKeys) { if (row[k]) { vendorName = String(row[k]).toLowerCase(); break; } }
         if (vendorName.includes("truepill") || vendorName.includes("bloodworth")) return false;

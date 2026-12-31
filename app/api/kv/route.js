@@ -2,8 +2,8 @@
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const KV_URL = process.env.KV_REST_API_URL || process.env.INVENTORY_HUB_KV_KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.INVENTORY_HUB_KV_KV_REST_API_TOKEN;
 const KV_SECRET = process.env.NEXT_PUBLIC_KV_SECRET;
 
 function checkAuth(request) {
@@ -20,8 +20,10 @@ async function kvGet(key) {
     body: JSON.stringify(["GET", key]),
     cache: "no-store",
   });
-  if (!resp.ok) return null;
+  // An error must never look like "nothing saved": the hub would treat it as empty data.
+  if (!resp.ok) throw new Error("KV read failed: " + resp.status);
   const json = await resp.json();
+  if (json.error) throw new Error("KV error: " + json.error);
   if (json.result === null || json.result === undefined) return null;
   try { return JSON.parse(json.result); } catch { return json.result; }
 }

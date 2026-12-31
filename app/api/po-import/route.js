@@ -9,7 +9,8 @@
 
 export const maxDuration = 60;
 
-const WAREHOUSE_MAP = { hayward: "TP-CA", brooklyn: "TP-NY", "seven hills": "TP-OH", ohio: "TP-OH", dallas: "TP-TX", "long island": "TP-LI", "san diego": "TP-SD", firebird: "TP-OTC", fairfield: "TP-OTC" };
+// Checked in order: Firebird / Fairfield come before "ohio" because that site is in Ohio too.
+const WAREHOUSE_MAP = { firebird: "TP-OTC", fairfield: "TP-OTC", hayward: "TP-CA", brooklyn: "TP-NY", "seven hills": "TP-OH", ohio: "TP-OH", dallas: "TP-TX", "long island": "TP-LI", "san diego": "TP-SD" };
 const NDC_INLINE = /(\d{4,5}-\d{3,4}-\d{1,2})/g;
 
 function detectWarehouse(text) {
@@ -23,7 +24,7 @@ function detectVendor(text) {
   if (lower.includes("mckesson")) return "McKesson";
   if (lower.includes("toprx") || lower.includes("top rx")) return "TopRX";
   if (lower.includes("keysource")) return "Keysource";
-  if (lower.includes("anda")) return "Anda";
+  if (/\banda\b/.test(lower)) return "Anda";   // whole word, so "standard" isn't Anda
   if (lower.includes("bloodworth")) return "Bloodworth";
   return "";
 }
@@ -297,7 +298,8 @@ function parsePdfText(text) {
       drugBefore = drugBefore.replace(/\s*Vetcove\s*-.*$/i, "").trim();
 
       // Parse numbers after NDC: qty, totalPrice, unitPrice
-      var afterClean = afterNdc.replace(/Vetcove\s*-.*$/i, "").trim();
+      // Drop thousands commas first, or "1,234.56" reads as two numbers.
+      var afterClean = afterNdc.replace(/Vetcove\s*-.*$/i, "").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").trim();
       var nums = afterClean.match(/[\d.]+/g) || [];
       // Narrow-column exports wrap qty/total/unit below the NDC. Depending on the
       // extractor they land either each on their own line, or together on one line
@@ -308,7 +310,7 @@ function parsePdfText(text) {
           var gl = lines[g].trim();
           if (!gl) continue;
           if (/\d{4,5}-\d{3,4}-\d{1,2}/.test(gl)) break; // reached the next line item
-          var glClean = gl.replace(/Vetcove\s*-.*$/i, "").trim();
+          var glClean = gl.replace(/Vetcove\s*-.*$/i, "").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").trim();
           var gnums = glClean.match(/[\d.]+/g);
           if (gnums) { for (var gi = 0; gi < gnums.length && nums.length < 4; gi++) nums.push(gnums[gi]); }
           if (/vetcove/i.test(gl)) break; // vendor tail marks the end of this item's numbers
