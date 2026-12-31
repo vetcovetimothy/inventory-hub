@@ -7254,9 +7254,9 @@ function HillsTracker(props) {
   // (edited in the Truckloader Email tab); these are the fallback defaults.
   var HP_WH_META = {
     "HILL-CP-CA": { vendor: "Central Pet", label: "California", short: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", short: "PA", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-CO":    { vendor: "Phillips", label: "Colorado", short: "CO", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", short: "SC", cpTo: "hd-purchaseorders@vetcove.com" },
+    "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", short: "PA", cpTo: "Jeff.Spengler@phillipspet.com, PAReceiving@phillipspet.com, Josh.Corrow@phillipspet.com, james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-CO":    { vendor: "Phillips", label: "Colorado", short: "CO", cpTo: "Christopher.Carper@phillipspet.com, Ysidro.Lucero@phillipspet.com, Jeff.Spengler@phillipspet.com, stacy.sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", short: "SC", cpTo: "Jeff.Spengler@phillipspet.com, InboundLogistics@phillipspet.com, Marcus.Welch@phillipspet.com, Lonnie.Schulte@phillipspet.com, Ysidro.Lucero@phillipspet.com, Stacy.Sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
   };
   // Shared email overrides from the Truckloader Email tab (keyed by warehouse).
   var _emailOv = useState({}), emailOverrides = _emailOv[0], setEmailOverrides = _emailOv[1];
@@ -8836,9 +8836,9 @@ function TruckloaderTool(props) {
   // cpTo is the Central Pet recipient list for the email tab.
   var WH_META = {
     "HILL-CP-CA": { label: "California", shortCode: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-PA":    { label: "Pennsylvania", shortCode: "PA", cpTo: "james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-CO":    { label: "Colorado", shortCode: "CO", cpTo: "Ysidro.Lucero@phillipspet.com, hd-purchaseorders@vetcove.com" },
-    "PHIL-SC":    { label: "South Carolina", shortCode: "SC", cpTo: "hd-purchaseorders@vetcove.com" },
+    "PHIL-PA":    { label: "Pennsylvania", shortCode: "PA", cpTo: "Jeff.Spengler@phillipspet.com, PAReceiving@phillipspet.com, Josh.Corrow@phillipspet.com, james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-CO":    { label: "Colorado", shortCode: "CO", cpTo: "Christopher.Carper@phillipspet.com, Ysidro.Lucero@phillipspet.com, Jeff.Spengler@phillipspet.com, stacy.sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
+    "PHIL-SC":    { label: "South Carolina", shortCode: "SC", cpTo: "Jeff.Spengler@phillipspet.com, InboundLogistics@phillipspet.com, Marcus.Welch@phillipspet.com, Lonnie.Schulte@phillipspet.com, Ysidro.Lucero@phillipspet.com, Stacy.Sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
   };
   var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
 
