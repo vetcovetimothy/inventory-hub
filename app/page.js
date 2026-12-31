@@ -7253,7 +7253,7 @@ function HillsTracker(props) {
   // live recipients come from the shared "truckloader-email-overrides" KV
   // (edited in the Truckloader Email tab); these are the fallback defaults.
   var HP_WH_META = {
-    "HILL-CP-CA": { vendor: "Central Pet", label: "California", short: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "HILL-CP-CA": { vendor: "Central Pet", label: "California", short: "CA", cpTo: "ap.petd.santafesprings@phillipspet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
     "PHIL-PA":    { vendor: "Phillips", label: "Pennsylvania", short: "PA", cpTo: "Jeff.Spengler@phillipspet.com, PAReceiving@phillipspet.com, Josh.Corrow@phillipspet.com, james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-CO":    { vendor: "Phillips", label: "Colorado", short: "CO", cpTo: "Christopher.Carper@phillipspet.com, Ysidro.Lucero@phillipspet.com, Jeff.Spengler@phillipspet.com, stacy.sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-SC":    { vendor: "Phillips", label: "South Carolina", short: "SC", cpTo: "Jeff.Spengler@phillipspet.com, InboundLogistics@phillipspet.com, Marcus.Welch@phillipspet.com, Lonnie.Schulte@phillipspet.com, Ysidro.Lucero@phillipspet.com, Stacy.Sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
@@ -8835,7 +8835,7 @@ function TruckloaderTool(props) {
   // shortCode is used for CSV filename + email subject ("Vetcove <shortCode>").
   // cpTo is the Central Pet recipient list for the email tab.
   var WH_META = {
-    "HILL-CP-CA": { label: "California", shortCode: "CA", cpTo: "ap.petd.santafesprings@central.com, jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
+    "HILL-CP-CA": { label: "California", shortCode: "CA", cpTo: "ap.petd.santafesprings@phillipspet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" },
     "PHIL-PA":    { label: "Pennsylvania", shortCode: "PA", cpTo: "Jeff.Spengler@phillipspet.com, PAReceiving@phillipspet.com, Josh.Corrow@phillipspet.com, james.hencken@phillipspet.com, Zach.Monroe@phillipspet.com, luis.rodriguez@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-CO":    { label: "Colorado", shortCode: "CO", cpTo: "Christopher.Carper@phillipspet.com, Ysidro.Lucero@phillipspet.com, Jeff.Spengler@phillipspet.com, stacy.sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
     "PHIL-SC":    { label: "South Carolina", shortCode: "SC", cpTo: "Jeff.Spengler@phillipspet.com, InboundLogistics@phillipspet.com, Marcus.Welch@phillipspet.com, Lonnie.Schulte@phillipspet.com, Ysidro.Lucero@phillipspet.com, Stacy.Sullivan@phillipspet.com, hd-purchaseorders@vetcove.com" },
@@ -10112,7 +10112,7 @@ function TruckloaderTool(props) {
     {/* EMAIL DRAFTS */}
     {step === "email" && <div>
       {(function() {
-        var whMeta = WH_META[warehouse] || { shortCode: warehouse, cpTo: "jcanter@centralpet.com, jspengler@central.com, hd-purchaseorders@vetcove.com" };
+        var whMeta = WH_META[warehouse] || { shortCode: warehouse, cpTo: "jspengler@central.com, hd-purchaseorders@vetcove.com" };
         var whShort = whMeta.shortCode;
         var now = new Date();
         var dateStr = (now.getMonth() + 1) + "." + ("0" + now.getDate()).slice(-2) + "." + now.getFullYear();
