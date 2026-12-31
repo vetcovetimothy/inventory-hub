@@ -327,19 +327,20 @@ const COLUMN_MAP = {
 // Only cache types where stale-by-a-few-minutes/hours is acceptable.
 // PO drafts, short-dating, hills-pawtree, replenishment data are intentionally NOT cached
 // because users expect them to reflect current Acumatica state.
+// The hub's rule is that nothing a tool uses is older than 4 hours, so no entry may go above 4h.
 const CACHE_TTL = {
-  "ndc-lookup":       6 * 60 * 60 * 1000,  // 6h — generic NDCs change slowly
-  "pack-size-ref":    6 * 60 * 60 * 1000,  // 6h — BOHPKSIZE attribute changes slowly
+  "ndc-lookup":       4 * 60 * 60 * 1000,  // 4h — generic NDCs change slowly
+  "pack-size-ref":    4 * 60 * 60 * 1000,  // 4h — BOHPKSIZE attribute changes slowly
   "net-new":          30 * 60 * 1000,       // 30m — new-item list changes as items are set up
   "disc-fuze":        60 * 60 * 1000,       // 1h — discontinued lists change slowly
   "disc-ggm":         60 * 60 * 1000,
   "disc-cgp":         60 * 60 * 1000,
   "disc-ct":          60 * 60 * 1000,
-  "supersessions":    6 * 60 * 60 * 1000,   // 6h — supersession map is fairly static
-  "stock-items":      6 * 60 * 60 * 1000,   // 6h — item master UOMs change slowly
-  "stock-cross-ref":  6 * 60 * 60 * 1000,  // 6h — formulary cross-ref changes slowly
-  "item-xref":        6 * 60 * 60 * 1000,  // 6h — item cross-ref changes slowly
-  "uom-conversions": 24 * 60 * 60 * 1000,  // 24h — UOM conversions basically never change
+  "supersessions":    4 * 60 * 60 * 1000,   // 4h — supersession map is fairly static
+  "stock-items":      4 * 60 * 60 * 1000,   // 4h — item master UOMs change slowly
+  "stock-cross-ref":  4 * 60 * 60 * 1000,  // 4h — formulary cross-ref changes slowly
+  "item-xref":        4 * 60 * 60 * 1000,  // 4h — item cross-ref changes slowly
+  "uom-conversions": 4 * 60 * 60 * 1000,  // 4h — UOM conversions basically never change
   "gen-pricing":      4 * 60 * 60 * 1000,  // 4h — generics avg cost (company-wide)
   "gen-pricing-tp":   4 * 60 * 60 * 1000,  // 4h — TP per-company avg cost
   "gen-pricing-ggm":  4 * 60 * 60 * 1000,  // 4h — GGM per-company avg cost

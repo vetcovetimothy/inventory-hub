@@ -1,6 +1,7 @@
 "use client";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
+import { buildOpenPos } from "./lib/open-pos";
 
 /* ═══════ ROW REMOVAL — rows below slide up to close the gap ═══════ */
 function prefersReducedMotion() {
@@ -158,7 +159,7 @@ function kvSaveShared(key, value, toast) {
 function localISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
 /* ═══════ API HELPERS ═══════ */
-async function fetchAcumatica(type, warehouse, username, password) {
+async function fetchAcumatica(type, warehouse, username, password, live) {   // live = skip the server's saved copy
   // Reads are safe to retry (no double-write risk). Many 401s are transient — a
   // momentary auth blip or session collision — so on a 401 we wait briefly and retry
   // up to 2 more times before surfacing the error. Non-401 errors (and success) are
@@ -166,7 +167,7 @@ async function fetchAcumatica(type, warehouse, username, password) {
   var MAX_ATTEMPTS = 3;
   var json, resp, lastStatus;
   for (var attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    resp = await fetch("/api/acumatica", {
+    resp = await fetch("/api/acumatica" + (live ? "?refresh=1" : ""), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type, warehouse, username, password }),
@@ -481,13 +482,69 @@ function formatRelativeTime(ms) {
   var day = Math.floor(hr / 24);
   return day + "d ago";
 }
+/* ═══════ FRESHNESS ═══════ */
+// Nothing a tool shows from Acumatica, Snowflake or the Google Sheets should be older than this.
+var FRESH_MS = 4 * 60 * 60 * 1000;
+function isOld(at) { return !at || Date.now() - at > FRESH_MS; }
+// Refreshes a tool's data when it is over 4 hours old: as soon as its age is known, then
+// checked every minute and when the browser tab is shown again, so a tool left open keeps up.
+//   at       when the data on screen was pulled. Empty = not known yet, so leave it alone;
+//            pass 1 for "we looked and there is nothing saved".
+//   refresh  pulls it again
+//   opts     busy: a pull is already running, off: not logged in, key: what is being shown
+// A refresh that fails is tried again after 10 minutes, not every minute.
+function useFresh(at, refresh, opts) {
+  var o = opts || {};
+  var now = useRef({}); now.current = { at: at, refresh: refresh, busy: o.busy, off: o.off };
+  var tried = useRef({ key: null, t: 0 });
+  var check = useCallback(function() {
+    var c = now.current;
+    if (c.off || c.busy || !c.at || !isOld(c.at) || document.hidden) return;
+    if (Date.now() - tried.current.t < 10 * 60 * 1000) return;
+    tried.current.t = Date.now();
+    c.refresh();
+  }, []);
+  useEffect(function() {
+    if (tried.current.key !== o.key) tried.current = { key: o.key, t: 0 };
+    check();
+  }, [at, o.key, o.off, o.busy]);
+  useEffect(function() {
+    var iv = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return function() { clearInterval(iv); document.removeEventListener("visibilitychange", check); };
+  }, []);
+}
+// Vendor Inventory lives in a Snowflake table that takes ~40 seconds to rebuild. If a teammate
+// rebuilt it in the last 4 hours, or is rebuilding it right now, use theirs instead.
+async function freshVendorInventory() {
+  var saved = async function() {
+    var r = await kvGet("vi-cache-manifest"), j = r.ok ? await r.json() : null;
+    return j && j.data && j.data.cachedAt ? new Date(j.data.cachedAt).getTime() : 0;
+  };
+  var read = async function(qs) { var r = await fetch("/api/vendor-inventory" + qs, { cache: "no-store" }); return r.json(); };
+  if (!isOld(await saved())) return read("?cached=1");
+  try {
+    var m = await kvGet("vi-rebuilding"), mj = m.ok ? await m.json() : null;
+    if (mj && mj.data && Date.now() - Number(mj.data) < 90000) {
+      for (var i = 0; i < 8; i++) {
+        await new Promise(function(done) { setTimeout(done, 10000); });
+        if (!isOld(await saved())) return read("?cached=1");
+      }
+    }
+  } catch (e) { /* no marker: rebuild it ourselves */ }
+  kvPost("vi-rebuilding", Date.now()).catch(function() {});
+  return read("?refresh=1");
+}
+
 function CacheStatus(props) {
   var lastFetchedAt = props.lastFetchedAt, cacheHit = props.cacheHit, onRefresh = props.onRefresh, refreshing = props.refreshing, color = props.color || "#6B7280";
   var _tick = useState(0), tick = _tick[0], setTick = _tick[1];
   useEffect(function() { var id = setInterval(function() { setTick(function(t) { return t + 1; }); }, 30000); return function() { clearInterval(id); }; }, []);
   if (!lastFetchedAt && !refreshing) return null;
   var label = refreshing ? "Refreshing…" : (cacheHit === true ? "Cached " : "Updated ") + (formatRelativeTime(lastFetchedAt) || "");
-  return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-faint,#9CA3AF)" }} title={lastFetchedAt ? new Date(lastFetchedAt).toLocaleString() : ""}>
+  var old = !refreshing && isOld(lastFetchedAt);   // only shows when an automatic refresh didn't work
+  if (old) label += " · couldn't refresh";
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: old ? "var(--warn-text,#B45309)" : "var(--text-faint,#9CA3AF)" }} title={lastFetchedAt ? new Date(lastFetchedAt).toLocaleString() : ""}>
     <span>{label}</span>
     {onRefresh && <button onClick={onRefresh} disabled={refreshing} title="Force fresh data" style={{ background: "transparent", border: "0.5px solid var(--border,#E5E7EB)", borderRadius: 6, padding: "2px 8px", cursor: refreshing ? "not-allowed" : "pointer", fontSize: 11, color: color, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 4 }}>{refreshing ? "↻" : "↻ Refresh (live)"}</button>}
   </span>;
@@ -555,6 +612,7 @@ function TrackerTool(props) {
   var _rb = useState(null), runBy = _rb[0], setRunBy = _rb[1];
   var _rt = useState(null), runTime = _rt[0], setRunTime = _rt[1];
   var _dr = useState(0), drafts = _dr[0], setDrafts = _dr[1];
+  var _fa = useState(0), fetchedAt = _fa[0], setFetchedAt = _fa[1];   // when the list was pulled; 1 = nothing saved
   var _cc = useState(false), confirmClear = _cc[0], setConfirmClear = _cc[1];
 
   var S = useMemo(function() { return makeStyles(toolColor); }, [toolColor]);
@@ -603,22 +661,7 @@ function TrackerTool(props) {
           var stampedRows = await stampFirstSeen(shared.data);
           if (mounted) { setData(stampedRows); setRunBy(shared.runBy || null); setRunTime(shared.runTime || null); setDrafts(shared.drafts || 0); }
           sSet(storageKey, shared);
-          // Auto-fetch if stale (older than today)
-          if (cred && cred.username && cred.password && shared.fetchedAt) {
-            var today = new Date().toISOString().slice(0, 10);
-            var fetchedDay = new Date(shared.fetchedAt).toISOString().slice(0, 10);
-            if (fetchedDay < today) {
-              // Stale - auto-refresh in background
-              try {
-                var rows = await fetchAcumatica(toolKey, null, cred.username, cred.password);
-                rows = await stampFirstSeen(rows);
-                var now = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-                if (mounted) { setData(rows); setRunBy("Auto"); setRunTime(now); setDrafts(0); }
-                var payload = { data: rows, runBy: "Auto", runTime: now, drafts: 0, fetchedAt: Date.now() };
-                sSet(storageKey, payload); kvPost(kvTrackerKey, payload);
-              } catch (e) { /* keep stale data */ }
-            }
-          }
+          if (mounted) setFetchedAt(shared.fetchedAt || 1);
           if (mounted) setInitLoading(false);
           return;
         }
@@ -629,18 +672,20 @@ function TrackerTool(props) {
         var savedStamped = await stampFirstSeen(saved.data);
         if (mounted) { setData(savedStamped); setRunBy(saved.runBy || null); setRunTime(saved.runTime || null); setDrafts(saved.drafts || 0); }
       }
+      if (mounted) setFetchedAt((saved && saved.fetchedAt) || 1);
       if (mounted) setInitLoading(false);
     })();
     return function() { mounted = false; };
   }, [storageKey]);
 
-  var persist = useCallback(async function(d, by, time, dr) {
-    var payload = { data: d, runBy: by, runTime: time, drafts: dr, fetchedAt: Date.now() };
+  var persist = useCallback(async function(d, by, time, dr, at) {
+    var payload = { data: d, runBy: by, runTime: time, drafts: dr, fetchedAt: at };
     sSet(storageKey, payload);
     kvPost(kvTrackerKey, payload).catch(function() {});
   }, [storageKey, kvTrackerKey]);
 
-  var syncData = useCallback(async function() {
+  var syncData = useCallback(async function(auto) {
+    auto = auto === true;   // a click passes the event
     setLoading(true);
     try {
       var rows;
@@ -652,18 +697,20 @@ function TrackerTool(props) {
       }
       rows = await stampFirstSeen(rows);
       var now = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      setData(rows); setRunBy("You"); setRunTime(now); setDrafts(0);
-      persist(rows, "You", now, 0);
-      toast(toolLabel + ": Synced " + rows.length + " items");
+      var by = auto ? "Auto" : "You", at = Date.now();
+      setData(rows); setRunBy(by); setRunTime(now); setDrafts(0); setFetchedAt(at);
+      persist(rows, by, now, 0, at);
+      toast(toolLabel + ": " + (auto ? "Refreshed, " : "Synced ") + rows.length + " items");
     } catch (err) {
-      toast("Error: " + err.message, "error");
+      toast((auto ? toolLabel + " didn't refresh: " : "Error: ") + err.message, "error");
     } finally {
       setLoading(false);
     }
   }, [cred, toast, persist, demoData, toolLabel, toolKey]);
+  useFresh(fetchedAt, function() { syncData(true); }, { busy: loading, off: !ok || !cred || !cred.username || !cred.password });
 
   var clearAll = useCallback(async function() {
-    setData([]); setRunBy(null); setRunTime(null); setDrafts(0); setConfirmClear(false); setSubPage("data");
+    setData([]); setRunBy(null); setRunTime(null); setDrafts(0); setConfirmClear(false); setSubPage("data"); setFetchedAt(0);   // cleared on purpose: stay empty until synced or reopened
     sDel(storageKey);
     kvPost(kvTrackerKey, {}).catch(function() {});
     toast(toolLabel + ": Cleared");
@@ -737,7 +784,7 @@ function TrackerTool(props) {
         toast(vendor + ": draft created in Gmail");
         var count = (drafts || 0) + result.created;
         setDrafts(count);
-        persist(data, runBy, runTime, count);
+        persist(data, runBy, runTime, count, fetchedAt);   // still the same pull, so keep its time
       } else {
         // Surface the specific per-draft reason if the API returned one.
         var why = (result.errors && result.errors[0]) || result.error || "Gmail rejected the draft";
@@ -746,7 +793,7 @@ function TrackerTool(props) {
     } catch (err) {
       toast(vendor + ": Gmail error — " + err.message, "error");
     }
-  }, [ok, lp, gmail, emailConfig, toast, data, runBy, runTime, persist, contacts, drafts]);
+  }, [ok, lp, gmail, emailConfig, toast, data, runBy, runTime, persist, contacts, drafts, fetchedAt]);
 
   var genDrafts = useCallback(async function() {
     if (!ok) { lp(); return; }
@@ -768,11 +815,11 @@ function TrackerTool(props) {
       toast(toolLabel + ": " + msgs.join(" · "), (result.failed > 0 || skippedNoEmail.length) ? "error" : "success");
       var count = result.created || 0;
       setDrafts(count);
-      persist(data, runBy, runTime, count);
+      persist(data, runBy, runTime, count, fetchedAt);   // still the same pull, so keep its time
     } catch (err) {
       toast("Gmail error: " + err.message, "error");
     }
-  }, [ok, lp, gmail, emailVendors, emailConfig, toast, data, runBy, runTime, persist, toolLabel, contacts]);
+  }, [ok, lp, gmail, emailVendors, emailConfig, toast, data, runBy, runTime, persist, toolLabel, contacts, fetchedAt]);
 
   if (initLoading) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-muted,#6B7280)" })}><Spinner color={toolColor} size={20} /></div>;
 
@@ -1102,6 +1149,16 @@ function WHT(props) {
     return function() { m = false; clearInterval(poll); };
   }, [kvKey, runTime, shipNotes, emailSent, data]);
 
+  // Over 4 hours old: say so rather than re-fetch, which would replace the list mid-work.
+  // The saved time reads like "Dec 31, 2:43 AM", so work out the year.
+  var pulledMs = useMemo(function() {
+    if (!runTime) return 0;
+    var y = new Date().getFullYear(), t = new Date(String(runTime).replace(",", ", " + y + ",")).getTime();
+    if (isNaN(t)) return 0;
+    return t > Date.now() + 86400000 ? new Date(String(runTime).replace(",", ", " + (y - 1) + ",")).getTime() : t;
+  }, [runTime]);
+  var _poOld = useState(null), poOldFor = _poOld[0], setPoOldFor = _poOld[1];   // the pull the note is about
+  useFresh(pulledMs, function() { setPoOldFor(runTime); }, { off: data.length === 0 || poOldFor === runTime });
   var _kvSt = useState(""), kvStatus = _kvSt[0], setKvStatus = _kvSt[1];
 
   var persist = useCallback(async function(d, es, by, time, sn) {
@@ -1859,6 +1916,8 @@ function WHT(props) {
   if (initLoading) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 48, color: "var(--text-muted,#6B7280)" })}><Spinner color={cfg.color} size={20} /></div>;
 
   return (<div>
+    {poOldFor && poOldFor === runTime && data.length > 0 && !emailSent && Object.keys(vendorGroups).some(function(k) { return !(shipNotes[k] || {}).done; }) &&
+      <OldDataNote text={"These POs were fetched over 4 hours ago (" + runTime + "). They aren't re-fetched automatically here, because that would replace the list while you're working on it."} action="Re-fetch" busy={loading} onClick={function() { if (!ok) { lp(); return; } fetchData(); }} />}
     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
       <div style={{ display: "flex", gap: 4, background: "var(--panel-2,#F8F9FB)", borderRadius: 10, padding: 3 }}>
         {[{ id: "overview", lb: "Overview" }, { id: "data", lb: "PO Data", ct: data.length || null }, { id: "shipping", lb: "Shipping" }, { id: "email", lb: "Email" }].map(function(n) { return <button key={n.id} onClick={function() { setSubPage(n.id); }} style={S.pill(subPage === n.id, cfg.color)}>{n.lb}{n.ct ? <span style={{ fontSize: 10, background: subPage === n.id ? "rgba(255,255,255,0.2)" : "rgba(100,116,139,0.2)", padding: "1px 6px", borderRadius: 4 }}>{n.ct}</span> : null}</button>; })}
@@ -2832,6 +2891,7 @@ function CycleCountTool(props) {
       if (!resp.ok || !json.data) return null;
       var trimmed = json.data.map(function(r) { return { "Inventory ID": r.InventoryID || "", "Sales Unit": r.SalesUnit || "", "Base Unit": r.BaseUnit || "" }; }).filter(function(r) { return r["Inventory ID"]; });
       if (!trimmed.length) return null;
+      sSet("cc-stock-fetched", Date.now());
       setStockRows(trimmed);
       var meta = { date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), count: trimmed.length, name: "Acumatica (IN-StockItem)" };
       setStockMeta(meta);
@@ -3054,15 +3114,13 @@ function CycleCountTool(props) {
 
     setLoading(true); setResults([]); setErrors([]); setApprovals({}); setIncludes({});
 
-    // Vendor Inventory handling for the day:
-    //   - Already rebuilt from Snowflake today → use what's in memory, or re-read
+    // Vendor Inventory:
+    //   - Rebuilt from Snowflake in the last 4 hours → use what's in memory, or re-read
     //     the CACHE if memory's empty (e.g. after a Clear). No Snowflake hit.
-    //   - Not yet rebuilt today → rebuild from Snowflake once, then use it.
-    var effVendorRows = vendorRows;
-    var fetchedDay = vendorFetchedAt ? new Date(vendorFetchedAt).toDateString() : "";
-    var isToday = fetchedDay === new Date().toDateString();
-    if (isToday) {
-      // Refreshed already today — don't touch Snowflake. Load from cache only if
+    //   - Older than that → rebuild from Snowflake once, then use it.
+    var effVendorRows = vendorRows, triedRebuild = false;
+    if (!isOld(vendorFetchedAt)) {
+      // Recent enough — don't touch Snowflake. Load from cache only if
       // rows aren't currently in memory.
       // Also re-read if the saved copy predates the Active / Last Scraped columns.
       if (!effVendorRows || effVendorRows.length === 0 || (vendorName.indexOf("Snowflake") === 0 && !("Last Scraped" in effVendorRows[0]))) {
@@ -3072,8 +3130,9 @@ function CycleCountTool(props) {
         else { toast("Vendor Inventory cache is empty — hit Refresh (rebuild).", "error"); setLoading(false); return; }
       }
     } else {
-      // Not refreshed today → rebuild from Snowflake once.
+      // Over 4 hours old → rebuild from Snowflake once.
       toast("Refreshing Vendor Inventory from Snowflake…");
+      triedRebuild = true;
       var vr = await fetchVendorInventory("refresh");
       if (vr && vr.length) { effVendorRows = vr; }
       else { toast("Couldn't refresh Vendor Inventory from Snowflake — try the Refresh button.", "error"); setLoading(false); return; }
@@ -3081,11 +3140,13 @@ function CycleCountTool(props) {
     // Stock Items: auto-fetch from Acumatica (IN-StockItem) if not already loaded.
     // Falls back to whatever was manually uploaded. Use a local var so the fetched
     // rows are usable immediately within this run (state update is async).
-    var effStockRows = stockRows;
-    if (!effStockRows || effStockRows.length === 0) {
+    var effStockRows = stockRows, haveStock = !!(effStockRows && effStockRows.length);
+    var uploadedStock = haveStock && stockMeta && stockMeta.name !== "Acumatica (IN-StockItem)";   // a file someone chose stays
+    if (!haveStock || (!uploadedStock && isOld(sGet("cc-stock-fetched")))) {
       toast("Fetching Stock Items from Acumatica…");
       var fetched = await fetchStockItems();
       if (fetched && fetched.length) { effStockRows = fetched; }
+      else if (haveStock) { toast("Couldn't refresh Stock Items, so this uses the copy from earlier today."); }
       else { toast("Couldn't fetch Stock Items from Acumatica — check your connection and try again.", "error"); setLoading(false); return; }
     }
     // Open PO lines: used to warn about stock the pharmacy may have counted before we
@@ -3302,7 +3363,7 @@ function CycleCountTool(props) {
         });
       });
 
-      if (!isToday && viStale.current) errs.push("Vendor Inventory couldn't be rebuilt today, so these are the last saved counts and may be old (" + String(viStale.current).slice(0, 160) + ")");
+      if (triedRebuild && viStale.current) errs.push("Vendor Inventory couldn't be rebuilt just now, so these are the last saved counts and may be old (" + String(viStale.current).slice(0, 160) + ")");
       if (onHandFailed.length > 0) errs.push("Couldn't read Acumatica on hand for " + onHandFailed.map(function(f) { return f.id; }).join(", ") + (onHandFailed[0].error ? " (" + String(onHandFailed[0].error).slice(0, 160) + ")" : ""));
       // Say so when a check couldn't run, so "no warning" is never mistaken for "checked".
       if (!openPoLines) errs.push("Couldn't load open POs from Acumatica, so rows were NOT checked for stock still on an open PO");
@@ -3587,13 +3648,13 @@ function CycleCountTool(props) {
               } finally { setVendorRefreshing(false); }
             }} disabled={vendorRefreshing} title="Rebuilds the shared Vendor Inventory from Snowflake — also freshens the Vendor Inventory tab" style={{ background: vendorRefreshing ? "rgba(20,184,166,0.08)" : "transparent", border: "1px solid " + TOOL_COLOR, color: TOOL_COLOR, cursor: vendorRefreshing ? "wait" : "pointer", fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 6, fontFamily: "'Varela Round', sans-serif", display: "inline-flex", alignItems: "center", gap: 6, opacity: vendorRefreshing ? 0.85 : 1 }}>{vendorRefreshing ? <><Spinner color={TOOL_COLOR} size={11} /> Rebuilding…</> : <>{"↻"} Refresh (rebuild)</>}</button>
             {(function() {
-              if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>not refreshed yet today</span>;
+              if (!vendorFetchedAt) return <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint,#9CA3AF)" }}>not refreshed yet, will refresh on Generate</span>;
               var d = new Date(vendorFetchedAt);
               var isToday = d.toDateString() === new Date().toDateString();
               var when = isToday
                 ? "today " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
                 : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-              return <span style={{ fontSize: 11, fontWeight: 400, color: isToday ? "#059669" : "#D97706" }}>Last refreshed: {when}{isToday ? "" : " (stale — will refresh on Generate)"}</span>;
+              return <span style={{ fontSize: 11, fontWeight: 400, color: !isOld(vendorFetchedAt) ? "#059669" : "#D97706" }}>Last refreshed: {when}{!isOld(vendorFetchedAt) ? "" : " (over 4 hours old, will refresh on Generate)"}</span>;
             })()}
           </div>
           {vendorRows ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "rgba(5,150,105,0.06)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 10, fontSize: 12.5, color: "#059669", marginBottom: 8 }}>
@@ -7357,13 +7418,14 @@ function HillsTracker(props) {
     if (el) { el.focus(); if (el.select) el.select(); }
   }
 
+  var _hpAt = useState(0), hpAt = _hpAt[0], setHpAt = _hpAt[1];
   var fetchData = useCallback(async function() {
     if (!ok) { lp(); return; }
     setLoading(true);
     try {
       var rows = await fetchAcumatica("hills-pawtree", null, cred.username, cred.password);
       setData(rows);
-      sSet("hills-pawtree-data", { rows: rows, fetchedAt: Date.now() });
+      sSet("hills-pawtree-data", { rows: rows, fetchedAt: Date.now() }); setHpAt(Date.now());
       toast("Hills & Pawtree: Loaded " + rows.length + " POs");
     } catch (err) { toast("Error: " + err.message, "error"); }
     finally { setLoading(false); }
@@ -7374,13 +7436,13 @@ function HillsTracker(props) {
     var cached = sGet("hills-pawtree-data");
     if (cached && cached.rows && cached.rows.length > 0) {
       setData(cached.rows);
-      // Check if last fetch was more than 24 hours ago
-      var age = Date.now() - (cached.fetchedAt || 0);
-      if (age > 24 * 60 * 60 * 1000) fetchData();
+      setHpAt(cached.fetchedAt || 1);
     } else {
       fetchData();
     }
   }, [ok]);
+
+  useFresh(hpAt, function() { fetchData(); }, { busy: loading, off: !ok });
 
   function simplifyWarehouse(wh, vendor) {
     var w = (wh || "").trim();
@@ -7692,6 +7754,9 @@ function FuzeTracker(props) {
 
   function normalizeNdc(s) { return (s || "").replace(/\D/g, ""); }
 
+  var _idAt = useState(0), idMapAt = _idAt[0], setIdMapAt = _idAt[1];
+  var _idTick = useState(0), idTick = _idTick[0], setIdTick = _idTick[1];
+  useFresh(idMapAt, function() { setIdTick(function(n) { return n + 1; }); });
   useEffect(function() {
     if (!cred || !cred.username || !cred.password) return;
     var m = true;
@@ -7722,15 +7787,17 @@ function FuzeTracker(props) {
           if (ndc && invId && !map[ndc]) map[ndc] = invId;
         });
       }
+      if (!both[0] && !both[1]) return;   // neither loaded: keep the IDs already on screen
       setInvIdMap(map);
+      setIdMapAt(Math.min((both[0] && both[0]._cachedAt) || Date.now(), (both[1] && both[1]._cachedAt) || Date.now()));
     });
     return function() { m = false; };
-  }, [cred]);
+  }, [cred, idTick]);
 
   var _lastFetched = useState(null), lastFetched = _lastFetched[0], setLastFetched = _lastFetched[1];
   var whNow = useRef(whTab); whNow.current = whTab;   // so a slow answer never lands under another warehouse
   var fetchSheet = useCallback(function(wh, silent) {
-    if (!silent) setLoading(true);
+    setLoading(true);
     fetch("/api/sheets?wh=" + encodeURIComponent(wh) + "&_t=" + Date.now(), { cache: "no-store" })
       .then(function(r) { return r.json(); })
       .then(function(json) {
@@ -7745,13 +7812,7 @@ function FuzeTracker(props) {
       .finally(function() { setLoading(false); });
   }, [toast]);
 
-  function getTodayReset() {
-    var now = new Date();
-    var et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-    var reset = new Date(et); reset.setHours(5, 0, 0, 0);
-    if (et < reset) reset.setDate(reset.getDate() - 1);
-    return reset.getTime();
-  }
+  useFresh(lastFetched, function() { fetchSheet(whTab, true); }, { busy: loading, key: whTab });
 
   useEffect(function() {
     var m = true;
@@ -7759,11 +7820,7 @@ function FuzeTracker(props) {
     kvGet("fuze-tracker-" + whTab).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
       if (!m) return;
       if (d && d.data && d.data.data && d.data.data.length > 0) {
-        setData(d.data.data); setLastFetched(d.data.fetchedAt || null); setLoading(false);
-        var resetTime = getTodayReset();
-        if (d.data.fetchedAt && d.data.fetchedAt < resetTime) {
-          fetchSheet(whTab, true);
-        }
+        setData(d.data.data); setLastFetched(d.data.fetchedAt || 1); setLoading(false);
       } else {
         fetchSheet(whTab);
       }
@@ -7881,6 +7938,9 @@ function GGMTracker(props) {
 
   function normalizeNdc(s) { return (s || "").replace(/\D/g, ""); }
 
+  var _idAt = useState(0), idMapAt = _idAt[0], setIdMapAt = _idAt[1];
+  var _idTick = useState(0), idTick = _idTick[0], setIdTick = _idTick[1];
+  useFresh(idMapAt, function() { setIdTick(function(n) { return n + 1; }); });
   useEffect(function() {
     if (!cred || !cred.username || !cred.password) return;
     var m = true;
@@ -7911,15 +7971,17 @@ function GGMTracker(props) {
           if (ndc && invId && !map[ndc]) map[ndc] = invId;
         });
       }
+      if (!both[0] && !both[1]) return;   // neither loaded: keep the IDs already on screen
       setInvIdMap(map);
+      setIdMapAt(Math.min((both[0] && both[0]._cachedAt) || Date.now(), (both[1] && both[1]._cachedAt) || Date.now()));
     });
     return function() { m = false; };
-  }, [cred]);
+  }, [cred, idTick]);
 
   var _lastFetched = useState(null), lastFetched = _lastFetched[0], setLastFetched = _lastFetched[1];
   var whNow = useRef(whTab); whNow.current = whTab;   // so a slow answer never lands under another warehouse
   var fetchSheet = useCallback(function(wh, silent) {
-    if (!silent) setLoading(true);
+    setLoading(true);
     fetch("/api/sheets?wh=" + encodeURIComponent(wh) + "&_t=" + Date.now(), { cache: "no-store" })
       .then(function(r) { return r.json(); })
       .then(function(json) {
@@ -7934,13 +7996,7 @@ function GGMTracker(props) {
       .finally(function() { setLoading(false); });
   }, [toast]);
 
-  function getTodayReset() {
-    var now = new Date();
-    var et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-    var reset = new Date(et); reset.setHours(5, 0, 0, 0);
-    if (et < reset) reset.setDate(reset.getDate() - 1);
-    return reset.getTime();
-  }
+  useFresh(lastFetched, function() { fetchSheet(whTab, true); }, { busy: loading, key: whTab });
 
   useEffect(function() {
     var m = true;
@@ -7948,11 +8004,7 @@ function GGMTracker(props) {
     kvGet(KV_PREFIX + whTab).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
       if (!m) return;
       if (d && d.data && d.data.data && d.data.data.length > 0) {
-        setData(d.data.data); setLastFetched(d.data.fetchedAt || null); setLoading(false);
-        var resetTime = getTodayReset();
-        if (d.data.fetchedAt && d.data.fetchedAt < resetTime) {
-          fetchSheet(whTab, true);
-        }
+        setData(d.data.data); setLastFetched(d.data.fetchedAt || 1); setLoading(false);
       } else {
         fetchSheet(whTab);
       }
@@ -8066,6 +8118,53 @@ function ArchivedToolsPage() {
   </div>;
 }
 
+/* ═══════ THEMES ═══════ */
+// Three looks: "mixed" (dark menu, light page — the default), "light" (all white) and "dark".
+// Night Shift swaps to a second look between two times of day, on this computer's clock.
+var THEMES = [["mixed", "Mixed", "Dark menu, light page"], ["light", "Light", "Everything white"], ["dark", "Dark", "Everything dark"]];
+function themeName(id) { var t = THEMES.filter(function(x) { return x[0] === id; })[0]; return t ? t[1] : "Mixed"; }
+function isTheme(id) { return id === "mixed" || id === "light" || id === "dark"; }
+function themePrefs(prefs) {
+  var p = prefs || {};
+  return {
+    day: isTheme(p.themeMode) ? p.themeMode : p.darkMode ? "dark" : "mixed",   // darkMode = the old on/off switch
+    shift: !!p.nightShift,
+    night: isTheme(p.nightMode) ? p.nightMode : "dark",
+    from: /^\d{2}:\d{2}$/.test(p.nightFrom || "") ? p.nightFrom : "22:00",
+    to: /^\d{2}:\d{2}$/.test(p.nightTo || "") ? p.nightTo : "07:00",
+  };
+}
+function isNightNow(t, now) {
+  var mins = function(hm) { return parseInt(hm.slice(0, 2), 10) * 60 + parseInt(hm.slice(3), 10); };
+  var d = now || new Date(), m = d.getHours() * 60 + d.getMinutes(), a = mins(t.from), b = mins(t.to);
+  if (a === b) return false;
+  return a < b ? (m >= a && m < b) : (m >= a || m < b);   // 22:00 to 07:00 runs past midnight
+}
+function currentTheme(prefs) { var t = themePrefs(prefs); return t.shift && isNightNow(t) ? t.night : t.day; }
+function applyTheme(id) {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-theme", id === "dark" ? "dark" : "light");
+  document.documentElement.setAttribute("data-side", id === "light" ? "light" : "dark");
+}
+function clock12(hm) { var h = parseInt(hm.slice(0, 2), 10); return (h % 12 || 12) + ":" + hm.slice(3) + (h < 12 ? " AM" : " PM"); }
+
+// Three small previews of the hub to pick from.
+function ThemePicker(props) {
+  return <div role="radiogroup" aria-label={props.label} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+    {THEMES.map(function(t) {
+      var on = props.value === t[0], side = t[0] === "light" ? "#FFFFFF" : "#1A1F2E", page = t[0] === "dark" ? "#232735" : "#FFFFFF";
+      var bar = t[0] === "dark" ? "#4A5168" : "#D5DAE3", sideBar = t[0] === "light" ? "#D5DAE3" : "#4A5168";
+      return <button key={t[0]} role="radio" aria-checked={on} title={t[2]} onClick={function(e) { props.onPick(e, t[0]); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", textAlign: "center" }}>
+        <span style={{ display: "flex", width: 84, height: 52, borderRadius: 9, overflow: "hidden", border: "1px solid var(--border,#E5E7EB)", boxShadow: on ? "0 0 0 2px var(--panel,#fff),0 0 0 4px #6366F1" : "none", transition: "box-shadow 0.18s" }}>
+          <span style={{ width: 25, background: side, borderRight: "1px solid rgba(128,136,155,0.25)", padding: "8px 5px", display: "flex", flexDirection: "column", gap: 4 }}>{[13, 10, 12].map(function(w, i) { return <span key={i} style={{ width: w, height: 3, borderRadius: 2, background: sideBar }} />; })}</span>
+          <span style={{ flex: 1, background: page, padding: "8px 7px", display: "flex", flexDirection: "column", gap: 5 }}><span style={{ width: 24, height: 4, borderRadius: 2, background: "#6366F1" }} />{[38, 32, 36].map(function(w, i) { return <span key={i} style={{ width: w, height: 3, borderRadius: 2, background: bar }} />; })}</span>
+        </span>
+        <span style={{ display: "block", marginTop: 7, fontSize: 12, fontWeight: on ? 600 : 500, color: on ? "var(--text,#111827)" : "var(--text-muted,#6B7280)" }}>{t[1]}</span>
+      </button>;
+    })}
+  </div>;
+}
+
 function SettingsPage(props) {
   var S = useMemo(function() { return makeStyles("#6366F1"); }, []);
   var _sub = useState(props.initialSub || "connections"), sub = _sub[0], setSub = _sub[1];
@@ -8159,25 +8258,40 @@ function SettingsPage(props) {
   function sectionHeading(t) { return <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-faint,#9CA3AF)", margin: "4px 0 10px" }}>{t}</div>; }
   function prefsPane() {
     var landing = (prefs && prefs.landingPage) || "last";
-    var dark = !!(prefs && prefs.darkMode);
+    var th = themePrefs(prefs), night = th.shift && isNightNow(th);
+    var rowTitle = { fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }, rowDesc = { fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2, lineHeight: 1.45 };
+    var timeBox = { background: "var(--input,#F8F9FB)", border: "1px solid var(--border,#E5E7EB)", borderRadius: 9, padding: "7px 10px", fontSize: 13, color: "var(--text,#374151)", fontFamily: "inherit", outline: "none" };
+    var themeRow = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" };
     return <div style={{ maxWidth: 820 }}>
       {/* Logins / connections first */}
       {sectionHeading("Logins")}
       <div style={{ marginBottom: 24 }}>{connectionsPane()}</div>
       {sectionHeading("Preferences")}
       <div style={{ background: "var(--panel,#fff)", border: "1px solid var(--border,#EEF0F3)", borderRadius: 14, padding: "4px 20px 16px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
-        {/* Dark mode — toggled via the main app's handler so it can run the wipe */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" }}>
-          <div style={{ maxWidth: 480 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text,#111827)" }}>Dark mode</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted,#6B7280)", marginTop: 2, lineHeight: 1.45 }}>Switch the whole hub to a dark theme. Your choice is saved until you turn it back.</div>
+        {/* Theme changes go through the main app's handler so it can run the wipe */}
+        <div style={Object.assign({}, themeRow, { padding: "14px 0", borderBottom: "1px solid var(--border,#F1F2F4)" })}>
+          <div style={{ maxWidth: 400 }}>
+            <div style={rowTitle}>{th.shift ? "Daytime look" : "Appearance"}</div>
+            <div style={rowDesc}>{night ? "It's Night Shift until " + clock12(th.to) + ", so you're seeing " + themeName(th.night) + ". Your daytime look comes back then." : "Mixed has a dark menu and a light page. Light is all white, and Dark is all dark."}</div>
           </div>
-          <button onClick={function(e) { props.toggleDark && props.toggleDark(e, !dark); }} role="switch" aria-checked={dark} style={{
-            flexShrink: 0, width: 44, height: 26, borderRadius: 999, border: "none", cursor: "pointer", position: "relative",
-            background: dark ? "#6366F1" : "var(--text-faint,#D1D5DB)", transition: "background 0.22s ease", padding: 0,
-          }}>
-            <span style={{ position: "absolute", top: 3, left: 3, width: 20, height: 20, borderRadius: 999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.25)", transition: "transform 0.22s cubic-bezier(0.34,1.56,0.64,1)", transform: dark ? "translateX(18px)" : "translateX(0)", display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <svg width="11" height="11" viewBox="0 0 24 24" fill="#6366F1"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg> : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>}</span>
-          </button>
+          <ThemePicker label={th.shift ? "Daytime look" : "Appearance"} value={th.day} onPick={function(e, id) { props.changeTheme(e, { themeMode: id }); }} />
+        </div>
+        <div style={{ borderBottom: "1px solid var(--border,#F1F2F4)" }}>
+          <div className="pref-flat">{prefRow("nightShift", "Night Shift", "Switch to a different look overnight, then back in the morning.", function(on) { props.changeTheme(null, { nightShift: on }); })}</div>
+          {th.shift && <div style={{ padding: "0 0 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={themeRow}>
+              <div style={rowDesc}>{"Hours, on this computer's clock"}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--text-muted,#6B7280)" }}>
+                <input type="time" aria-label="Night Shift starts" value={th.from} onChange={function(e) { if (e.target.value) props.changeTheme(null, { nightFrom: e.target.value }); }} style={timeBox} /> to
+                <input type="time" aria-label="Night Shift ends" value={th.to} onChange={function(e) { if (e.target.value) props.changeTheme(null, { nightTo: e.target.value }); }} style={timeBox} />
+              </div>
+            </div>
+            {th.from === th.to && <div style={{ fontSize: 12, color: "var(--warn-text,#B45309)" }}>The start and end are the same, so Night Shift won't turn on. Pick two different times.</div>}
+            <div style={themeRow}>
+              <div style={rowDesc}>Night look</div>
+              <ThemePicker label="Night look" value={th.night} onPick={function(e, id) { props.changeTheme(e, { nightMode: id }); }} />
+            </div>
+          </div>}
         </div>
         {prefRow("collapseSections", "Start with sidebar sections collapsed", "Fold up the sidebar groups so the nav stays short until you expand a group.", props.toggleCollapsePref)}
         {prefRow("compactRows", "Compact table rows", "Tighten the row height across every table so more fits on screen.")}
@@ -8189,7 +8303,7 @@ function SettingsPage(props) {
           <select className="morph-select" value={landing} onChange={function(e) { updatePrefs("landingPage", e.target.value); }} style={{ flexShrink: 0 }}>
             <option value="last">Last page I was on</option>
             <optgroup label="PO Tools">{Object.entries(WH).map(function(e) { return <option key={e[0]} value={e[0]}>{e[1].full}</option>; })}</optgroup>
-            <optgroup label="Tools">{[["po-import", "Generic PO Translator"], ["hills-pawtree", "Hills & Pawtree"], ["truckloader", "Hills Truckloader"], ["oos-tracker", "OOS Tracker"], ["fuze-tracker", "Fuze Tracker"], ["ggm-tracker", "GGM Tracker"], ["caretria-tracker", "Caretria Tracker"], ["forecasting", "Forecasting"], ["short-dating", "Short-Dating"], ["backorder", "Backorders"], ["backorder-resolver", "Backorder Resolver"], ["discontinued", "Discontinued"], ["vendor-inventory", "Vendor Inventory"], ["cycle-count", "Cycle Counting"], ["cycle-count-old", "Cycle Counting Old"], ["hills-master", "Hills Master"]].map(function(o) { return <option key={o[0]} value={o[0]}>{o[1]}</option>; })}</optgroup>
+            <optgroup label="Tools">{[["po-import", "Generic PO Translator"], ["hills-pawtree", "Hills & Pawtree"], ["truckloader", "Hills Truckloader"], ["oos-tracker", "OOS Tracker"], ["open-pos", "Open PO Lines"], ["fuze-tracker", "Fuze Tracker"], ["ggm-tracker", "GGM Tracker"], ["caretria-tracker", "Caretria Tracker"], ["forecasting", "Forecasting"], ["short-dating", "Short-Dating"], ["backorder", "Backorders"], ["backorder-resolver", "Backorder Resolver"], ["discontinued", "Discontinued"], ["vendor-inventory", "Vendor Inventory"], ["cycle-count", "Cycle Counting"], ["cycle-count-old", "Cycle Counting Old"], ["hills-master", "Hills Master"]].map(function(o) { return <option key={o[0]} value={o[0]}>{o[1]}</option>; })}</optgroup>
           </select>
         </div>
       </div>
@@ -8237,6 +8351,7 @@ var HUB_ARCH_NODES = [
   { id: "t_short", layer: "tool", base: 34, label: "Short-Dating Tracker", summary: "Short-dated items by warehouse, with vendor email drafts.", how: "Reads the short-dating GI from Acumatica; search by Inventory ID / description; create a Gmail draft.", why: "Monitors items nearing expiry so they get moved or sold through.", gotcha: "Clipper emails include the Vendor Alt ID column; the subject carries the vendor name." },
   { id: "t_back", layer: "tool", base: 34, label: "Backorder Tracker", summary: "Backordered items by warehouse, with vendor email drafts.", how: "Reads the backorder GI from Acumatica; search and create a Gmail draft.", why: "Day-to-day monitoring of what's on backorder.", gotcha: "Clipper emails include the Vendor Alt ID column." },
   { id: "t_backres", layer: "tool", base: 30, label: "Backorder Resolver", summary: "Works through open backorders to resolve or reroute them.", how: "Compares backordered items with open POs from Acumatica and the cached vendor inventory to find items that look recovered.", why: "Turns the backorder list into actions.", gotcha: "" },
+  { id: "t_openpo", layer: "tool", base: 36, label: "Open PO Lines", summary: "Every PO line that hasn't fully arrived, with its expected date, for all warehouses.", how: "Reads the Open PO Lines inquiry, then looks up each line's ETA and tracking number on the receiving trackers and the Hills & Pawtree tab.", why: "One place to answer \"when is this coming?\"", gotcha: "The ETA is whatever someone typed on the tracker. If the vendor ref doesn't match, it uses the closest order of the same item within 14 days." },
   { id: "t_fuze", layer: "tool", base: 30, label: "Fuze Tracker", summary: "FuzeRx-specific tracking view.", how: "Reads FuzeRx tracker sheet rows + Acumatica GIs.", why: "Vendor-specific monitoring for FuzeRx.", gotcha: "The Brooklyn Fuze tracker once parsed empty from a blank sheet header row." },
   { id: "t_ggm", layer: "tool", base: 30, label: "GGM Tracker", summary: "GoGoMeds-specific tracking view.", how: "Reads GGM tracker sheet rows + Acumatica GIs.", why: "Vendor-specific monitoring for GoGoMeds.", gotcha: "" },
   { id: "t_caretria", layer: "tool", base: 30, label: "Caretria Tracker", summary: "Caretria-specific tracking view.", how: "Reads Caretria tracker sheet rows + Acumatica GIs.", why: "Vendor-specific monitoring for Caretria.", gotcha: "Caretria PO files come in two PDF layouts; the translator handles both." },
@@ -8248,7 +8363,7 @@ var HUB_ARCH_NODES = [
   { id: "t_vsettings", layer: "tool", base: 26, label: "Vendor Settings", summary: "Vendor configuration the other tabs read (email targets, vendor options).", how: "Reads/writes vendor config in the shared cache.", why: "One place to manage per-vendor settings used across the hub.", gotcha: "" },
 
   // Data stores
-  { id: "kv", base: 30, layer: "store", label: "Upstash KV (Redis)", summary: "Key-value cache + coordination. Holds cached data, notes, email overrides, and the Acumatica concurrency lock.", how: "Upstash Redis REST API. Stores vendor-inventory cache, OOS notes and how long each noted item has been gone, truckloader email overrides, pallet data, and acu-lock:<warehouse>.", why: "Avoids re-querying slow sources on every load, shares state between tools, and serializes Acumatica access.", gotcha: "Company deployment uses the copper-grass store (ace-narwhal-84881). A read-only token breaks writes (the PO lock)." },
+  { id: "kv", base: 30, layer: "store", label: "Upstash KV (Redis)", summary: "Key-value cache + coordination. Holds cached data, notes, email overrides, and the Acumatica concurrency lock.", how: "Upstash Redis REST API. Stores vendor-inventory cache, OOS notes and how long each noted item has been gone, truckloader email overrides, pallet data, and acu-lock:<warehouse>.", why: "Avoids re-querying slow sources on every load, shares state between tools, and serializes Acumatica access. Saved copies of outside data are refreshed once they are 4 hours old.", gotcha: "Company deployment uses the copper-grass store (ace-narwhal-84881). A read-only token breaks writes (the PO lock)." },
   { id: "gsheets", base: 24, layer: "store", label: "Tracker Google Sheets", summary: "Per-warehouse shared sheets holding short-dating / backorder / tracking rows the team edits by hand.", how: "One sheet per warehouse (TRACKER_SHEET_URL_*). Read via published CSV; some written via the Sheets API.", why: "The operational source the team maintains; the hub reads and appends to them.", gotcha: "A blank/mismatched header row makes a sheet parse as empty (caused the Brooklyn Fuze tracker outage)." },
   { id: "ooshist", base: 20, layer: "store", label: "OOS History Sheet", summary: "A Google Sheet that accumulates a daily OOS snapshot for trend history.", how: "The oos-history cron appends one row per day (OOS_HISTORY_SHEET_ID).", why: "Keeps a historical record of OOS counts that Snowflake's live views don't retain.", gotcha: "" },
 
@@ -8273,7 +8388,7 @@ var HUB_ARCH_NODES = [
   { id: "g_xref", layer: "gi", label: "ITEM - Non-Stock Cross Reference", summary: "Default prices by item. Fills in PO lines that come through at $0.", used: ["t_potools", "c_recon"] },
   { id: "g_pack", layer: "gi", label: "PURCH - Pack Size Reference", summary: "Pack size by NDC, used for the Pkg Size column on the receiving trackers.", used: ["t_potools", "t_trans", "t_porecon"] },
   { id: "g_uom", layer: "gi", label: "Stock Item UOM Conversions", summary: "How units convert for each item (bottle to tablet, for example).", used: ["t_potools", "t_trans", "t_cycle", "t_cycleold", "c_recon"] },
-  { id: "g_ndc", layer: "gi", label: "PURCH - Generic Current NDCs", summary: "Matches each generic NDC to its GEN- inventory ID.", used: ["t_trans", "t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
+  { id: "g_ndc", layer: "gi", label: "PURCH - Generic Current NDCs", summary: "Matches each generic NDC to its GEN- inventory ID.", used: ["t_trans", "t_openpo", "t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
   { id: "g_avg", layer: "gi", label: "PRICING - Generics - Avg Cost", summary: "Company-wide average cost for generics.", used: ["t_trans", "c_recon"] },
   { id: "g_avg_tp", layer: "gi", label: "PRICING - Generics Avg Cost for TP", summary: "Average generic cost for the Fuze (TP) sites.", used: ["t_trans"] },
   { id: "g_avg_ggm", layer: "gi", label: "PRICING - Generics Avg Cost for GGM", summary: "Average generic cost for GoGoMeds.", used: ["t_trans"] },
@@ -8282,8 +8397,8 @@ var HUB_ARCH_NODES = [
   { id: "g_sd", layer: "gi", label: "INV - Short-Dating Tracker", summary: "Items marked short-dated, with best known dating.", used: ["t_short", "t_forecast"] },
   { id: "g_bo", layer: "gi", label: "INV - Backorder Item Review", summary: "Items marked backordered, with recovery dates.", used: ["t_back", "t_backres", "t_forecast", "c_backorder", "c_recon"] },
   { id: "g_invsum", layer: "gi", label: "Inventory Summary", summary: "On hand by location for one item at one warehouse. This is Acumatica's own Inventory Summary page, not a generic inquiry we built. Read-only, and only read when an item in the count has an NDC that is off.", used: ["t_cycle"] },
-  { id: "g_openpo", layer: "gi", label: "Open PO Lines", summary: "Every open PO line: ordered, received, order date and warehouse.", used: ["t_oos", "t_backres", "t_cycle", "c_backorder", "c_ooshist", "c_recon"] },
-  { id: "g_cross", layer: "gi", label: "FORMULARY - Stock Item Cross Ref", summary: "Matches NDCs to inventory IDs for branded items.", used: ["t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
+  { id: "g_openpo", layer: "gi", label: "Open PO Lines", summary: "Every open PO line: ordered, received, order date and warehouse.", used: ["t_openpo", "t_oos", "t_backres", "t_cycle", "c_backorder", "c_ooshist", "c_recon"] },
+  { id: "g_cross", layer: "gi", label: "FORMULARY - Stock Item Cross Ref", summary: "Matches NDCs to inventory IDs for branded items.", used: ["t_openpo", "t_oos", "t_fuze", "t_ggm", "t_caretria", "c_recon"] },
   { id: "g_stock", layer: "gi", label: "IN-StockItem", summary: "Sales unit and base unit for every stock item.", used: ["t_cycle", "t_cycleold"] },
   { id: "g_hillsopen", layer: "gi", label: "PURCH - Open Hills and Pawtree", summary: "Open Hills and Pawtree POs.", used: ["t_pawtree"] },
   { id: "g_replen", layer: "gi", label: "PURCH - Replenishment Needs - Hills", summary: "What each Hills warehouse needs to reorder.", used: ["t_truck"] },
@@ -8331,6 +8446,7 @@ var HUB_ARCH_BASE_EDGES = [
   ["t_short", "google", { w: 1, note: "Creates a vendor Gmail draft (Clipper drafts include the Vendor Alt ID column)." }], ["t_short", "kv", { w: 1 }],
   ["t_back", "google", { w: 1, note: "Creates a vendor Gmail draft (Clipper drafts include the Vendor Alt ID column)." }], ["t_back", "kv", { w: 1 }],
   ["t_backres", "kv", { w: 1, note: "Saves notes and statuses, and reads the cached vendor inventory." }],
+  ["t_openpo", "gsheets", { note: "Reads ETAs and tracking numbers from the receiving trackers." }], ["t_openpo", "kv", { note: "Reads the ETAs typed on the Hills & Pawtree tab." }],
   ["t_fuze", "gsheets"], ["t_fuze", "kv", { w: 1 }],
   ["t_ggm", "gsheets"], ["t_ggm", "kv", { w: 1 }],
   ["t_caretria", "gsheets"], ["t_caretria", "kv", { w: 1 }],
@@ -8997,6 +9113,9 @@ function TruckloaderTool(props) {
   }, [hillsMaster]);
 
   // Fetch replenishment needs from GI
+  var _repAt = useState(0), replenAt = _repAt[0], setReplenAt = _repAt[1];
+  var _repOld = useState(false), replenOld = _repOld[0], setReplenOld = _repOld[1];
+  useFresh(replenAt, function() { setReplenOld(true); }, { off: replenOld });
   var fetchReplen = useCallback(async function() {
     if (!ok) { lp(); return; }
     if (!hillsMaster) { toast("Upload Hills Master first", "error"); return; }
@@ -9008,7 +9127,7 @@ function TruckloaderTool(props) {
     setFillPals({});
     try {
       var rows = await fetchAcumatica("replenishment-needs", null, cred.username, cred.password);
-      setReplenData(rows);
+      setReplenData(rows); setReplenAt(Date.now()); setReplenOld(false);
       // Filter by warehouse client-side (GI params don't pass through OData)
       var whRows = rows.filter(function(r) { return String(r.Warehouse || "").trim() === warehouse; });
       // Filter: QtyAvail + OnPO + POPrepared < ReorderPoint (match Prepare Replenishment)
@@ -9732,6 +9851,8 @@ function TruckloaderTool(props) {
       </div>
     </div>
 
+    {replenOld && orderItems.length > 0 && <OldDataNote text="These quantities were pulled over 4 hours ago. They aren't refreshed automatically here, because that would undo your truck edits." action="Fetch again" onClick={fetchReplen} />}
+
     {/* STATS ROW */}
     {orderItems.length > 0 && <div style={{ display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
       <div style={Object.assign({}, S.statCard, { background: TOOL_COLOR + "12", border: "1px solid " + TOOL_COLOR + "30" })}>
@@ -10326,6 +10447,202 @@ function TruckloaderTool(props) {
 }
 
 /* ═══════ OOS TRACKER ═══════ */
+/* ═══════ OPEN PO LINES ═══════ */
+var OPEN_PO_TRACKERS = ["TP-NY", "TP-OH", "TP-CA", "TP-TX", "TP-LI", "TP-SD", "TP-OTC", "GGM-KY", "GGM-AZ", "CT-FL"];
+var OPEN_PO_WH = { "HILL-CP-CA": "Hills, CA", "HILL-CP-NJ": "Hills, NJ", "HILL-CP-FL": "Hills, FL", "HILL-CP-TX": "Hills, TX", "PHIL-PA": "Phillips, PA", "PHIL-CO": "Phillips, CO", "PHIL-SC": "Phillips, SC" };
+function openPoWhName(code) { return WH[code] ? WH[code].full : OPEN_PO_WH[code] || code || "—"; }
+
+function OpenPosTool(props) {
+  var toast = props.toast, cred = props.cred, ok = props.ok, lp = props.lp;
+  var TOOL_COLOR = "#2563EB";
+  var S = useMemo(function() { return makeStyles(TOOL_COLOR); }, []);
+  var _rows = useState(null), rows = _rows[0], setRows = _rows[1];
+  var _ld = useState(false), loading = _ld[0], setLoading = _ld[1];
+  var _err = useState(""), err = _err[0], setErr = _err[1];
+  var _miss = useState([]), missing = _miss[0], setMissing = _miss[1];   // trackers that didn't load
+  var _at = useState(0), at = _at[0], setAt = _at[1];
+  var _q = useState(""), search = _q[0], setSearch = _q[1];
+  var _wh = useState("all"), whFilter = _wh[0], setWhFilter = _wh[1];
+  var _vf = useState("all"), vendorFilter = _vf[0], setVendorFilter = _vf[1];
+  var _st = useState("all"), status = _st[0], setStatus = _st[1];   // all | late | noeta | partial
+  var _by = useState(function() { return sGet("openpo-view") || "lines"; }), view = _by[0], setView = _by[1];
+  var _open = useState({}), openPo = _open[0], setOpenPo = _open[1];
+  var _sort = useState({ col: "orderMs", dir: "asc" }), sort = _sort[0], setSort = _sort[1];
+  var _max = useState(200), max = _max[0], setMax = _max[1];
+  var hasLogin = !!(ok && cred && cred.username && cred.password);
+
+  async function load(live) {
+    if (!hasLogin) { lp(); return; }
+    setLoading(true); setErr("");
+    try {
+      var ask = function(type, fresh) {
+        return fetch("/api/acumatica" + (fresh ? "?refresh=1" : ""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: type, username: cred.username, password: cred.password }) })
+          .then(function(r) { return r.json(); }).catch(function(e) { return { error: String(e && e.message || e) }; });
+      };
+      var all = await Promise.all([
+        ask("open-po-lines", live),
+        Promise.all(OPEN_PO_TRACKERS.map(function(wh) {
+          return fetch("/api/sheets?wh=" + encodeURIComponent(wh) + "&_t=" + Date.now(), { cache: "no-store" }).then(function(r) { return r.json(); })
+            .then(function(j) { return { wh: wh, rows: j.data || [], bad: !!j.error }; }).catch(function() { return { wh: wh, rows: [], bad: true }; });
+        })),
+        kvGet("hills-pawtree-meta").then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; }),
+        ask("stock-cross-ref"), ask("ndc-lookup"),
+      ]);
+      if (!Array.isArray(all[0].data)) throw new Error(all[0].error || "Acumatica didn't return the open PO lines");
+      var bad = all[1].filter(function(t) { return t.bad; }).map(function(t) { return openPoWhName(t.wh); });
+      if (!all[2]) bad.push("the Hills & Pawtree tab");
+      var meta = all[2] && all[2].data; if (typeof meta === "string") meta = JSON.parse(meta);
+      setMissing(bad);
+      setRows(buildOpenPos({ lines: all[0].data, trackers: all[1], hillsMeta: meta || {}, crossRef: all[3].data, ndcLookup: all[4].data }));
+      setAt(all[0]._cachedAt || Date.now());
+    } catch (e) { setErr(String(e && e.message || e)); }
+    finally { setLoading(false); }
+  }
+  useEffect(function() { if (hasLogin) load(false); }, [hasLogin]);
+  useFresh(at, function() { load(true); }, { busy: loading, off: !hasLogin });
+  useEffect(function() { setMax(200); }, [search, whFilter, vendorFilter, status, view]);
+
+  var all = rows || [];
+  var tests = {
+    all: function() { return true; },
+    late: function(r) { return r.daysLate > 0; },
+    noeta: function(r) { return !r.eta; },
+    partial: function(r) { return r.received > 0; },
+  };
+  var base = useMemo(function() {
+    var q = search.trim().toLowerCase();
+    return (rows || []).filter(function(r) {
+      if (whFilter !== "all" && r.wh !== whFilter) return false;
+      if (vendorFilter !== "all" && r.vendor !== vendorFilter) return false;
+      return !q || (r.po + " " + r.ref + " " + r.id + " " + r.description + " " + r.vendor).toLowerCase().indexOf(q) >= 0;
+    });
+  }, [rows, search, whFilter, vendorFilter]);
+  var filtered = useMemo(function() {
+    var c = sort.col, d = sort.dir === "asc" ? 1 : -1;
+    return base.filter(tests[status]).sort(function(a, b) {
+      var x = a[c], y = b[c];
+      if (x == null || x === "") return y == null || y === "" ? 0 : 1;   // blanks last, both ways
+      if (y == null || y === "") return -1;
+      return d * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }));
+    });
+  }, [base, status, sort]);
+  var groups = useMemo(function() {
+    var g = {}, order = [];
+    filtered.forEach(function(r) {
+      if (!g[r.po]) { g[r.po] = { po: r.po, ref: r.ref, wh: r.wh, vendor: r.vendor, orderDate: r.orderDate, age: r.age, lines: [], etaMs: null, eta: "", daysLate: 0 }; order.push(r.po); }
+      var x = g[r.po]; x.lines.push(r);
+      if (r.etaMs && (!x.etaMs || r.etaMs < x.etaMs)) { x.etaMs = r.etaMs; x.eta = r.eta; }
+      if (!x.eta && r.eta) x.eta = r.eta;
+      x.daysLate = Math.max(x.daysLate, r.daysLate);
+    });
+    return order.map(function(k) { return g[k]; });
+  }, [filtered]);
+  var uniq = function(k) { return Array.from(new Set(all.map(function(r) { return r[k]; }).filter(Boolean))); };
+  var warehouses = useMemo(function() { return uniq("wh").sort(function(a, b) { return openPoWhName(a).localeCompare(openPoWhName(b)); }); }, [rows]);
+  var vendors = useMemo(function() { return uniq("vendor").sort(); }, [rows]);
+  var count = function(k) { return base.filter(tests[k]).length; };
+  var poCount = new Set(base.map(function(r) { return r.po; })).size;
+
+  function day(iso) { var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Number(m[2]) + "/" + Number(m[3]) + "/" + m[1] : iso || "—"; }
+  function qty(n) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+  function etaCell(r) {
+    if (!r.eta) return <span style={{ color: "var(--text-faint,#9CA3AF)" }}>No ETA</span>;
+    return <span title={r.etaFrom ? "From: " + r.etaFrom : ""} style={{ whiteSpace: "nowrap", color: r.daysLate ? "var(--err-text,#B91C1C)" : "var(--text,#1F2937)", fontWeight: r.daysLate ? 600 : 500 }}>{day(r.eta)}{r.daysLate ? <span style={{ fontSize: 11, fontWeight: 500 }}> · {r.daysLate}d late</span> : null}</span>;
+  }
+  function noteFor(r) {
+    if (r.trackerReceived) return <span style={Object.assign({ whiteSpace: "nowrap" }, S.badge("warning"))} title="The receiving tracker says this was received, but Acumatica still shows it open.">Received on tracker</span>;
+    if (r.landed) return <span style={Object.assign({ whiteSpace: "nowrap" }, S.badge("blue"))}>Landed onsite</span>;
+    if (r.received > 0) return <span style={Object.assign({ whiteSpace: "nowrap" }, S.badge("purple"))}>Partly received</span>;
+    return null;
+  }
+  function exportXlsx() {
+    var XLSX = require("xlsx");
+    var head = ["PO #", "Vendor Ref", "Warehouse", "Warehouse Code", "Vendor", "Inventory ID", "Description", "Ordered", "Received", "Open", "Order Date", "Days Open", "ETA", "Days Late", "ETA From", "Tracking #", "Received On Tracker"];
+    var body = filtered.map(function(r) { return [r.po, r.ref, openPoWhName(r.wh), r.wh, r.vendor, r.id, r.description, r.ordered, r.received, r.open, day(r.orderDate), r.age, r.eta ? day(r.eta) : "", r.daysLate || "", r.etaFrom, r.tracking, r.trackerReceived ? "Yes" : ""]; });
+    var ws = XLSX.utils.aoa_to_sheet([head].concat(body));
+    ws["!cols"] = [11, 16, 20, 13, 26, 14, 44, 9, 9, 9, 11, 9, 13, 9, 24, 22, 12].map(function(w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Open PO Lines");
+    XLSX.writeFile(wb, "Open PO Lines " + localISO() + ".xlsx");
+  }
+  var COLS = [["po", "PO #"], ["ref", "Vendor Ref"], ["wh", "Warehouse"], ["id", "Item"], ["description", "Description"], ["vendor", "Vendor"], ["ordered", "Ordered", 1], ["received", "Received", 1], ["open", "Open", 1], ["orderMs", "Order Date"], ["etaMs", "ETA"], [null, ""]];
+  function head(c, i) {
+    var on = c[0] && sort.col === c[0];
+    return <th key={i} onClick={c[0] ? function() { setSort({ col: c[0], dir: on && sort.dir === "asc" ? "desc" : "asc" }); } : undefined} style={Object.assign({}, S.th, { cursor: c[0] ? "pointer" : "default", textAlign: c[2] ? "right" : "left", whiteSpace: "nowrap", padding: "10px 12px" })}>{c[1]}{on ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</th>;
+  }
+  var td = Object.assign({}, S.td, { padding: "min(10px,var(--row-y,99px)) 12px", fontSize: 12.5, verticalAlign: "top" });
+  var mono = Object.assign({}, td, { fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap" }), right = Object.assign({}, td, { textAlign: "right", fontVariantNumeric: "tabular-nums" });
+  function lineRow(r, i, inside) {
+    return <tr key={r.po + r.id + i} style={inside ? { background: "var(--panel-2,#F9FAFB)" } : undefined}>
+      <td style={Object.assign({}, mono, { fontWeight: 600, color: "var(--text,#1F2937)" })}>{inside ? "" : r.po}</td>
+      <td style={mono}>{inside ? "" : r.ref || "—"}</td>
+      <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{inside ? "" : openPoWhName(r.wh)}</td>
+      <td style={mono}>{r.id}</td>
+      <td style={Object.assign({}, td, { minWidth: 220 })}>{r.description}{r.tracking ? <div style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)", marginTop: 2, wordBreak: "break-all" }}>Tracking: {r.tracking}</div> : null}</td>
+      <td style={td}>{inside ? "" : r.vendor}</td>
+      <td style={right}>{qty(r.ordered)}</td>
+      <td style={right}>{r.received ? qty(r.received) : "—"}</td>
+      <td style={Object.assign({}, right, { fontWeight: 700, color: "var(--text,#1F2937)" })}>{qty(r.open)}</td>
+      <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{day(r.orderDate)}{r.age != null ? <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}> · {r.age}d</span> : null}</td>
+      <td style={td}>{etaCell(r)}</td>
+      <td style={td}>{noteFor(r)}</td>
+    </tr>;
+  }
+  var CARDS = [["all", "Open lines", base.length, poCount + " PO" + (poCount === 1 ? "" : "s"), "blue", "#2563EB"], ["late", "Past ETA", count("late"), "should have arrived", "red", "#DC2626"], ["noeta", "No ETA", count("noeta"), "nothing on the tracker", "amber", "#D97706"], ["partial", "Partly received", count("partial"), "some still to come", "purple", "#7C3AED"]];
+  var shown = view === "pos" ? groups : filtered;
+
+  if (!hasLogin) return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60 })}><p style={{ fontSize: 14, color: "var(--text-muted,#6B7280)", marginBottom: 14 }}>Log in to Acumatica to see open PO lines.</p><button onClick={lp} style={S.btn()}>Log in</button></div>;
+  return <div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 14, marginBottom: 20 }}>
+      {CARDS.map(function(c) { var on = status === c[0]; return <button key={c[0]} aria-pressed={on} onClick={function() { setStatus(on ? "all" : c[0]); }} style={Object.assign({}, S.statCard, { background: "var(--tint-" + c[4] + ")", border: "none", textAlign: "left", cursor: "pointer", fontFamily: "inherit", boxShadow: on && c[0] !== "all" ? "inset 0 0 0 2px " + c[5] : "none", transition: "box-shadow 0.15s" })}>
+        <div style={{ fontSize: 11, color: "var(--text-muted,#6B7280)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px" }}>{c[1]}</div>
+        <div style={{ fontSize: 28, fontWeight: 500, color: c[5], marginTop: 6 }}>{rows ? c[2].toLocaleString() : "—"}</div>
+        <div style={{ fontSize: 11.5, color: "var(--text-muted,#6B7280)", marginTop: 2 }}>{rows ? c[3] : " "}</div>
+      </button>; })}
+    </div>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+      <input aria-label="Search open PO lines" style={Object.assign({}, S.inp, { maxWidth: 260 })} placeholder="Search PO, vendor ref, item…" value={search} onChange={function(e) { setSearch(e.target.value); }} />
+      <select aria-label="Warehouse" style={S.sel} value={whFilter} onChange={function(e) { setWhFilter(e.target.value); }}><option value="all">All warehouses</option>{warehouses.map(function(w) { return <option key={w} value={w}>{openPoWhName(w)}</option>; })}</select>
+      <select aria-label="Vendor" style={Object.assign({}, S.sel, { maxWidth: 240 })} value={vendorFilter} onChange={function(e) { setVendorFilter(e.target.value); }}><option value="all">All vendors</option>{vendors.map(function(v) { return <option key={v} value={v}>{v}</option>; })}</select>
+      <div style={{ display: "flex", gap: 4, background: "var(--panel-2,#F8F9FB)", borderRadius: 10, padding: 3 }}>{[["lines", "By line"], ["pos", "By PO"]].map(function(t) { return <button key={t[0]} onClick={function() { setView(t[0]); sSet("openpo-view", t[0]); }} style={S.pill(view === t[0], TOOL_COLOR)}>{t[1]}</button>; })}</div>
+      <div style={{ flex: 1 }} />
+      <CacheStatus lastFetchedAt={at} refreshing={loading} color={TOOL_COLOR} onRefresh={function() { load(true); }} />
+      <button onClick={exportXlsx} disabled={!filtered.length} style={Object.assign({}, S.btn("ghost"), { padding: "8px 14px", fontSize: 12, opacity: filtered.length ? 1 : 0.5 })}><IconDL /> Excel</button>
+    </div>
+    {err && <div role="alert" style={{ background: "var(--tint-red,#FEF2F2)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "var(--err-text,#B91C1C)", marginBottom: 14 }}>{rows ? "Couldn't refresh, so this is the earlier list. " : "Open PO lines didn't load. "}{err}</div>}
+    {missing.length > 0 && <div style={{ background: "var(--tint-amber,#FEF7EC)", border: "1px solid rgba(217,119,6,0.3)", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "var(--warn-text,#B45309)", marginBottom: 14 }}>ETAs may be missing: couldn't read {missing.join(", ")}.</div>}
+    {!rows ? <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)" })}>{loading ? <><Spinner color={TOOL_COLOR} size={20} /><p style={{ marginTop: 12, fontSize: 13 }}>Loading open PO lines and tracker ETAs…</p></> : "Nothing loaded yet."}</div>
+      : !shown.length ? <div style={Object.assign({}, S.card, { textAlign: "center", padding: 60, color: "var(--text-faint,#9CA3AF)", fontSize: 14 })}>{all.length ? "No open lines match these filters." : "No open PO lines in Acumatica."}</div>
+      : <div style={Object.assign({}, S.card, { padding: 0, overflow: "auto", maxHeight: "calc(100vh - 330px)", minHeight: 260 })}>
+        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+          {view === "pos"
+            ? <><thead><tr>{["PO #", "Vendor Ref", "Warehouse", "Lines", "", "Vendor", "", "", "Open", "Order Date", "First ETA", ""].map(function(h, i) { return <th key={i} style={Object.assign({}, S.th, { padding: "10px 12px", whiteSpace: "nowrap", textAlign: i === 8 ? "right" : "left" })}>{h}</th>; })}</tr></thead>
+              <tbody>{groups.slice(0, max).map(function(g) {
+                var on = !!openPo[g.po], flip = function() { setOpenPo(function(p) { var u = Object.assign({}, p); if (u[g.po]) delete u[g.po]; else u[g.po] = true; return u; }); };
+                return [<tr key={g.po} onClick={flip} style={{ cursor: "pointer" }}>
+                  <td style={Object.assign({}, mono, { fontWeight: 600, color: "var(--text,#1F2937)" })}><button aria-expanded={on} aria-label={(on ? "Hide" : "Show") + " lines for " + g.po} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted,#6B7280)", marginRight: 6, fontSize: 11 }}>{on ? "▾" : "▸"}</button>{g.po}</td>
+                  <td style={mono}>{g.ref || "—"}</td><td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{openPoWhName(g.wh)}</td><td style={td}>{g.lines.length}</td><td style={td}></td><td style={td}>{g.vendor}</td><td style={td}></td><td style={td}></td>
+                  <td style={Object.assign({}, right, { fontWeight: 700, color: "var(--text,#1F2937)" })}>{qty(g.lines.reduce(function(a, r) { return a + r.open; }, 0))}</td>
+                  <td style={Object.assign({}, td, { whiteSpace: "nowrap" })}>{day(g.orderDate)}{g.age != null ? <span style={{ fontSize: 11, color: "var(--text-faint,#9CA3AF)" }}> · {g.age}d</span> : null}</td><td style={td}>{etaCell(g)}</td><td style={td}></td>
+                </tr>].concat(on ? g.lines.map(function(r, i) { return lineRow(r, i, true); }) : []);
+              })}</tbody></>
+            : <><thead><tr>{COLS.map(head)}</tr></thead><tbody>{filtered.slice(0, max).map(function(r, i) { return lineRow(r, i, false); })}</tbody></>}
+        </table>
+      </div>}
+    {rows && shown.length > 0 && <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "var(--text-muted,#6B7280)" }}>
+      <span>Showing {Math.min(max, shown.length).toLocaleString()} of {shown.length.toLocaleString()} {view === "pos" ? "POs" : "lines"}. Hover an ETA to see where it came from.</span>
+      {shown.length > max && <button onClick={function() { setMax(max + 300); }} style={Object.assign({}, S.btn("ghost"), { padding: "6px 12px", fontSize: 12 })}>Show more</button>}
+    </div>}
+  </div>;
+}
+
+// For screens where refreshing by itself would undo someone's work.
+function OldDataNote(props) {
+  return <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", background: "var(--tint-amber,#FEF7EC)", border: "1px solid rgba(217,119,6,0.3)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: "var(--warn-text,#B45309)" }}>
+    <span style={{ flex: 1, minWidth: 220 }}>{props.text}</span>
+    <button onClick={props.onClick} disabled={props.busy} style={{ background: "transparent", border: "1px solid currentColor", color: "inherit", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{props.action}</button>
+  </div>;
+}
+
 function DownloadMenu(props) {
   var rows = props.rows || [];
   var filename = props.filename || "export";
@@ -10394,30 +10711,36 @@ function VendorInventoryTool(props) {
   async function load(mode) {
     setLoading(true); setErr("");
     try {
-      var qs = mode === "refresh" ? "?refresh=1" : mode === "live" ? "" : "?cached=1";
-      var resp = await fetch("/api/vendor-inventory" + qs, { cache: "no-store" });
-      // Read as text first so a timed-out/empty response gives a clear message
-      // instead of a cryptic "Unexpected end of JSON input".
-      var raw = await resp.text();
-      var json = null; try { json = raw ? JSON.parse(raw) : null; } catch (e) { json = null; }
+      var json = null, respOk = true;
+      if (mode === "auto") { try { json = await freshVendorInventory(); } catch (e) { json = null; } }
+      else {
+        var qs = mode === "refresh" ? "?refresh=1" : mode === "live" ? "" : "?cached=1";
+        var resp = await fetch("/api/vendor-inventory" + qs, { cache: "no-store" });
+        // Read as text first so a timed-out/empty response gives a clear message
+        // instead of a cryptic "Unexpected end of JSON input".
+        var raw = await resp.text(); respOk = resp.ok;
+        try { json = raw ? JSON.parse(raw) : null; } catch (e) { json = null; }
+      }
       if (!json) {
-        setErr(mode === "refresh"
+        setErr(mode === "refresh" || mode === "auto"
           ? "The live rebuild took too long and the request timed out. The table may still be rebuilding — wait a few seconds and try Refresh again, or reload to see cached data."
           : "No response from the server (it may have timed out). Try again in a moment.");
         setLoading(false); return;
       }
-      if (!resp.ok || !json.ok) { setErr((json.message || json.hint || json.error) || "Fetch failed"); setLoading(false); return; }
+      if (!respOk || !json.ok) { setErr((json.message || json.hint || json.error) || "Fetch failed"); setLoading(false); return; }
       if (json.refreshError) setErr("Data loaded, but the live refresh failed: " + json.refreshError);
       // Exclude EXP_ warehouses (Express Scripts) entirely — no rows, no counts,
       // not in the dropdown. This is why the hub shows fewer rows than the raw table.
       setRows((json.rows || []).filter(function(r) { return String(r.WAREHOUSE_SLUG || "").toUpperCase().indexOf("EXP_") !== 0; }));
-      setPulledAt(json.cachedAt ? new Date(json.cachedAt).getTime() : Date.now());
-      setIsLive(!json.cached);
+      // If the rebuild failed these are still the old counts, so keep the old time.
+      if (!json.refreshError) setPulledAt(json.cachedAt ? new Date(json.cachedAt).getTime() : json.cacheEmpty ? 1 : Date.now());
+      setIsLive(!json.cached && !json.refreshError);
       setWasRefreshed(!!json.refreshed);
     } catch (e) { setErr(String(e && e.message || e)); }
     finally { setLoading(false); }
   }
   useEffect(function() { load(); }, []);
+  useFresh(pulledAt, function() { load("auto"); }, { busy: loading });
 
   // Facets built from the data. Warehouses are grouped under the vendor their rows
   // belong to (so the filter can show 'FuzeRx > Brooklyn', etc.).
@@ -10578,7 +10901,7 @@ function VendorInventoryTool(props) {
           <button onClick={function() { load("refresh"); }} disabled={loading} title="Rebuilds Vendor Inventory from Snowflake (~30–40s) and refreshes the shared cache the Cycle Counting tool reads" style={{ padding: "9px 14px", borderRadius: 8, border: "1px solid " + TOOL, background: "var(--panel,#fff)", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Rebuilding…" : "↻ Refresh (rebuild)"}</button>
         </div>
 
-        <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)", marginBottom: 8 }}>{filtered.length.toLocaleString()} of {(rows || []).length.toLocaleString()} rows{pulledAt ? " · data from " + new Date(pulledAt).toLocaleString() : ""} · <span style={{ color: (wasRefreshed || isLive) ? "#059669" : "#9CA3AF", fontWeight: 600 }}>{wasRefreshed ? "rebuilt live just now" : isLive ? "live from Snowflake" : "cached"}</span></div>
+        <div style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)", marginBottom: 8 }}>{filtered.length.toLocaleString()} of {(rows || []).length.toLocaleString()} rows{pulledAt > 1 ? " · data from " + new Date(pulledAt).toLocaleString() : ""} · <span style={{ color: (wasRefreshed || isLive) ? "#059669" : "#9CA3AF", fontWeight: 600 }}>{loading ? "refreshing, about 40 seconds…" : wasRefreshed ? "rebuilt live just now" : isLive ? "live from Snowflake" : "cached"}</span></div>
 
         {err && <div style={{ background: "rgba(220,38,38,0.05)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#DC2626", marginBottom: 12 }}>{err}</div>}
 
@@ -10687,7 +11010,7 @@ function DiscontinuedTool(props) {
               try { var sRes = await kvGet(SUPER_KEY); var sJson = sRes.ok ? await sRes.json() : null; if (sJson && sJson.data && sJson.data.map) setSuperMap(sJson.data.map); } catch (e) {}
             }
             setRowsByTab(function(prev) { return Object.assign({}, prev, { [tabId]: cData.rows }); });
-            setLastPull(function(prev) { return Object.assign({}, prev, { [tabId]: cData.cachedAt ? new Date(cData.cachedAt).getTime() : Date.now() }); });
+            setLastPull(function(prev) { return Object.assign({}, prev, { [tabId]: cData.cachedAt ? new Date(cData.cachedAt).getTime() : 1 }); });
             setLoading(false);
             return;
           }
@@ -10697,7 +11020,7 @@ function DiscontinuedTool(props) {
       if (!cred || !cred.username || !cred.password) { setErr("Acumatica credentials required for a live refresh."); setLoading(false); return; }
       var sMap = superMap;
       if (!sMap || force) {
-        var sRows = await fetchAcumatica("supersessions", null, cred.username, cred.password);
+        var sRows = await fetchAcumatica("supersessions", null, cred.username, cred.password, !!force);
         sMap = {};
         (sRows || []).forEach(function(r) {
           var oldId = String(r.OldItem || "").trim();
@@ -10705,7 +11028,7 @@ function DiscontinuedTool(props) {
         });
         setSuperMap(sMap);
       }
-      var rows = await fetchAcumatica(tabId, null, cred.username, cred.password);
+      var rows = await fetchAcumatica(tabId, null, cred.username, cred.password, !!force);
       rows = (rows || []).map(function(r) { return {
         inventoryId: String(r.InventoryID || "").trim(),
         ndc: String(r.NDC || "").trim(),
@@ -10742,6 +11065,7 @@ function DiscontinuedTool(props) {
   useEffect(function() {
     if (!rowsByTab[tab] && cred && cred.username) loadTab(tab, false);
   }, [tab, cred]);
+  useFresh(lastPull[tab], function() { loadTab(tab, true); }, { busy: loading, off: !cred || !cred.username || !cred.password, key: tab });
 
   var rows = rowsByTab[tab] || [];
   var filtered = rows.filter(function(r) {
@@ -10780,7 +11104,7 @@ function DiscontinuedTool(props) {
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
       <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search ID, NDC, description…" style={{ flex: 1, minWidth: 220, padding: "8px 12px", border: "1px solid var(--border,#E5E7EB)", borderRadius: 8, fontSize: 13, fontFamily: "'Varela Round', sans-serif" }} />
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{filtered.length} of {rows.length} item{rows.length === 1 ? "" : "s"}{lastPull[tab] ? " · pulled " + new Date(lastPull[tab]).toLocaleTimeString() : ""}</span>
+        <span style={{ fontSize: 12, color: "var(--text-faint,#9CA3AF)" }}>{filtered.length} of {rows.length} item{rows.length === 1 ? "" : "s"}{loading && rows.length ? " · refreshing…" : lastPull[tab] > 1 ? " · pulled " + new Date(lastPull[tab]).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}</span>
         <button onClick={function() { loadTab(tab, true); }} disabled={loading} style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid " + TOOL, background: "var(--panel,#fff)", color: TOOL, fontSize: 12, fontWeight: 600, cursor: loading ? "not-allowed" : "pointer", fontFamily: "'Varela Round', sans-serif" }}>{loading ? "Loading…" : "↻ Refresh"}</button>
       </div>
     </div>
@@ -11052,6 +11376,21 @@ function OOSTracker(props) {
     finally { setSnapBusy(false); }
   }
 
+  var _oosAt = useState(0), oosAt = _oosAt[0], setOosAt = _oosAt[1];   // when the list was pulled; 1 = nothing saved
+  // First pull of a new day: yesterday's items become the "Old" ones the new list is compared
+  // with. Returns true if the saved list was from before today's 5 AM reset.
+  function rotatePrevItems(saved) {
+    if (!saved || !saved._savedAt || saved._savedAt >= getDailyReset()) return false;
+    var prevIds = {};
+    [["fuze", "fuzerx"], ["ggm", "gogomeds"], ["cgp", "cgp"], ["ph", "phillips"], ["ct", "caretria"]].forEach(function(t) {
+      (saved[t[0]] || []).forEach(function(row) { prevIds[t[1] + ":" + row.MANUFACTURER_NO] = true; });
+    });
+    if (Object.keys(prevIds).length > 0) {   // an empty list never replaces a real one
+      kvPost(OOS_PREV_ITEMS_KEY, prevIds).catch(function() {});
+      setPrevItems(prevIds);
+    }
+    return true;
+  }
   function getDailyReset() {
     var now = new Date();
     var et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
@@ -11080,25 +11419,14 @@ function OOSTracker(props) {
       }
       setNotesLoaded(true);
     }).catch(function() { setNotesLoaded(true); });
-    // Load CSV data
+    // Load the shared OOS list
     kvGet(OOS_DATA_KEY).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
-      if (!m || !d || !d.data) return;
+      if (!m || !d) return;
+      if (!d.data) { setOosAt(1); return; }
       var parsed = typeof d.data === "string" ? JSON.parse(d.data) : d.data;
-      var resetTime = getDailyReset();
-      if (parsed._savedAt && parsed._savedAt < resetTime) {
-        // Save manufacturer numbers as previous items before wiping
-        var prevIds = {};
-        if (parsed.fuze) parsed.fuze.forEach(function(r) { prevIds["fuzerx:" + r.MANUFACTURER_NO] = true; });
-        if (parsed.ggm) parsed.ggm.forEach(function(r) { prevIds["gogomeds:" + r.MANUFACTURER_NO] = true; });
-        if (parsed.cgp) parsed.cgp.forEach(function(r) { prevIds["cgp:" + r.MANUFACTURER_NO] = true; });
-        if (parsed.ph) parsed.ph.forEach(function(r) { prevIds["phillips:" + r.MANUFACTURER_NO] = true; });
-        if (parsed.ct) parsed.ct.forEach(function(r) { prevIds["caretria:" + r.MANUFACTURER_NO] = true; });
-        // Only rotate prevItems if current data actually has rows — otherwise keep whatever's already in prev
-        if (Object.keys(prevIds).length > 0) {
-          kvPost(OOS_PREV_ITEMS_KEY, prevIds);
-          setPrevItems(prevIds);
-        }
-        kvPost(OOS_DATA_KEY, { _savedAt: Date.now() });
+      if (rotatePrevItems(parsed)) {
+        kvPost(OOS_DATA_KEY, { _savedAt: Date.now() }).catch(function() {});
+        setOosAt(1);
         return;
       }
       // Re-split the cached buckets under the CURRENT vendor aliases so an alias
@@ -11113,6 +11441,7 @@ function OOSTracker(props) {
           seen[id] = 1; combined.push(row);
         });
       });
+      setOosAt(combined.length > 0 && parsed._savedAt ? parsed._savedAt : 1);
       if (combined.length > 0) {
         var sp0 = splitByVendor(combined);
         var nm0 = parsed.fuzeName || parsed.cgpName || parsed.ggmName || "Loaded from cloud";
@@ -11367,7 +11696,7 @@ function OOSTracker(props) {
       setCgpData(sp.cgp); setCgpName(nm);
       setCtData(sp.ct); setCtName(nm);
       setPhData(sp.ph); setPhName(nm);
-      saveDataToKV(sp.fuze, nm, sp.ggm, nm, sp.cgp, nm, sp.ct, nm, sp.ph, nm);
+      saveDataToKV(sp.fuze, nm, sp.ggm, nm, sp.cgp, nm, sp.ct, nm, sp.ph, nm); setOosAt(Date.now());
       cleanUpOldNotes(sp);
       setWhFilter("all"); setSearch("");
       toast("Loaded " + rows.length + " OOS products from " + file.name);
@@ -11375,7 +11704,8 @@ function OOSTracker(props) {
     reader.readAsText(file);
   }
 
-  function loadFromSnowflake() {
+  // auto = the 4-hour refresh: same pull, but it leaves the filters and search alone.
+  function loadFromSnowflake(auto) {
     setSfLoading(true);
     // Table 2 (All Warehouse-Manufacturer Nos OOS) loads independently of table 1.
     fetch("/api/oos-allwhse-nos-oos", { cache: "no-store" }).then(function(r) { return r.json(); }).then(function(d2) {
@@ -11394,7 +11724,7 @@ function OOSTracker(props) {
         kvPost(OOS_TOTALS_KEY, { totals: m, _savedAt: Date.now() }).catch(function() {});
       }
     }).catch(function() {});
-    fetch("/api/oos-vendor-report", { cache: "no-store" }).then(function(r) { return r.json(); }).then(function(d) {
+    fetch("/api/oos-vendor-report", { cache: "no-store" }).then(function(r) { return r.json(); }).then(async function(d) {
       if (!d || !d.ok) { setSfLoading(false); toast("Snowflake fetch failed: " + ((d && (d.message || d.hint || d.error)) || "unknown error"), "error"); return; }
       var all = d.rows || [];
       var sp = splitByVendor(all);
@@ -11406,16 +11736,25 @@ function OOSTracker(props) {
       setCgpData(cgp); setCgpName(nm);
       setCtData(ct); setCtName(nm);
       setPhData(ph); setPhName(nm);
+      // A hub left open overnight still holds yesterday's list, so do the new-day step here too.
+      try {
+        var before = await kvGet(OOS_DATA_KEY), bj = before.ok ? await before.json() : null;
+        if (bj && bj.data) rotatePrevItems(typeof bj.data === "string" ? JSON.parse(bj.data) : bj.data);
+      } catch (e) { /* the list itself still loads */ }
       saveDataToKV(fuze, nm, ggm, nm, cgp, nm, ct, nm, ph, nm);
+      setOosAt(Date.now());
       cleanUpOldNotes(sp);
-      setWhFilter("all"); setSearch("");
+      if (!auto) { setWhFilter("all"); setSearch(""); }
       setSfLoading(false);
-      var pulledAt = Date.now(), pulledBy = cred && cred.username ? cred.username : "";
+      var pulledAt = Date.now(), pulledBy = auto ? "auto-refresh" : cred && cred.username ? cred.username : "";
       setLastPull({ at: pulledAt, by: pulledBy });
       kvPost(OOS_LASTPULL_KEY, { at: pulledAt, by: pulledBy, _savedAt: pulledAt }).catch(function() {});
       toast("Loaded " + (fuze.length + ggm.length + cgp.length + ct.length + ph.length) + " OOS items from Snowflake" + (dropped > 0 ? " (" + dropped + " other-vendor rows skipped)" : ""));
     }).catch(function(e) { setSfLoading(false); toast("Snowflake fetch error: " + (e && e.message || e), "error"); });
   }
+
+  useFresh(oosAt, function() { loadFromSnowflake(true); }, { busy: sfLoading, off: !cred || !cred.username });
+  useFresh(orderMapLastFetched, function() { loadOrderMap(true); }, { busy: orderMapLoading, key: tab });
 
   function uploadZone() {
     return <div style={Object.assign({}, S.card, { textAlign: "center", padding: 40 })}>
@@ -11710,6 +12049,15 @@ function BackorderResolver(props) {
   var KV_NOTES = "backorder-resolver-notes";
   var KV_STATUS = "backorder-resolver-status";
 
+  var _viAt = useState(0), viAt = _viAt[0], setViAt = _viAt[1];
+  var _viBusy = useState(false), viBusy = _viBusy[0], setViBusy = _viBusy[1];
+  var noLogin = !cred || !cred.username || !cred.password;
+  useFresh(lastFetched, function() { fetchAll(true); }, { busy: loading, off: noLogin });
+  // It also uses Vendor Inventory, which can be older than the Acumatica lists.
+  useFresh(viAt, function() {
+    setViBusy(true);
+    freshVendorInventory().then(function(j) { if (j && j.ok && !j.refreshError) { setViAt(Date.now()); fetchAll(); } }).catch(function() {}).finally(function() { setViBusy(false); });
+  }, { busy: loading || viBusy, off: noLogin });
   function fetchAll(forceFresh) {
     if (!cred || !cred.username || !cred.password) { setErr("Login required to fetch from Acumatica"); return; }
     setLoading(true); setErr(null);
@@ -11728,6 +12076,7 @@ function BackorderResolver(props) {
       var ts1 = both[1]._cachedAt || Date.now();
       var bothHit = both[0]._cache === "hit" && both[1]._cache === "hit";
       setLastFetched(Math.min(ts0, ts1));
+      if (both[2] && both[2].ok) setViAt(both[2].cachedAt ? new Date(both[2].cachedAt).getTime() : 1);
       setCacheHit(bothHit);
       var openIds = {};
       pos.forEach(function(p) { var id = (p.InventoryID || "").trim(); var open = (parseFloat(p.OrderQty) || 0) - (parseFloat(p.QtyOnReceipts) || 0); if (id && open > 0) openIds[id] = true; });
@@ -13751,25 +14100,32 @@ export default function Hub() {
   var _sideHide = useState(false), sidebarHidden = _sideHide[0], setSidebarHidden = _sideHide[1];
   var _prefs = useState(function() {
     var p = sGet("app-prefs") || {};
-    // set the theme synchronously on first render so dark users don't flash light
-    if (typeof document !== "undefined") document.documentElement.setAttribute("data-theme", p.darkMode ? "dark" : "light");
+    applyTheme(currentTheme(p));   // on first render, so dark users don't flash light
     return p;
   }), appPrefs = _prefs[0], setAppPrefs = _prefs[1];
   function updatePrefs(key, val) { var u = Object.assign({}, appPrefs); u[key] = val; setAppPrefs(u); sSet("app-prefs", u); }
-  var dark = !!appPrefs.darkMode;
-  // Keep <html data-theme> in sync whenever the preference changes.
+  // Which look is on right now. Re-checked every 15 seconds and when the tab is shown again,
+  // so Night Shift starts and ends on time in a hub that stays open.
+  var _thm = useState(function() { return currentTheme(appPrefs); }), theme = _thm[0], setTheme = _thm[1];
   useEffect(function() {
-    if (typeof document === "undefined") return;
-    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  }, [dark]);
+    var sync = function() { setTheme(currentTheme(appPrefs)); };
+    sync();
+    var iv = setInterval(sync, 15000);
+    document.addEventListener("visibilitychange", sync);
+    return function() { clearInterval(iv); document.removeEventListener("visibilitychange", sync); };
+  }, [appPrefs]);
+  useEffect(function() { applyTheme(theme); }, [theme]);
   // Paint-spill theme change. The browser takes a picture of the page exactly as it
   // is on screen (scroll position included), the theme flips, and the new page is
   // revealed through a growing blob. Same page on both sides, so nothing jumps.
-  function toggleDark(e, next) {
+  function changeTheme(e, patch) {
+    var u = Object.assign({}, appPrefs, patch), next = currentTheme(u);
+    u.themeMode = themePrefs(u).day; delete u.darkMode;   // replaces the old dark mode switch
     var flip = function() {
-      flushSync(function() { updatePrefs("darkMode", next); });
-      document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
+      flushSync(function() { setAppPrefs(u); sSet("app-prefs", u); setTheme(next); });
+      applyTheme(next);
     };
+    if (next === theme) { setAppPrefs(u); sSet("app-prefs", u); return; }   // saved, but nothing changes on screen yet
     if (!document.startViewTransition || prefersReducedMotion()) { flip(); return; }
     var W = window.innerWidth, H = window.innerHeight;
     var ox = e && e.clientX ? e.clientX : W - 60, oy = e && e.clientY ? e.clientY : 60;
@@ -13970,12 +14326,12 @@ export default function Hub() {
   );
 
   var isWH = page in WH;
-  var activeColor = isWH ? WH[page].color : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "cycle-count-old" ? "#94A3B8" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
-  var activeLabel = isWH ? WH[page].full : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "cycle-count-old" ? "Cycle Counting Old" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "Settings" : page === "forecasting" ? "Forecasting" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
+  var activeColor = isWH ? WH[page].color : page === "open-pos" ? "#2563EB" : page === "short-dating" ? "#E879F9" : page === "backorder" ? "#F97316" : page === "backorder-resolver" ? "#14B8A6" : page === "po-import" ? "#06B6D4" : page === "cycle-count" ? "#14B8A6" : page === "cycle-count-old" ? "#94A3B8" : page === "fuze-tracker" ? "#F59E0B" : page === "ggm-tracker" ? "#8B5CF6" : page === "caretria-tracker" ? "#0D9488" : page === "hills-pawtree" ? "#10B981" : page === "truckloader" ? "#D97706" : page === "oos-tracker" ? "#EF4444" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "#6366F1" : page === "forecasting" ? "#0EA5E9" : page === "discontinued" ? "#DC2626" : page === "vendor-inventory" ? "#0891B2" : page === "hills-master" ? "#D97706" : "#3B82F6";
+  var activeLabel = isWH ? WH[page].full : page === "open-pos" ? "Open PO Lines" : page === "short-dating" ? "Short-Dating Tracker" : page === "backorder" ? "Backorder Tracker" : page === "backorder-resolver" ? "Backorder Resolver" : page === "po-import" ? "Generic PO Translator" : page === "cycle-count" ? "Cycle Counting" : page === "cycle-count-old" ? "Cycle Counting Old" : page === "fuze-tracker" ? "Fuze Tracker" : page === "ggm-tracker" ? "GGM Tracker" : page === "caretria-tracker" ? "Caretria Tracker" : page === "hills-pawtree" ? "Hills & Pawtree Tracker" : page === "truckloader" ? "Hills Truckloader" : page === "oos-tracker" ? "OOS Tracker" : (page === "settings" || page === "vendor-settings" || page === "po-recon" || page === "hub-architecture") ? "Settings" : page === "forecasting" ? "Forecasting" : page === "discontinued" ? "Discontinued Items" : page === "vendor-inventory" ? "Vendor Inventory" : page === "hills-master" ? "Hills Master" : showLogin ? "Login" : "Settings";
 
   function SideLink(p) {
     var active = page === p.id && !showLogin;
-    return <div onClick={function() { setPagePersist(p.id); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: active ? 500 : 400, color: active ? "#93bbfc" : "rgba(255,255,255,0.55)", background: active ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><Dot color={p.color} />{p.label}</div>;
+    return <div onClick={function() { setPagePersist(p.id); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "all 0.15s", fontWeight: active ? 500 : 400, color: active ? "var(--side-active,#93bbfc)" : "var(--side-text,rgba(255,255,255,0.55))", background: active ? "var(--side-active-bg,rgba(96,165,250,0.15))" : "transparent", borderRadius: 8 }}><Dot color={p.color} />{p.label}</div>;
   }
 
   return (
@@ -13991,6 +14347,12 @@ export default function Hub() {
   --th-bg:#F9FAFB;--row-hover:rgba(59,130,246,0.04);--row-active:rgba(99,102,241,0.05);--err-text:#B91C1C;--warn-text:#B45309;--shadow:rgba(0,0,0,0.06);
   --badge-success-bg:#ECFDF5;--badge-success-fg:#059669;--badge-danger-bg:#FEF2F2;--badge-danger-fg:#DC2626;--badge-warning-bg:#FFFBEB;--badge-warning-fg:#D97706;--badge-purple-bg:#F5F3FF;--badge-purple-fg:#7C3AED;--badge-blue-bg:#EFF6FF;--badge-blue-fg:#2563EB;--badge-exempt-bg:#EEF2FF;--badge-exempt-fg:#6366F1;--badge-default-bg:#F3F4F6;--badge-default-fg:#6B7280;
   --tint-blue:#EEF4FF;--tint-green:#ECFDF5;--tint-amber:#FEF7EC;--tint-red:#FEF2F2;--tint-purple:#F5F3FF;--tint-sky:#F0F9FF;
+}
+/* Light look: the menu goes white too, and so does the page behind the cards */
+html[data-side="light"]{
+  --bg:#FFFFFF;
+  --side-bg:#FFFFFF;--side-title:#1F2937;--side-text:#4B5563;--side-faint:#9CA3AF;--side-line:#EEF0F4;--side-edge:#E5E7EB;--side-chip:#F3F4F6;
+  --side-active:#2563EB;--side-active-bg:rgba(59,130,246,0.10);--side-hover:#F3F4F6;--side-ring:rgba(0,0,0,0.08);--side-hover-text:#1F2937;
 }
 html[data-theme="dark"]{
   --bg:#1A1D29;--panel:#232735;--panel-2:#2B3040;--raised:#2B3040;
@@ -14039,7 +14401,8 @@ input[type=checkbox].hub-native{accent-color:#6366F1;transition:transform 0.12s 
 input[type=checkbox].hub-native:active{transform:scale(0.85)}
 /* Settings nav item: on hover a soft square grows around it and the gear turns
    one tooth (45deg for an 8-tooth gear) */
-.settings-navitem:hover{background:rgba(255,255,255,0.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14);color:#cbd8f5!important}
+.settings-navitem:hover{background:var(--side-hover,rgba(255,255,255,0.07))!important;box-shadow:inset 0 0 0 1px var(--side-ring,rgba(255,255,255,0.14));color:var(--side-hover-text,#cbd8f5)!important}
+.pref-flat > div{border-bottom:none!important}
 .settings-navitem:hover .settings-gear{transform:rotate(45deg)}
 /* arch "All bubbles" list rows: same square-grows hover as the Settings item but
    a hair subtler (lighter ring + bg) so the hierarchy reads — settings matters
@@ -14052,13 +14415,13 @@ select.morph-select:hover{border-color:#C7CBD1}
 @keyframes menuMorph{from{opacity:0;transform:translateY(-6px) scaleY(0.92);transform-origin:top}to{opacity:1;transform:translateY(0) scaleY(1);transform-origin:top}}
 .morph-menu{animation:menuMorph 0.16s cubic-bezier(0.22,1,0.36,1);transform-origin:top}`}</style>
 
-      <div style={{ width: sidebarHidden ? 0 : 230, background: "#1A1F2E", flexShrink: 0, overflow: "hidden", transition: "width 0.28s cubic-bezier(.4,0,.2,1)", position: "relative" }}><div style={{ width: 230, minHeight: "100%", boxSizing: "border-box", padding: "20px 0", display: "flex", flexDirection: "column" }}>
-        <div style={{ padding: "0 20px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ width: sidebarHidden ? 0 : 230, background: "var(--side-bg,#1A1F2E)", flexShrink: 0, overflow: "hidden", boxShadow: "inset -1px 0 0 var(--side-edge,transparent)", transition: "width 0.28s cubic-bezier(.4,0,.2,1)", position: "relative" }}><div style={{ width: 230, minHeight: "100%", boxSizing: "border-box", padding: "20px 0", display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: "0 20px 20px", borderBottom: "1px solid var(--side-line,rgba(255,255,255,0.08))", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
-            <p style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.5px", color: "#FFFFFF", margin: 0 }}>Procurement Hub</p>
-            <p style={{ fontSize: 10, color: "rgba(255,255,255,0.35)", fontWeight: 500, letterSpacing: "1.5px", textTransform: "uppercase", marginTop: 4 }}>Vetcove Tools</p>
+            <p style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.5px", color: "var(--side-title,#FFFFFF)", margin: 0 }}>Procurement Hub</p>
+            <p style={{ fontSize: 10, color: "var(--side-faint,rgba(255,255,255,0.35))", fontWeight: 500, letterSpacing: "1.5px", textTransform: "uppercase", marginTop: 4 }}>Vetcove Tools</p>
           </div>
-          <button onClick={function() { setSidebarHidden(true); }} style={{ background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 6, padding: "4px 6px", cursor: "pointer", color: "rgba(255,255,255,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }} title="Collapse sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="11 17 6 12 11 7" /><polyline points="18 17 13 12 18 7" /></svg></button>
+          <button onClick={function() { setSidebarHidden(true); }} style={{ background: "var(--side-chip,rgba(255,255,255,0.06))", border: "none", borderRadius: 6, padding: "4px 6px", cursor: "pointer", color: "var(--side-faint,rgba(255,255,255,0.35))", display: "flex", alignItems: "center", justifyContent: "center" }} title="Collapse sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="11 17 6 12 11 7" /><polyline points="18 17 13 12 18 7" /></svg></button>
         </div>
         {(function() {
           var sections = [
@@ -14066,23 +14429,23 @@ select.morph-select:hover{border-color:#C7CBD1}
             { key: "generic", label: "Generic PO Tools", items: [{ id: "po-import", label: "Generic PO Translator", color: "#06B6D4" }] },
             { key: "hills", label: "Hills Tools", items: [{ id: "hills-pawtree", label: "Hills & Pawtree", color: "#10B981" }, { id: "truckloader", label: "Hills Truckloader", color: "#D97706" }] },
             { key: "oos", label: "OOS", items: [{ id: "oos-tracker", label: "OOS Tracker", color: "#EF4444" }] },
-            { key: "tracking", label: "Tracking", items: [{ id: "fuze-tracker", label: "Fuze Tracker", color: "#F59E0B" }, { id: "ggm-tracker", label: "GGM Tracker", color: "#8B5CF6" }, { id: "caretria-tracker", label: "Caretria Tracker", color: "#0D9488" }] },
+            { key: "tracking", label: "Tracking", items: [{ id: "open-pos", label: "Open PO Lines", color: "#2563EB" }, { id: "fuze-tracker", label: "Fuze Tracker", color: "#F59E0B" }, { id: "ggm-tracker", label: "GGM Tracker", color: "#8B5CF6" }, { id: "caretria-tracker", label: "Caretria Tracker", color: "#0D9488" }] },
             { key: "inventory", label: "Inventory Tools", items: [{ id: "forecasting", label: "Forecasting", color: "#0EA5E9" }, { id: "short-dating", label: "Short-Dating", color: "#E879F9" }, { id: "backorder", label: "Backorders", color: "#F97316" }, { id: "backorder-resolver", label: "Backorder Resolver", color: "#14B8A6" }, { id: "discontinued", label: "Discontinued", color: "#DC2626" }, { id: "vendor-inventory", label: "Vendor Inventory", color: "#0891B2" }, { id: "cycle-count", label: "Cycle Counting", color: "#14B8A6" }, { id: "cycle-count-old", label: "Cycle Counting Old", color: "#94A3B8" }, { id: "hills-master", label: "Hills Master", color: "#D97706" }] },
           ];
           return sections.map(function(sec, si) {
             var hasActive = sec.items.some(function(item) { return page === item.id && !showLogin; });
             var isCollapsed = sideCollapsed[sec.key] && !hasActive;
-            return <div key={sec.key} style={{ borderTop: si > 0 ? "1px solid rgba(255,255,255,0.06)" : "none", paddingTop: si > 0 ? 8 : 0 }}>
+            return <div key={sec.key} style={{ borderTop: si > 0 ? "1px solid var(--side-line,rgba(255,255,255,0.08))" : "none", paddingTop: si > 0 ? 8 : 0 }}>
               <div onClick={function() { toggleSection(sec.key); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 20px", cursor: "pointer", userSelect: "none" }}>
-                <span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1px" }}>{sec.label}</span>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transition: "transform 0.2s", transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)" }}><polyline points="6 9 12 15 18 9" /></svg>
+                <span style={{ fontSize: 10, fontWeight: 500, color: "var(--side-faint,rgba(255,255,255,0.35))", textTransform: "uppercase", letterSpacing: "1px" }}>{sec.label}</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--side-faint,rgba(255,255,255,0.35))" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transition: "transform 0.2s", transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)" }}><polyline points="6 9 12 15 18 9" /></svg>
               </div>
               {!isCollapsed && <div style={{ paddingBottom: 4 }}>{sec.items.map(function(item) { return <SideLink key={item.id} id={item.id} label={item.label} color={item.color} />; })}</div>}
             </div>;
           });
         })()}
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8 }}>
-          <div className="settings-navitem" onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "background 0.18s, color 0.18s, box-shadow 0.18s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "#93bbfc" : "rgba(255,255,255,0.55)", background: page === "settings" && !showLogin ? "rgba(96,165,250,0.15)" : "transparent", borderRadius: 8 }}><span className="settings-gear" style={{ display: "inline-flex", transition: "transform 0.3s cubic-bezier(0.34,1.4,0.6,1)" }}><IconGear /></span> Settings</div>
+        <div style={{ borderTop: "1px solid var(--side-line,rgba(255,255,255,0.08))", paddingTop: 8 }}>
+          <div className="settings-navitem" onClick={function() { setPagePersist("settings"); setShowLogin(false); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", margin: "1px 12px", fontSize: 13, cursor: "pointer", transition: "background 0.18s, color 0.18s, box-shadow 0.18s", fontWeight: page === "settings" && !showLogin ? 500 : 400, color: page === "settings" && !showLogin ? "var(--side-active,#93bbfc)" : "var(--side-text,rgba(255,255,255,0.55))", background: page === "settings" && !showLogin ? "var(--side-active-bg,rgba(96,165,250,0.15))" : "transparent", borderRadius: 8 }}><span className="settings-gear" style={{ display: "inline-flex", transition: "transform 0.3s cubic-bezier(0.34,1.4,0.6,1)" }}><IconGear /></span> Settings</div>
         </div>
         <div style={{ flex: 1 }} />
       </div></div>
@@ -14103,6 +14466,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           {!showLogin && page === "po-import" && <POImportTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
           {!showLogin && page === "cycle-count" && <CycleCountTool key="cc-standard" toast={showToast} cred={cred} />}
           {!showLogin && page === "cycle-count-old" && <CycleCountToolOld key="cc-old" toast={showToast} cred={cred} />}
+          {!showLogin && page === "open-pos" && <OpenPosTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
           {!showLogin && page === "fuze-tracker" && <FuzeTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "ggm-tracker" && <GGMTracker toast={showToast} cred={cred} />}
           {!showLogin && page === "caretria-tracker" && <GGMTracker toast={showToast} cred={cred} toolColor="#0D9488" kvPrefix="caretria-tracker-" whTabs={[{ id: "CT-FL", label: "Lakeland" }]} />}
@@ -14114,7 +14478,7 @@ select.morph-select:hover{border-color:#C7CBD1}
           {!showLogin && page === "vendor-inventory" && <VendorInventoryTool toast={showToast} />}
           {!showLogin && page === "hills-master" && <HillsMasterTool toast={showToast} />}
           {!showLogin && page === "forecasting" && <ForecastingTool toast={showToast} cred={cred} ok={ok} lp={promptLogin} />}
-          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "prefs"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} toggleDark={toggleDark} toggleCollapsePref={toggleCollapsePref} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
+          {!showLogin && (page === "settings" || page === "vendor-settings" || page === "vendor-contacts" || page === "rules" || page === "po-recon" || page === "hub-architecture") && <SettingsPage initialSub={page === "po-recon" ? "porecon" : page === "hub-architecture" ? "architecture" : page === "vendor-settings" || page === "vendor-contacts" || page === "rules" ? "vendor" : "prefs"} cred={cred} setCred={setCred} ok={ok} gmail={gmail} login={login} logout={logout} loginLoading={loginLoading} connectGmail={connectGmail} disconnectGmail={disconnectGmail} prefs={appPrefs} updatePrefs={updatePrefs} changeTheme={changeTheme} toggleCollapsePref={toggleCollapsePref} promptLogin={promptLogin} contacts={vendorContacts} updateContacts={updateVendorContacts} channels={vendorChannels} updateChannels={updateVendorChannels} shipRules={shipRules} updateShipRules={updateShipRules} toast={showToast} />}
         </div>
       </div>
 
