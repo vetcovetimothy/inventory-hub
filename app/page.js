@@ -8248,7 +8248,7 @@ var HUB_ARCH_NODES = [
   { id: "t_vsettings", layer: "tool", base: 26, label: "Vendor Settings", summary: "Vendor configuration the other tabs read (email targets, vendor options).", how: "Reads/writes vendor config in the shared cache.", why: "One place to manage per-vendor settings used across the hub.", gotcha: "" },
 
   // Data stores
-  { id: "kv", base: 30, layer: "store", label: "Upstash KV (Redis)", summary: "Key-value cache + coordination. Holds cached data, notes, email overrides, and the Acumatica concurrency lock.", how: "Upstash Redis REST API. Stores vendor-inventory cache, OOS notes/miss-counts, truckloader email overrides, pallet data, and acu-lock:<warehouse>.", why: "Avoids re-querying slow sources on every load, shares state between tools, and serializes Acumatica access.", gotcha: "Company deployment uses the copper-grass store (ace-narwhal-84881). A read-only token breaks writes (the PO lock)." },
+  { id: "kv", base: 30, layer: "store", label: "Upstash KV (Redis)", summary: "Key-value cache + coordination. Holds cached data, notes, email overrides, and the Acumatica concurrency lock.", how: "Upstash Redis REST API. Stores vendor-inventory cache, OOS notes and how long each noted item has been gone, truckloader email overrides, pallet data, and acu-lock:<warehouse>.", why: "Avoids re-querying slow sources on every load, shares state between tools, and serializes Acumatica access.", gotcha: "Company deployment uses the copper-grass store (ace-narwhal-84881). A read-only token breaks writes (the PO lock)." },
   { id: "gsheets", base: 24, layer: "store", label: "Tracker Google Sheets", summary: "Per-warehouse shared sheets holding short-dating / backorder / tracking rows the team edits by hand.", how: "One sheet per warehouse (TRACKER_SHEET_URL_*). Read via published CSV; some written via the Sheets API.", why: "The operational source the team maintains; the hub reads and appends to them.", gotcha: "A blank/mismatched header row makes a sheet parse as empty (caused the Brooklyn Fuze tracker outage)." },
   { id: "ooshist", base: 20, layer: "store", label: "OOS History Sheet", summary: "A Google Sheet that accumulates a daily OOS snapshot for trend history.", how: "The oos-history cron appends one row per day (OOS_HISTORY_SHEET_ID).", why: "Keeps a historical record of OOS counts that Snowflake's live views don't retain.", gotcha: "" },
 
@@ -8309,7 +8309,7 @@ var HUB_ARCH_BASE_EDGES = [
   ["t_potools", "t_vsettings", { note: "Reads shipping rules, vendor contacts and order channels from Vendor Settings." }],
   // OOS Tracker
   ["t_oos", "snowflake"], ["t_oos", "gsheets", { note: "Reads expected arrival dates from the trackers." }], ["t_oos", "ooshist", { w: 1, note: "Can save today's snapshot to the history sheet on demand." }],
-  ["t_oos", "kv", { w: 1, note: "Saves OOS notes, and how long items have been gone, to KV." }],
+  ["t_oos", "kv", { w: 1, note: "Saves OOS notes to KV, and deletes a note after its item has been off the list 14 days." }],
   // Hills Truckloader
   ["t_truck", "acumatica", { w: 1, note: "Creates the Hills POs in Acumatica." }],
   ["t_truck", "edi", { w: 1, note: "Sends created POs to vendors over EDI." }],
@@ -11030,13 +11030,12 @@ function OOSTracker(props) {
   var OOS_LASTPULL_KEY = "oos-lastpull-shared";
   var OOS_NOTES_PERM_KEY = "oos-notes-permanent";
   var OOS_NOTES_MISS_KEY = "oos-notes-misscount";
-  var NOTE_EXPIRY_MISSES = 7; // Note clears when item has been missing from this many uploads in a row
+  var NOTE_EXPIRY_DAYS = 14; // A note is deleted once its item has been off the OOS list this many days in a row
   // Legacy keys (read-only, for one-time migration of surviving notes)
   var OOS_PNOTES_KEY = "oos-persistent-notes";
   var OOS_PREV_NOTES_KEY = "oos-previous-notes";
   var OOS_PREV_ITEMS_KEY = "oos-previous-items";
   var _permNotes = useState({}), permNotes = _permNotes[0], setPermNotes = _permNotes[1];
-  var _missCount = useState({}), missCount = _missCount[0], setMissCount = _missCount[1];
   var _prevItems = useState({}), prevItems = _prevItems[0], setPrevItems = _prevItems[1];
   var _snapBusy = useState(false), snapBusy = _snapBusy[0], setSnapBusy = _snapBusy[1];
 
@@ -11148,20 +11147,17 @@ function OOSTracker(props) {
     }).catch(function() {});
     // Load permanent notes + miss count map. On very first run (perm key doesn't exist), do a
     // one-time migration from the old pNotes + prevNotes buckets so surviving notes carry over.
-    // No time-based sweep — miss count only changes when a new CSV is uploaded.
+    // Old notes are only cleaned up when a new list is loaded (see cleanUpOldNotes).
     Promise.all([
       kvGet(OOS_NOTES_PERM_KEY).then(function(r) { return r.ok ? r.json() : null; }),
       kvGet(OOS_PNOTES_KEY).then(function(r) { return r.ok ? r.json() : null; }),
-      kvGet(OOS_PREV_NOTES_KEY).then(function(r) { return r.ok ? r.json() : null; }),
-      kvGet(OOS_NOTES_MISS_KEY).then(function(r) { return r.ok ? r.json() : null; })
+      kvGet(OOS_PREV_NOTES_KEY).then(function(r) { return r.ok ? r.json() : null; })
     ]).then(function(results) {
       if (!m) return;
       // A failed read must not look like "no notes yet": the first-time setup below would
       // save the old legacy notes over everyone's current ones.
-      if (!results[0] || !results[3]) { toast("Couldn't load the shared notes. Reload the page before adding any.", "error"); return; }
+      if (!results[0]) { toast("Couldn't load the shared notes. Reload the page before adding any.", "error"); return; }
       var permRaw = results[0] && results[0].data ? (typeof results[0].data === "string" ? JSON.parse(results[0].data) : results[0].data) : null;
-      var missRaw = results[3] && results[3].data ? (typeof results[3].data === "string" ? JSON.parse(results[3].data) : results[3].data) : {};
-      delete missRaw._savedAt;
       if (permRaw && Object.keys(permRaw).filter(function(k) { return k !== "_savedAt"; }).length > 0) {
         // Already migrated — just load
         delete permRaw._savedAt;
@@ -11173,12 +11169,8 @@ function OOSTracker(props) {
         delete legacyPrev._savedAt; delete legacyCur._savedAt;
         var merged = Object.assign({}, legacyPrev, legacyCur);
         setPermNotes(merged);
-        // Seed missCount = 0 for migrated notes
-        Object.keys(merged).forEach(function(k) { if (missRaw[k] === undefined) missRaw[k] = 0; });
         kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, merged, { _savedAt: Date.now() })).catch(function() {});
-        kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, missRaw, { _savedAt: Date.now() })).catch(function() {});
       }
-      setMissCount(missRaw);
     }).catch(function() {});
     return function() { m = false; };
   }, []);
@@ -11303,47 +11295,46 @@ function OOSTracker(props) {
     kvPost(OOS_DATA_KEY, { fuze: fuze, fuzeName: fuzeFn, ggm: ggm, ggmName: ggmFn, cgp: cgp, cgpName: cgpFn, ct: ct, ctName: ctFn, ph: ph, phName: phFn, _savedAt: Date.now() }).catch(function() {});
   }
 
-  // Pure: given current miss/notes maps, compute the updated maps for one vendor's
-  // upload. No state writes, so it can be chained across vendors (e.g. a single
-  // Snowflake fetch that loads all tabs at once) before one combined state update.
-  function computeMissUpdate(rows, vendorTab, missIn, notesIn) {
-    var prefix = vendorTab + ":";
-    var seenKeys = {};
-    (rows || []).forEach(function(r) {
-      seenKeys[vendorTab + ":" + r.MANUFACTURER_NO] = true;
-    });
-    var newMiss = Object.assign({}, missIn);
-    var newNotes = Object.assign({}, notesIn);
-    var notesChanged = false;
-    Object.keys(newNotes).forEach(function(k) {
-      if (k.indexOf(prefix) !== 0) return; // only touch keys for this vendor
-      if (seenKeys[k]) {
-        newMiss[k] = 0;
-      } else {
-        var c = (newMiss[k] || 0) + 1;
-        if (c >= NOTE_EXPIRY_MISSES) {
-          delete newNotes[k];
-          delete newMiss[k];
-          notesChanged = true;
-        } else {
-          newMiss[k] = c;
-        }
+  // Deletes the notes of items that have been off the OOS list for NOTE_EXPIRY_DAYS days in
+  // a row. For each noted item we store the first day it was found missing; the item coming
+  // back clears that date, so the days start over. How often anyone clicks Fetch doesn't matter.
+  // The shared copies are read fresh first, so a tab left open for days can't delete a note
+  // based on old information. If they can't be read, nothing is touched.
+  async function cleanUpOldNotes(sp) {
+    try {
+      if (KV_QUEUE[OOS_NOTES_PERM_KEY]) await KV_QUEUE[OOS_NOTES_PERM_KEY].done;
+      var read = async function(key) {
+        var resp = await kvGet(key);
+        if (!resp.ok) throw new Error("read failed");
+        var d = await resp.json();
+        var v = d && d.data ? (typeof d.data === "string" ? JSON.parse(d.data) : d.data) : {};
+        delete v._savedAt;
+        return v;
+      };
+      var saved = await Promise.all([read(OOS_NOTES_PERM_KEY), read(OOS_NOTES_MISS_KEY)]);
+      var notesNow = saved[0], since = saved[1], today = localISO();
+      var onList = {};
+      [["fuzerx", sp.fuze], ["gogomeds", sp.ggm], ["cgp", sp.cgp], ["caretria", sp.ct], ["phillips", sp.ph]].forEach(function(t) {
+        (t[1] || []).forEach(function(row) { onList[t[0] + ":" + row.MANUFACTURER_NO] = true; });
+      });
+      var dayNo = function(iso) { var q = iso.split("-"); return Date.UTC(+q[0], +q[1] - 1, +q[2]) / 86400000; };
+      var nextSince = {}, expired = [];
+      Object.keys(notesNow).forEach(function(k) {
+        if (onList[k]) return;
+        // Counts saved by the old "7 fetches" rule aren't dates, so those items start from today.
+        var first = /^\d{4}-\d{2}-\d{2}$/.test(String(since[k])) ? since[k] : today;
+        if (dayNo(today) - dayNo(first) >= NOTE_EXPIRY_DAYS) expired.push(k);
+        else nextSince[k] = first;
+      });
+      if (expired.length > 0) {
+        // Someone is typing a note right now: leave the cleanup for the next fetch.
+        if (kvPending(OOS_NOTES_PERM_KEY)) return;
+        var drop = function(all) { var o = Object.assign({}, all); expired.forEach(function(k) { delete o[k]; }); return o; };
+        setPermNotes(drop);
+        await kvSave(OOS_NOTES_PERM_KEY, Object.assign(drop(notesNow), { _savedAt: Date.now() }));
       }
-    });
-    // Initialize missCount = 0 for new keys in this upload (items with no note yet)
-    Object.keys(seenKeys).forEach(function(k) { if (newMiss[k] === undefined) newMiss[k] = 0; });
-    return { miss: newMiss, notes: newNotes, notesChanged: notesChanged };
-  }
-
-  function applyUploadToMissCount(rows, vendorTab) {
-    var u = computeMissUpdate(rows, vendorTab, missCount, permNotes);
-    setMissCount(u.miss);
-    var now = Date.now();
-    kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u.miss, { _savedAt: now })).catch(function() {});
-    if (u.notesChanged) {
-      setPermNotes(u.notes);
-      kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u.notes, { _savedAt: now })).catch(function() {});
-    }
+      await kvPost(OOS_NOTES_MISS_KEY, Object.assign(nextSince, { _savedAt: Date.now() }));
+    } catch (e) { console.warn("OOS note cleanup skipped:", e && e.message); }
   }
 
   function handleFile(file) {
@@ -11377,18 +11368,7 @@ function OOSTracker(props) {
       setCtData(sp.ct); setCtName(nm);
       setPhData(sp.ph); setPhName(nm);
       saveDataToKV(sp.fuze, nm, sp.ggm, nm, sp.cgp, nm, sp.ct, nm, sp.ph, nm);
-      var now = Date.now();
-      var u1 = computeMissUpdate(sp.fuze, "fuzerx", missCount, permNotes);
-      var u2 = computeMissUpdate(sp.ggm, "gogomeds", u1.miss, u1.notes);
-      var u3 = computeMissUpdate(sp.cgp, "cgp", u2.miss, u2.notes);
-      var u4 = computeMissUpdate(sp.ct, "caretria", u3.miss, u3.notes);
-      var u5 = computeMissUpdate(sp.ph, "phillips", u4.miss, u4.notes);
-      setMissCount(u5.miss);
-      kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u5.miss, { _savedAt: now })).catch(function() {});
-      if (u1.notesChanged || u2.notesChanged || u3.notesChanged || u4.notesChanged || u5.notesChanged) {
-        setPermNotes(u5.notes);
-        kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u5.notes, { _savedAt: now })).catch(function() {});
-      }
+      cleanUpOldNotes(sp);
       setWhFilter("all"); setSearch("");
       toast("Loaded " + rows.length + " OOS products from " + file.name);
     };
@@ -11427,19 +11407,7 @@ function OOSTracker(props) {
       setCtData(ct); setCtName(nm);
       setPhData(ph); setPhName(nm);
       saveDataToKV(fuze, nm, ggm, nm, cgp, nm, ct, nm, ph, nm);
-      // Chain miss-count updates across all vendors into ONE state write.
-      var now = Date.now();
-      var u1 = computeMissUpdate(fuze, "fuzerx", missCount, permNotes);
-      var u2 = computeMissUpdate(ggm, "gogomeds", u1.miss, u1.notes);
-      var u3 = computeMissUpdate(cgp, "cgp", u2.miss, u2.notes);
-      var u4 = computeMissUpdate(ct, "caretria", u3.miss, u3.notes);
-      var u5 = computeMissUpdate(ph, "phillips", u4.miss, u4.notes);
-      setMissCount(u5.miss);
-      kvPost(OOS_NOTES_MISS_KEY, Object.assign({}, u5.miss, { _savedAt: now })).catch(function() {});
-      if (u1.notesChanged || u2.notesChanged || u3.notesChanged || u4.notesChanged || u5.notesChanged) {
-        setPermNotes(u5.notes);
-        kvPost(OOS_NOTES_PERM_KEY, Object.assign({}, u5.notes, { _savedAt: now })).catch(function() {});
-      }
+      cleanUpOldNotes(sp);
       setWhFilter("all"); setSearch("");
       setSfLoading(false);
       var pulledAt = Date.now(), pulledBy = cred && cred.username ? cred.username : "";
